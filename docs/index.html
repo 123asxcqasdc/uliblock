@@ -973,6 +973,24 @@
             <h3 data-i18n="feat6Title">«Обновить после работы» и лёгкий вес</h3>
             <p data-i18n="feat6Desc">Удалены лишние стандартные ассеты, а автообновление умеет скачивать установщик в фоне и запускаться только после закрытия всех окон.</p>
           </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">🔐</span>
+            <h3 data-i18n="feat7Title">Шифрование проектов UliLock (.ulilk)</h3>
+            <p data-i18n="feat7Desc">Защищайте проекты паролем (AES-256-GCM + scrypt) с опциональной подсказкой, прозрачным перешифрованием по Ctrl+S и ассоциацией файлов <code>.ulilk</code>.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">🛠️</span>
+            <h3 data-i18n="feat8Title">Chrome DevTools в отдельном окне</h3>
+            <p data-i18n="feat8Desc">Мгновенный доступ к консоли, инспектору и сети по <code>F12</code>, <code>Ctrl+Shift+I</code>, через «Настройки» или пункт «Просмотреть код» — как на веб-странице в браузере.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">📡</span>
+            <h3 data-i18n="feat9Title">Встроенный мост Scratch Link для Linux</h3>
+            <p data-i18n="feat9Desc">Подключайте micro:bit, LEGO WeDo 2.0, BOOST, EV3 и Go Direct на Linux без сторонних демонов — через локальный мост BlueZ D-Bus и RFCOMM.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -1192,6 +1210,18 @@
                 <td class="no">—</td>
                 <td class="no">—</td>
                 <td class="uli-col yes" data-i18n="cmpDeferred">✓ Фоновая загрузка</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR9">Шифрование проектов паролем UliLock (.ulilk)</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="uli-col yes" data-i18n="cmpUlilock">✓ AES-256-GCM + scrypt</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR10">Chrome DevTools в отдельном окне (F12 / Inspect)</td>
+                <td class="no">—</td>
+                <td class="no" data-i18n="cmpDockedOnly">Только встроенный</td>
+                <td class="uli-col yes" data-i18n="cmpDetachedDevtools">✓ Отдельное окно + меню</td>
               </tr>
             </tbody>
           </table>
@@ -1521,6 +1551,12 @@
         feat5Desc: 'Customize accent colors, inject custom CSS, swap control icons, and play animated .json / .lottie workspace wallpapers.',
         feat6Title: '“Update after work” & light footprint',
         feat6Desc: 'Heavy default media libraries are stripped out, and deferred updates download in the background and install once all windows close.',
+        feat7Title: 'UliLock (.ulilk) project encryption',
+        feat7Desc: 'Protect projects with a password (AES-256-GCM + scrypt), optional hints, transparent re-encryption on Ctrl+S, and .ulilk file associations.',
+        feat8Title: 'Detached Chrome DevTools',
+        feat8Desc: 'Open Console, Inspector, and Network in a separate window via F12, Ctrl+Shift+I, the Settings menu, or “Inspect Element” — just like in a browser.',
+        feat9Title: 'Built-in Linux Scratch Link bridge',
+        feat9Desc: 'Connect micro:bit, LEGO WeDo 2.0, BOOST, EV3, and Go Direct on Linux out of the box via a local BlueZ D-Bus & RFCOMM bridge.',
         showcaseTitle: 'Key features in action',
         showcaseSub: 'Switch tabs to preview UliBlock’s workspace, live Lottie wallpapers, script cleanup, and SB3 Explorer.',
         ctaGoDownload: 'Go to download ↓',
@@ -1576,6 +1612,11 @@
         cmpCleaner: '✓ Cleaner Snail',
         cmpR8: 'Deferred “Update after work” installer',
         cmpDeferred: '✓ Background download',
+        cmpR9: 'Password-encrypted projects with UliLock (.ulilk)',
+        cmpUlilock: '✓ AES-256-GCM + scrypt',
+        cmpR10: 'Detached Chrome DevTools window (F12 / Inspect)',
+        cmpDockedOnly: 'Docked shortcut only',
+        cmpDetachedDevtools: '✓ Detached window + menu',
         dlTitle: 'Download UliBlock v1.7.1',
         dlSub: 'Pick your OS to get the right installer or portable build.',
         dlAllAssets: 'All v1.7.1 release assets ↗',
