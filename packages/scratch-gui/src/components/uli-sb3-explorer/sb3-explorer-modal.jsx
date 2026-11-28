@@ -44,7 +44,8 @@ const renderTreeNodes = (
     currentPath,
     collapsedPaths,
     onNavigate,
-    onToggleCollapse
+    onToggleCollapse,
+    isRu
 ) => {
     const dir = nodesByPath[dirPath];
     if (!dir || dir.type !== 'dir') return null;
@@ -66,7 +67,9 @@ const renderTreeNodes = (
                     <button
                         type="button"
                         className={styles.treeToggleBtn}
-                        title={isCollapsed ? 'Развернуть папку' : 'Свернуть папку'}
+                        title={isCollapsed ?
+                            (isRu ? 'Развернуть папку' : 'Expand folder') :
+                            (isRu ? 'Свернуть папку' : 'Collapse folder')}
                         aria-expanded={!isCollapsed}
                         onClick={e => {
                             e.stopPropagation();
@@ -82,7 +85,9 @@ const renderTreeNodes = (
                 <button
                     type="button"
                     className={styles.treeRow}
-                    title={dir.twFolderLabel ? `${dir.path} (папка TurboWarp: ${dir.twFolderLabel})` : dir.path}
+                    title={dir.twFolderLabel ?
+                        `${dir.path} (${isRu ? 'папка TurboWarp' : 'TurboWarp folder'}: ${dir.twFolderLabel})` :
+                        dir.path}
                     onClick={() => onNavigate(dir.path)}
                     onDoubleClick={() => {
                         if (hasSubdirs) onToggleCollapse(dir.path);
@@ -102,7 +107,8 @@ const renderTreeNodes = (
                 currentPath,
                 collapsedPaths,
                 onNavigate,
-                onToggleCollapse
+                onToggleCollapse,
+                isRu
             ))}
         </React.Fragment>
     );
@@ -110,6 +116,7 @@ const renderTreeNodes = (
 
 const Sb3ExplorerModalComponent = props => {
     const {
+        isRu,
         snapshot,
         currentPath,
         selectedItemPath,
@@ -167,7 +174,7 @@ const Sb3ExplorerModalComponent = props => {
     return (
         <Modal
             className={styles.modalContent}
-            contentLabel="SB3 Explorer — проводник проекта"
+            contentLabel={isRu ? 'SB3 Explorer — проводник проекта' : 'SB3 Explorer — Project Browser'}
             id="uliSb3ExplorerModal"
             onRequestClose={onClose}
         >
@@ -201,7 +208,7 @@ const Sb3ExplorerModalComponent = props => {
                     <input
                         className={styles.searchInput}
                         type="search"
-                        placeholder="Поиск по файлам и путям..."
+                        placeholder={isRu ? 'Поиск по файлам и путям...' : 'Search files and paths...'}
                         value={searchQuery}
                         onChange={e => onSearchChange(e.target.value)}
                     />
@@ -212,20 +219,20 @@ const Sb3ExplorerModalComponent = props => {
                         disabled={busy}
                         onClick={onRefresh}
                     >
-                        ↻ Обновить
+                        {isRu ? '↻ Обновить' : '↻ Refresh'}
                     </button>
                 </div>
 
                 <div className={styles.statsBar}>
                     <div className={styles.statsPills}>
-                        <span className={styles.statPill}>Спрайтов: {snapshot.stats.spriteCount}</span>
+                        <span className={styles.statPill}>{isRu ? 'Спрайтов:' : 'Sprites:'} {snapshot.stats.spriteCount}</span>
                         {snapshot.stats.folderCount > 0 && (
-                            <span className={styles.statPill}>Папок TW: {snapshot.stats.folderCount}</span>
+                            <span className={styles.statPill}>{isRu ? 'Папок TW:' : 'TW Folders:'} {snapshot.stats.folderCount}</span>
                         )}
-                        <span className={styles.statPill}>Костюмов и фонов: {snapshot.stats.costumeCount}</span>
-                        <span className={styles.statPill}>Звуков: {snapshot.stats.soundCount}</span>
-                        <span className={styles.statPill}>Расширений: {snapshot.stats.extensionCount}</span>
-                        <span className={styles.statPill}>Размер данных: {formatBytes(snapshot.stats.totalBytes)}</span>
+                        <span className={styles.statPill}>{isRu ? 'Костюмов и фонов:' : 'Costumes & backdrops:'} {snapshot.stats.costumeCount}</span>
+                        <span className={styles.statPill}>{isRu ? 'Звуков:' : 'Sounds:'} {snapshot.stats.soundCount}</span>
+                        <span className={styles.statPill}>{isRu ? 'Расширений:' : 'Extensions:'} {snapshot.stats.extensionCount}</span>
+                        <span className={styles.statPill}>{isRu ? 'Размер данных:' : 'Data size:'} {formatBytes(snapshot.stats.totalBytes, isRu)}</span>
                     </div>
                     {statusMessage && <span className={styles.statusText}>{statusMessage}</span>}
                     {errorMessage && <span className={styles.errorText}>{errorMessage}</span>}
@@ -235,12 +242,12 @@ const Sb3ExplorerModalComponent = props => {
                     {/* Left: Collapsible Folder Tree */}
                     <div className={styles.pane}>
                         <div className={styles.paneHeader}>
-                            <span>Структура .sb3</span>
+                            <span>{isRu ? 'Структура .sb3' : '.sb3 Structure'}</span>
                             <div className={styles.treeActions}>
                                 <button
                                     type="button"
                                     className={classNames(styles.btn, styles.btnSmall)}
-                                    title="Развернуть все папки"
+                                    title={isRu ? 'Развернуть все папки' : 'Expand all folders'}
                                     onClick={onExpandAll}
                                 >
                                     +
@@ -248,7 +255,7 @@ const Sb3ExplorerModalComponent = props => {
                                 <button
                                     type="button"
                                     className={classNames(styles.btn, styles.btnSmall)}
-                                    title="Свернуть все вложенные папки"
+                                    title={isRu ? 'Свернуть все вложенные папки' : 'Collapse all nested folders'}
                                     onClick={onCollapseAll}
                                 >
                                     −
@@ -263,7 +270,8 @@ const Sb3ExplorerModalComponent = props => {
                                 currentPath,
                                 collapsedPaths,
                                 onNavigate,
-                                onToggleCollapse
+                                onToggleCollapse,
+                                isRu
                             )}
                         </div>
                     </div>
@@ -272,7 +280,9 @@ const Sb3ExplorerModalComponent = props => {
                     <div className={styles.pane}>
                         <div className={styles.paneHeader}>
                             <span>
-                                {query ? `Результаты поиска (${sortedItems.length})` : `Папка: ${currentPath}`}
+                                {query ?
+                                    (isRu ? `Результаты поиска (${sortedItems.length})` : `Search results (${sortedItems.length})`) :
+                                    (isRu ? `Папка: ${currentPath}` : `Folder: ${currentPath}`)}
                             </span>
                             <div style={{display: 'flex', gap: '6px'}}>
                                 <button
@@ -280,7 +290,7 @@ const Sb3ExplorerModalComponent = props => {
                                     className={classNames(styles.btn, styles.btnSmall)}
                                     onClick={() => onCheckAllInFolder(sortedItems)}
                                 >
-                                    Выбрать все
+                                    {isRu ? 'Выбрать все' : 'Select all'}
                                 </button>
                                 {checkedPaths.length > 0 && (
                                     <button
@@ -288,7 +298,7 @@ const Sb3ExplorerModalComponent = props => {
                                         className={classNames(styles.btn, styles.btnSmall)}
                                         onClick={onClearChecks}
                                     >
-                                        Сброс ({checkedPaths.length})
+                                        {isRu ? `Сброс (${checkedPaths.length})` : `Clear (${checkedPaths.length})`}
                                     </button>
                                 )}
                             </div>
@@ -301,20 +311,24 @@ const Sb3ExplorerModalComponent = props => {
                                     onClick={() => onNavigate(currentDir.parentPath)}
                                 >
                                     <span className={styles.fileIcon}>⬆️</span>
-                                    <span className={styles.fileName}>.. (на уровень выше)</span>
+                                    <span className={styles.fileName}>
+                                        {isRu ? '.. (на уровень выше)' : '.. (up one level)'}
+                                    </span>
                                 </div>
                             )}
 
                             {sortedItems.length === 0 && (
-                                <div className={styles.emptyHint}>Папка пуста</div>
+                                <div className={styles.emptyHint}>
+                                    {isRu ? 'Папка пуста' : 'Folder is empty'}
+                                </div>
                             )}
 
                             {sortedItems.map(item => {
                                 const isChecked = checkedPaths.indexOf(item.path) !== -1;
                                 const isSelected = selectedItemPath === item.path;
                                 const countMeta = item.type === 'dir' ?
-                                    `${(item.children || []).length} элем.` :
-                                    (item.kind === 'sprite3' ? '.sprite3' : formatBytes(item.size));
+                                    `${(item.children || []).length} ${isRu ? 'элем.' : 'items'}` :
+                                    (item.kind === 'sprite3' ? '.sprite3' : formatBytes(item.size, isRu));
 
                                 return (
                                     <div
@@ -350,7 +364,7 @@ const Sb3ExplorerModalComponent = props => {
                     {/* Right: Preview & Inspector */}
                     <div className={styles.pane}>
                         <div className={styles.paneHeader}>
-                            <span>Просмотр</span>
+                            <span>{isRu ? 'Просмотр' : 'Preview'}</span>
                             {selectedNode && selectedNode.type === 'file' && (
                                 <button
                                     type="button"
@@ -358,7 +372,7 @@ const Sb3ExplorerModalComponent = props => {
                                     disabled={busy}
                                     onClick={() => onDownloadSelectedNode(selectedNode)}
                                 >
-                                    ⬇ Скачать
+                                    {isRu ? '⬇ Скачать' : '⬇ Download'}
                                 </button>
                             )}
                         </div>
@@ -366,8 +380,9 @@ const Sb3ExplorerModalComponent = props => {
                         <div className={styles.previewBox}>
                             {!selectedNode && (
                                 <div className={styles.emptyHint}>
-                                    Выберите файл или папку для просмотра.
-                                    Двойной клик по папке открывает её.
+                                    {isRu ?
+                                        'Выберите файл или папку для просмотра. Двойной клик по папке открывает её.' :
+                                        'Select a file or folder to inspect. Double-click a folder to open it.'}
                                 </div>
                             )}
 
@@ -403,32 +418,32 @@ const Sb3ExplorerModalComponent = props => {
 
                                     <div className={styles.metaTable}>
                                         <div className={styles.metaRow}>
-                                            <span className={styles.metaKey}>Тип:</span>
+                                            <span className={styles.metaKey}>{isRu ? 'Тип:' : 'Type:'}</span>
                                             <span>
                                                 {selectedNode.type === 'dir' ?
-                                                    (selectedNode.isTwFolder ? 'Папка TurboWarp' : 'Папка') :
+                                                    (selectedNode.isTwFolder ? (isRu ? 'Папка TurboWarp' : 'TurboWarp Folder') : (isRu ? 'Папка' : 'Folder')) :
                                                     (selectedNode.ext || selectedNode.kind)}
                                             </span>
                                         </div>
                                         {selectedNode.type === 'file' && (
                                             <div className={styles.metaRow}>
-                                                <span className={styles.metaKey}>Размер:</span>
+                                                <span className={styles.metaKey}>{isRu ? 'Размер:' : 'Size:'}</span>
                                                 <span>
                                                     {selectedNode.kind === 'sprite3' ?
-                                                        'Формируется при экспорте' :
-                                                        formatBytes(selectedNode.size)}
+                                                        (isRu ? 'Формируется при экспорте' : 'Generated on export') :
+                                                        formatBytes(selectedNode.size, isRu)}
                                                 </span>
                                             </div>
                                         )}
                                         {selectedNode.twFolderLabel && (
                                             <div className={styles.metaRow}>
-                                                <span className={styles.metaKey}>Папка TW:</span>
+                                                <span className={styles.metaKey}>{isRu ? 'Папка TW:' : 'TW Folder:'}</span>
                                                 <span>{selectedNode.twFolderLabel}</span>
                                             </div>
                                         )}
                                         {selectedNode.spriteName && (
                                             <div className={styles.metaRow}>
-                                                <span className={styles.metaKey}>Спрайт:</span>
+                                                <span className={styles.metaKey}>{isRu ? 'Спрайт:' : 'Sprite:'}</span>
                                                 <span>{selectedNode.spriteName}</span>
                                             </div>
                                         )}
@@ -468,7 +483,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('checked')}
                         >
-                            ☑ Выбранное ({checkedPaths.length})
+                            {isRu ? `☑ Выбранное (${checkedPaths.length})` : `☑ Selected (${checkedPaths.length})`}
                         </button>
                         <button
                             type="button"
@@ -477,7 +492,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('costumes')}
                         >
-                            🖼️ Только костюмы и фоны ({snapshot.stats.costumeCount})
+                            {isRu ? `🖼️ Только костюмы и фоны (${snapshot.stats.costumeCount})` : `🖼️ Costumes & backdrops (${snapshot.stats.costumeCount})`}
                         </button>
                         <button
                             type="button"
@@ -486,7 +501,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('sounds')}
                         >
-                            🔊 Только звуки ({snapshot.stats.soundCount})
+                            {isRu ? `🔊 Только звуки (${snapshot.stats.soundCount})` : `🔊 Sounds only (${snapshot.stats.soundCount})`}
                         </button>
                         <button
                             type="button"
@@ -495,7 +510,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('sprites')}
                         >
-                            📦 Спрайты как .sprite3 ({nonStageSprites.length})
+                            {isRu ? `📦 Спрайты как .sprite3 (${nonStageSprites.length})` : `📦 Sprites as .sprite3 (${nonStageSprites.length})`}
                         </button>
                         <button
                             type="button"
@@ -504,7 +519,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('extensions')}
                         >
-                            🧩 Только расширения ({snapshot.stats.extensionCount})
+                            {isRu ? `🧩 Только расширения (${snapshot.stats.extensionCount})` : `🧩 Extensions only (${snapshot.stats.extensionCount})`}
                         </button>
                         <button
                             type="button"
@@ -513,7 +528,7 @@ const Sb3ExplorerModalComponent = props => {
                             })}
                             onClick={() => onExportModeChange('all')}
                         >
-                            🗂️ Всё дерево (.zip)
+                            {isRu ? '🗂️ Всё дерево (.zip)' : '🗂️ Full tree (.zip)'}
                         </button>
                     </div>
 
@@ -543,17 +558,35 @@ const Sb3ExplorerModalComponent = props => {
                         <div>
                             {exportMode === 'checked' && (
                                 <span>
-                                    Отметьте чекбоксы рядом с нужными папками или файлами в списке проводника.
+                                    {isRu ?
+                                        'Отметьте чекбоксы рядом с нужными папками или файлами в списке проводника.' :
+                                        'Check the boxes next to the folders or files you want in the explorer list.'}
                                 </span>
                             )}
                             {exportMode === 'costumes' && (
                                 <span>
-                                    Экспортирует все костюмы спрайтов и фоны сцены в ZIP с путями вида <code>/sprite/res/costumes/name.ext</code>.
+                                    {isRu ? (
+                                        <React.Fragment>
+                                            Экспортирует все костюмы спрайтов и фоны сцены в ZIP с путями вида <code>/sprite/res/costumes/name.ext</code>.
+                                        </React.Fragment>
+                                    ) : (
+                                        <React.Fragment>
+                                            Exports all sprite costumes and stage backdrops into a ZIP with paths like <code>/sprite/res/costumes/name.ext</code>.
+                                        </React.Fragment>
+                                    )}
                                 </span>
                             )}
                             {exportMode === 'sounds' && (
                                 <span>
-                                    Экспортирует все звуки проекта в ZIP с путями вида <code>/sprite/res/sounds/name.wav</code>.
+                                    {isRu ? (
+                                        <React.Fragment>
+                                            Экспортирует все звуки проекта в ZIP с путями вида <code>/sprite/res/sounds/name.wav</code>.
+                                        </React.Fragment>
+                                    ) : (
+                                        <React.Fragment>
+                                            Exports all project sounds into a ZIP with paths like <code>/sprite/res/sounds/name.wav</code>.
+                                        </React.Fragment>
+                                    )}
                                 </span>
                             )}
                             {exportMode === 'sprites' && (
@@ -564,17 +597,43 @@ const Sb3ExplorerModalComponent = props => {
                                         checked={spriteExportAsZip}
                                         onChange={onToggleSpriteExportAsZip}
                                     />
-                                    <span>Упаковать выбранные <code>.sprite3</code> в один ZIP с сохранением папок (иначе каждый скачается отдельным файлом)</span>
+                                    <span>
+                                        {isRu ? (
+                                            <React.Fragment>
+                                                Упаковать выбранные <code>.sprite3</code> в один ZIP с сохранением папок (иначе каждый скачается отдельным файлом)
+                                            </React.Fragment>
+                                        ) : (
+                                            <React.Fragment>
+                                                Pack selected <code>.sprite3</code> files into one ZIP preserving folders (otherwise each downloads separately)
+                                            </React.Fragment>
+                                        )}
+                                    </span>
                                 </label>
                             )}
                             {exportMode === 'extensions' && (
                                 <span>
-                                    Экспортирует <code>extensions.json</code> и исходные <code>.js</code>-файлы пользовательских расширений.
+                                    {isRu ? (
+                                        <React.Fragment>
+                                            Экспортирует <code>extensions.json</code> и исходные <code>.js</code>-файлы пользовательских расширений.
+                                        </React.Fragment>
+                                    ) : (
+                                        <React.Fragment>
+                                            Exports <code>extensions.json</code> and source <code>.js</code> files for custom extensions.
+                                        </React.Fragment>
+                                    )}
                                 </span>
                             )}
                             {exportMode === 'all' && (
                                 <span>
-                                    Сохраняет всю структуру проводника (<code>project.json</code>, папки TurboWarp, ресурсы, <code>.sprite3</code>, расширения и шрифты) в один ZIP-архив.
+                                    {isRu ? (
+                                        <React.Fragment>
+                                            Сохраняет всю структуру проводника (<code>project.json</code>, папки TurboWarp, ресурсы, <code>.sprite3</code>, расширения и шрифты) в один ZIP-архив.
+                                        </React.Fragment>
+                                    ) : (
+                                        <React.Fragment>
+                                            Saves the full explorer tree (<code>project.json</code>, TurboWarp folders, assets, <code>.sprite3</code>, extensions, and fonts) into one ZIP archive.
+                                        </React.Fragment>
+                                    )}
                                 </span>
                             )}
                         </div>
@@ -585,7 +644,7 @@ const Sb3ExplorerModalComponent = props => {
                                 className={styles.btn}
                                 onClick={onClose}
                             >
-                                Закрыть
+                                {isRu ? 'Закрыть' : 'Close'}
                             </button>
                             <button
                                 type="button"
@@ -593,7 +652,7 @@ const Sb3ExplorerModalComponent = props => {
                                 disabled={busy || (exportMode === 'checked' && checkedPaths.length === 0)}
                                 onClick={onRunExport}
                             >
-                                {busy ? 'Экспорт...' : '⬇ Экспортировать'}
+                                {busy ? (isRu ? 'Экспорт...' : 'Exporting...') : (isRu ? '⬇ Экспортировать' : '⬇ Export')}
                             </button>
                         </div>
                     </div>
@@ -604,6 +663,7 @@ const Sb3ExplorerModalComponent = props => {
 };
 
 Sb3ExplorerModalComponent.propTypes = {
+    isRu: PropTypes.bool,
     snapshot: PropTypes.object.isRequired,
     currentPath: PropTypes.string.isRequired,
     selectedItemPath: PropTypes.string,

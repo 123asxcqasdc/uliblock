@@ -14,7 +14,8 @@ class UpdateWindow extends AbstractWindow {
     this.isUpdating = false;
     this.isDeferred = false;
 
-    this.window.setTitle(`Обновление ${APP_NAME}`);
+    const isRu = String(getLocale() || '').toLowerCase().startsWith('ru');
+    this.window.setTitle(isRu ? `Обновление ${APP_NAME}` : `${APP_NAME} Update`);
 
     this.ipc.on('get-strings', (event) => {
       event.returnValue = {
@@ -84,8 +85,11 @@ class UpdateWindow extends AbstractWindow {
             sendProgress(progress);
           }
         });
+        const isRu = String(getLocale() || '').toLowerCase().startsWith('ru');
         sendProgress({
-          status: 'Установщик скачан! Он запустится автоматически, когда вы закроете все окна UliBlock.',
+          status: isRu ?
+            'Установщик скачан! Он запустится автоматически, когда вы закроете все окна UliBlock.' :
+            'Installer downloaded! It will launch automatically when all UliBlock windows are closed.',
           percent: 100,
           deferredReady: true
         });

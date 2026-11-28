@@ -7,25 +7,25 @@ import Modal from '../../containers/modal.jsx';
 import {isValidLottieData} from '../../lib/themes/uli-custom-themes';
 import styles from './theme-editor-modal.css';
 
-const ICON_SLOTS = [
-    {key: 'greenFlag', label: 'Зелёный флаг'},
-    {key: 'stopAll', label: 'Кнопка «Стоп»'},
-    {key: 'fullscreen', label: 'Полный экран'},
-    {key: 'settings', label: 'Иконка настроек'},
-    {key: 'logo', label: 'Логотип в шапке'}
+const getIconSlots = isRu => [
+    {key: 'greenFlag', label: isRu ? 'Зелёный флаг' : 'Green Flag'},
+    {key: 'stopAll', label: isRu ? 'Кнопка «Стоп»' : 'Stop Button'},
+    {key: 'fullscreen', label: isRu ? 'Полный экран' : 'Fullscreen'},
+    {key: 'settings', label: isRu ? 'Иконка настроек' : 'Settings Icon'},
+    {key: 'logo', label: isRu ? 'Логотип в шапке' : 'Header Logo'}
 ];
 
-const readFileAsDataUrl = file => new Promise((resolve, reject) => {
+const readFileAsDataUrl = (file, isRu) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    reader.onerror = () => reject(new Error(isRu ? 'Не удалось прочитать файл' : 'Failed to read file'));
     reader.readAsDataURL(file);
 });
 
-const readFileAsText = file => new Promise((resolve, reject) => {
+const readFileAsText = (file, isRu) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    reader.onerror = () => reject(new Error(isRu ? 'Не удалось прочитать файл' : 'Failed to read file'));
     reader.readAsText(file);
 });
 
@@ -58,17 +58,17 @@ const compressWallpaperIfNeeded = dataUrl => new Promise(resolve => {
     img.src = dataUrl;
 });
 
-const readFileAsArrayBuffer = file => new Promise((resolve, reject) => {
+const readFileAsArrayBuffer = (file, isRu) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    reader.onerror = () => reject(new Error(isRu ? 'Не удалось прочитать файл' : 'Failed to read file'));
     reader.readAsArrayBuffer(file);
 });
 
-const parseLottieFile = async file => {
+const parseLottieFile = async (file, isRu) => {
     const lower = (file.name || '').toLowerCase();
     if (lower.endsWith('.lottie')) {
-        const buffer = await readFileAsArrayBuffer(file);
+        const buffer = await readFileAsArrayBuffer(file, isRu);
         const zip = await JSZip.loadAsync(buffer);
         let animPath = null;
         const manifestFile = zip.file('manifest.json');
@@ -96,19 +96,25 @@ const parseLottieFile = async file => {
             animPath = jsonNames.find(n => n.startsWith('animations/')) || jsonNames[0] || null;
         }
         if (!animPath || !zip.file(animPath)) {
-            throw new Error('В архиве .lottie не найден JSON-файл анимации');
+            throw new Error(isRu ?
+                'В архиве .lottie не найден JSON-файл анимации' :
+                'No animation JSON file found inside .lottie archive');
         }
         const parsed = JSON.parse(await zip.file(animPath).async('string'));
         if (!isValidLottieData(parsed)) {
-            throw new Error('Файл внутри .lottie не является корректной анимацией Lottie');
+            throw new Error(isRu ?
+                'Файл внутри .lottie не является корректной анимацией Lottie' :
+                'File inside .lottie is not a valid Lottie animation');
         }
         return parsed;
     }
 
-    const text = await readFileAsText(file);
+    const text = await readFileAsText(file, isRu);
     const parsed = JSON.parse(text);
     if (!isValidLottieData(parsed)) {
-        throw new Error('Выбранный JSON не является корректной анимацией Lottie');
+        throw new Error(isRu ?
+            'Выбранный JSON не является корректной анимацией Lottie' :
+            'Selected JSON is not a valid Lottie animation');
     }
     return parsed;
 };
@@ -127,7 +133,7 @@ class ThemeEditorModalComponent extends React.Component {
         this.cssInputRef = React.createRef();
         this.importJsonRef = React.createRef();
         this.iconInputRefs = {};
-        ICON_SLOTS.forEach(slot => {
+        getIconSlots(false).forEach(slot => {
             this.iconInputRefs[slot.key] = React.createRef();
         });
     }
@@ -204,12 +210,13 @@ class ThemeEditorModalComponent extends React.Component {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
+        const {isRu} = this.props;
         const lower = (file.name || '').toLowerCase();
         const isLottieFile = lower.endsWith('.json') || lower.endsWith('.lottie') || file.type === 'application/json';
 
         if (isLottieFile) {
             try {
-                const animationData = await parseLottieFile(file);
+                const animationData = await parseLottieFile(file, isRu);
                 this.setState({wallpaperError: ''});
                 this.props.onUpdateDraft({
                     wallpaperDataUrl: '',
@@ -218,14 +225,14 @@ class ThemeEditorModalComponent extends React.Component {
                 });
             } catch (err) {
                 this.setState({
-                    wallpaperError: err && err.message ? err.message : 'Не удалось загрузить Lottie-анимацию'
+                    wallpaperError: err && err.message ? err.message : (isRu ? 'Не удалось загрузить Lottie-анимацию' : 'Failed to load Lottie animation')
                 });
             }
             return;
         }
 
         this.setState({wallpaperError: ''});
-        const raw = await readFileAsDataUrl(file);
+        const raw = await readFileAsDataUrl(file, isRu);
         const compressed = await compressWallpaperIfNeeded(raw);
         this.props.onUpdateDraft({
             wallpaperDataUrl: compressed,
@@ -238,7 +245,7 @@ class ThemeEditorModalComponent extends React.Component {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        const dataUrl = await readFileAsDataUrl(file);
+        const dataUrl = await readFileAsDataUrl(file, this.props.isRu);
         const nextIcons = Object.assign({}, this.props.draft.icons, {[slotKey]: dataUrl});
         this.props.onUpdateDraft({icons: nextIcons});
     };
@@ -247,7 +254,7 @@ class ThemeEditorModalComponent extends React.Component {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        const text = await readFileAsText(file);
+        const text = await readFileAsText(file, this.props.isRu);
         this.props.onUpdateDraft({customCss: text});
     };
 
@@ -255,12 +262,13 @@ class ThemeEditorModalComponent extends React.Component {
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        const text = await readFileAsText(file);
+        const text = await readFileAsText(file, this.props.isRu);
         this.props.onImportThemeJson(text);
     };
 
     render () {
         const {
+            isRu,
             themes,
             activeThemeId,
             selectedThemeId,
@@ -278,18 +286,21 @@ class ThemeEditorModalComponent extends React.Component {
             onExportTheme
         } = this.props;
         const {tab} = this.state;
+        const iconSlots = getIconSlots(isRu);
 
         return (
             <Modal
                 className={styles.modalContent}
-                contentLabel="Редактор тем UliBlock"
+                contentLabel={isRu ? 'Редактор тем UliBlock' : 'UliBlock Theme Editor'}
                 id="uliThemeEditorModal"
                 onRequestClose={onClose}
             >
                 <div className={styles.body}>
                     <div className={styles.layout}>
                         <div className={styles.sidebar}>
-                            <div className={styles.sidebarTitle}>Ваши темы ({themes.length})</div>
+                            <div className={styles.sidebarTitle}>
+                                {isRu ? `Ваши темы (${themes.length})` : `Your themes (${themes.length})`}
+                            </div>
 
                             <div className={styles.themeList}>
                                 <button
@@ -303,8 +314,12 @@ class ThemeEditorModalComponent extends React.Component {
                                         className={styles.themeDot}
                                         style={{backgroundColor: '#22a630'}}
                                     />
-                                    <span className={styles.themeItemName}>Стандартная UliBlock</span>
-                                    {!activeThemeId && <span className={styles.activeBadge}>Активна</span>}
+                                    <span className={styles.themeItemName}>
+                                        {isRu ? 'Стандартная UliBlock' : 'Default UliBlock'}
+                                    </span>
+                                    {!activeThemeId && (
+                                        <span className={styles.activeBadge}>{isRu ? 'Активна' : 'Active'}</span>
+                                    )}
                                 </button>
 
                                 {themes.map(item => (
@@ -322,7 +337,7 @@ class ThemeEditorModalComponent extends React.Component {
                                         />
                                         <span className={styles.themeItemName}>{item.name}</span>
                                         {activeThemeId === item.id && (
-                                            <span className={styles.activeBadge}>Активна</span>
+                                            <span className={styles.activeBadge}>{isRu ? 'Активна' : 'Active'}</span>
                                         )}
                                     </button>
                                 ))}
@@ -334,14 +349,14 @@ class ThemeEditorModalComponent extends React.Component {
                                     className={classNames(styles.btn, styles.btnPrimary)}
                                     onClick={onCreateTheme}
                                 >
-                                    + Создать тему
+                                    {isRu ? '+ Создать тему' : '+ New theme'}
                                 </button>
                                 <button
                                     type="button"
                                     className={styles.btn}
                                     onClick={() => this.importJsonRef.current && this.importJsonRef.current.click()}
                                 >
-                                    Импорт .json
+                                    {isRu ? 'Импорт .json' : 'Import .json'}
                                 </button>
                                 <input
                                     ref={this.importJsonRef}
@@ -357,28 +372,34 @@ class ThemeEditorModalComponent extends React.Component {
                             {!draft ? (
                                 <div className={styles.emptyState}>
                                     <div>
-                                        Сейчас используется стандартная тема UliBlock.
+                                        {isRu ?
+                                            'Сейчас используется стандартная тема UliBlock.' :
+                                            'Using the default UliBlock theme.'}
                                         <br />
-                                        Создайте свою тему, чтобы настроить цвет акцента, обои редактора, иконки и собственный CSS!
+                                        {isRu ?
+                                            'Создайте свою тему, чтобы настроить цвет акцента, обои редактора, иконки и собственный CSS!' :
+                                            'Create a custom theme to customize accent colors, workspace wallpapers, control icons, and custom CSS!'}
                                     </div>
                                     <button
                                         type="button"
                                         className={classNames(styles.btn, styles.btnPrimary)}
                                         onClick={onCreateTheme}
                                     >
-                                        + Создать первую тему
+                                        {isRu ? '+ Создать первую тему' : '+ Create first theme'}
                                     </button>
                                 </div>
                             ) : (
                                 <React.Fragment>
                                     <div className={styles.fieldRow}>
-                                        <span className={styles.fieldLabel}>Название темы:</span>
+                                        <span className={styles.fieldLabel}>
+                                            {isRu ? 'Название темы:' : 'Theme name:'}
+                                        </span>
                                         <input
                                             type="text"
                                             className={styles.textInput}
                                             value={draft.name}
                                             onChange={e => onUpdateDraft({name: e.target.value})}
-                                            placeholder="Например: Неоновая улитка"
+                                            placeholder={isRu ? 'Например: Неоновая улитка' : 'e.g. Neon Snail'}
                                         />
                                     </div>
 
@@ -388,28 +409,28 @@ class ThemeEditorModalComponent extends React.Component {
                                             className={classNames(styles.tabBtn, {[styles.tabBtnActive]: tab === 'general'})}
                                             onClick={() => this.setState({tab: 'general'})}
                                         >
-                                            Цвета и вид
+                                            {isRu ? 'Цвета и вид' : 'Colors & look'}
                                         </button>
                                         <button
                                             type="button"
                                             className={classNames(styles.tabBtn, {[styles.tabBtnActive]: tab === 'wallpaper'})}
                                             onClick={() => this.setState({tab: 'wallpaper'})}
                                         >
-                                            Обои редактора
+                                            {isRu ? 'Обои редактора' : 'Wallpaper'}
                                         </button>
                                         <button
                                             type="button"
                                             className={classNames(styles.tabBtn, {[styles.tabBtnActive]: tab === 'icons'})}
                                             onClick={() => this.setState({tab: 'icons'})}
                                         >
-                                            Иконки управления
+                                            {isRu ? 'Иконки управления' : 'Control icons'}
                                         </button>
                                         <button
                                             type="button"
                                             className={classNames(styles.tabBtn, {[styles.tabBtnActive]: tab === 'css'})}
                                             onClick={() => this.setState({tab: 'css'})}
                                         >
-                                            Свой CSS
+                                            {isRu ? 'Свой CSS' : 'Custom CSS'}
                                         </button>
                                     </div>
 
@@ -422,14 +443,16 @@ class ThemeEditorModalComponent extends React.Component {
                                                     onChange={e => onUpdateDraft({useCustomAccent: e.target.checked})}
                                                 />
                                                 <span style={{fontSize: '13px', fontWeight: 600}}>
-                                                    Использовать свой акцентный цвет
+                                                    {isRu ? 'Использовать свой акцентный цвет' : 'Use custom accent color'}
                                                 </span>
                                             </label>
 
                                             {draft.useCustomAccent && (
                                                 <React.Fragment>
                                                     <div className={styles.fieldRow}>
-                                                        <span className={styles.fieldLabel}>Акцентный цвет:</span>
+                                                        <span className={styles.fieldLabel}>
+                                                            {isRu ? 'Акцентный цвет:' : 'Accent color:'}
+                                                        </span>
                                                         <input
                                                             type="color"
                                                             className={styles.colorInput}
@@ -446,7 +469,9 @@ class ThemeEditorModalComponent extends React.Component {
                                                     </div>
 
                                                     <div className={styles.fieldRow}>
-                                                        <span className={styles.fieldLabel}>Цвет верхней панели:</span>
+                                                        <span className={styles.fieldLabel}>
+                                                            {isRu ? 'Цвет верхней панели:' : 'Menu bar color:'}
+                                                        </span>
                                                         <input
                                                             type="color"
                                                             className={styles.colorInput}
@@ -458,7 +483,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                             className={classNames(styles.btn, styles.btnSmall)}
                                                             onClick={() => onUpdateDraft({menuBarColor: ''})}
                                                         >
-                                                            Как акцент
+                                                            {isRu ? 'Как акцент' : 'Match accent'}
                                                         </button>
                                                     </div>
                                                 </React.Fragment>
@@ -466,7 +491,9 @@ class ThemeEditorModalComponent extends React.Component {
 
                                             <div className={styles.fieldRow}>
                                                 <span className={styles.fieldLabel}>
-                                                    Скругление элементов: {draft.uiRoundness === '' ? 'по умолчанию' : `${draft.uiRoundness}px`}
+                                                    {isRu ?
+                                                        `Скругление элементов: ${draft.uiRoundness === '' ? 'по умолчанию' : `${draft.uiRoundness}px`}` :
+                                                        `Corner roundness: ${draft.uiRoundness === '' ? 'default' : `${draft.uiRoundness}px`}`}
                                                 </span>
                                                 <input
                                                     type="range"
@@ -481,7 +508,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                     className={classNames(styles.btn, styles.btnSmall)}
                                                     onClick={() => onUpdateDraft({uiRoundness: ''})}
                                                 >
-                                                    Сбросить
+                                                    {isRu ? 'Сбросить' : 'Reset'}
                                                 </button>
                                             </div>
                                         </div>
@@ -490,7 +517,9 @@ class ThemeEditorModalComponent extends React.Component {
                                     {tab === 'wallpaper' && (
                                         <div className={styles.section}>
                                             <p className={styles.hint}>
-                                                Фоновое изображение или живая анимация Lottie (.json / .lottie) отображается на рабочей области блоков, как обои в Telegram.
+                                                {isRu ?
+                                                    'Фоновое изображение или живая анимация Lottie (.json / .lottie) отображается на рабочей области блоков, как обои в Telegram.' :
+                                                    'Background image or live Lottie animation (.json / .lottie) rendered behind the block workspace.'}
                                             </p>
 
                                             <div
@@ -512,11 +541,12 @@ class ThemeEditorModalComponent extends React.Component {
                                                             }}
                                                         />
                                                         <span className={styles.wallpaperBadge}>
-                                                            🎬 Живые обои Lottie{draft.wallpaperLottieName ? ` · ${draft.wallpaperLottieName}` : ''}
+                                                            {isRu ? '🎬 Живые обои Lottie' : '🎬 Live Lottie wallpaper'}
+                                                            {draft.wallpaperLottieName ? ` · ${draft.wallpaperLottieName}` : ''}
                                                         </span>
                                                     </React.Fragment>
                                                 ) : (
-                                                    !draft.wallpaperDataUrl && 'Обои не выбраны'
+                                                    !draft.wallpaperDataUrl && (isRu ? 'Обои не выбраны' : 'No wallpaper selected')
                                                 )}
                                             </div>
 
@@ -530,7 +560,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                     className={classNames(styles.btn, styles.btnPrimary)}
                                                     onClick={() => this.wallpaperInputRef.current && this.wallpaperInputRef.current.click()}
                                                 >
-                                                    Выбрать картинку или Lottie...
+                                                    {isRu ? 'Выбрать картинку или Lottie...' : 'Choose image or Lottie...'}
                                                 </button>
                                                 {(draft.wallpaperDataUrl || draft.wallpaperLottieData) && (
                                                     <button
@@ -545,7 +575,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                             });
                                                         }}
                                                     >
-                                                        Убрать обои
+                                                        {isRu ? 'Убрать обои' : 'Remove wallpaper'}
                                                     </button>
                                                 )}
                                                 <input
@@ -559,7 +589,7 @@ class ThemeEditorModalComponent extends React.Component {
 
                                             <div className={styles.fieldRow}>
                                                 <span className={styles.fieldLabel}>
-                                                    Яркость обоев: {Math.round((draft.wallpaperOpacity || 0.35) * 100)}%
+                                                    {isRu ? 'Яркость обоев:' : 'Wallpaper opacity:'} {Math.round((draft.wallpaperOpacity || 0.35) * 100)}%
                                                 </span>
                                                 <input
                                                     type="range"
@@ -573,7 +603,7 @@ class ThemeEditorModalComponent extends React.Component {
 
                                             <div className={styles.fieldRow}>
                                                 <span className={styles.fieldLabel}>
-                                                    Размытие: {draft.wallpaperBlur || 0}px
+                                                    {isRu ? 'Размытие:' : 'Blur:'} {draft.wallpaperBlur || 0}px
                                                 </span>
                                                 <input
                                                     type="range"
@@ -588,7 +618,7 @@ class ThemeEditorModalComponent extends React.Component {
                                             {draft.wallpaperLottieData && (
                                                 <div className={styles.fieldRow}>
                                                     <span className={styles.fieldLabel}>
-                                                        Скорость Lottie: {(draft.wallpaperLottieSpeed || 1).toFixed(2)}x
+                                                        {isRu ? 'Скорость Lottie:' : 'Lottie speed:'} {(draft.wallpaperLottieSpeed || 1).toFixed(2)}x
                                                     </span>
                                                     <input
                                                         type="range"
@@ -602,15 +632,17 @@ class ThemeEditorModalComponent extends React.Component {
                                             )}
 
                                             <div className={styles.fieldRow}>
-                                                <span className={styles.fieldLabel}>Режим заполнения:</span>
+                                                <span className={styles.fieldLabel}>
+                                                    {isRu ? 'Режим заполнения:' : 'Sizing mode:'}
+                                                </span>
                                                 <select
                                                     className={styles.selectInput}
                                                     value={draft.wallpaperSize || 'cover'}
                                                     onChange={e => onUpdateDraft({wallpaperSize: e.target.value})}
                                                 >
-                                                    <option value="cover">Заполнить экран (cover)</option>
-                                                    <option value="contain">Вписать целиком (contain)</option>
-                                                    <option value="repeat">Плитка / паттерн (repeat)</option>
+                                                    <option value="cover">{isRu ? 'Заполнить экран (cover)' : 'Fill screen (cover)'}</option>
+                                                    <option value="contain">{isRu ? 'Вписать целиком (contain)' : 'Fit inside (contain)'}</option>
+                                                    <option value="repeat">{isRu ? 'Плитка / паттерн (repeat)' : 'Tile / pattern (repeat)'}</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -619,10 +651,12 @@ class ThemeEditorModalComponent extends React.Component {
                                     {tab === 'icons' && (
                                         <div className={styles.section}>
                                             <p className={styles.hint}>
-                                                Задайте собственные PNG / SVG / GIF иконки для кнопок управления редактора.
+                                                {isRu ?
+                                                    'Задайте собственные PNG / SVG / GIF иконки для кнопок управления редактора.' :
+                                                    'Set custom PNG / SVG / GIF icons for the editor control buttons.'}
                                             </p>
                                             <div className={styles.iconGrid}>
-                                                {ICON_SLOTS.map(slot => {
+                                                {iconSlots.map(slot => {
                                                     const currentSrc = draft.icons && draft.icons[slot.key];
                                                     return (
                                                         <div key={slot.key} className={styles.iconCard}>
@@ -630,7 +664,9 @@ class ThemeEditorModalComponent extends React.Component {
                                                                 {currentSrc ? (
                                                                     <img src={currentSrc} alt={slot.label} />
                                                                 ) : (
-                                                                    <span style={{fontSize: '11px', opacity: 0.6}}>Авто</span>
+                                                                    <span style={{fontSize: '11px', opacity: 0.6}}>
+                                                                        {isRu ? 'Авто' : 'Auto'}
+                                                                    </span>
                                                                 )}
                                                             </div>
                                                             <div className={styles.iconInfo}>
@@ -641,7 +677,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                                         className={classNames(styles.btn, styles.btnSmall)}
                                                                         onClick={() => this.iconInputRefs[slot.key].current && this.iconInputRefs[slot.key].current.click()}
                                                                     >
-                                                                        Выбрать
+                                                                        {isRu ? 'Выбрать' : 'Choose'}
                                                                     </button>
                                                                     {currentSrc && (
                                                                         <button
@@ -652,7 +688,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                                                 onUpdateDraft({icons: next});
                                                                             }}
                                                                         >
-                                                                            Сброс
+                                                                            {isRu ? 'Сброс' : 'Reset'}
                                                                         </button>
                                                                     )}
                                                                 </div>
@@ -674,7 +710,9 @@ class ThemeEditorModalComponent extends React.Component {
                                     {tab === 'css' && (
                                         <div className={styles.section}>
                                             <p className={styles.hint}>
-                                                Этот CSS подключается в самом конце &lt;head&gt; и применяется поверх всех стилей редактора.
+                                                {isRu ?
+                                                    'Этот CSS подключается в самом конце <head> и применяется поверх всех стилей редактора.' :
+                                                    'This CSS is injected at the end of <head> and overrides editor styles.'}
                                             </p>
                                             <div className={styles.fieldRow}>
                                                 <button
@@ -682,7 +720,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                     className={classNames(styles.btn, styles.btnPrimary)}
                                                     onClick={() => this.cssInputRef.current && this.cssInputRef.current.click()}
                                                 >
-                                                    Загрузить .css файл...
+                                                    {isRu ? 'Загрузить .css файл...' : 'Load .css file...'}
                                                 </button>
                                                 {draft.customCss && (
                                                     <button
@@ -690,7 +728,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                         className={classNames(styles.btn, styles.btnDanger)}
                                                         onClick={() => onUpdateDraft({customCss: ''})}
                                                     >
-                                                        Очистить CSS
+                                                        {isRu ? 'Очистить CSS' : 'Clear CSS'}
                                                     </button>
                                                 )}
                                                 <input
@@ -705,7 +743,9 @@ class ThemeEditorModalComponent extends React.Component {
                                                 className={styles.cssTextarea}
                                                 value={draft.customCss || ''}
                                                 onChange={e => onUpdateDraft({customCss: e.target.value})}
-                                                placeholder={'/* Например:\n[class*="menu-bar_menu-bar_"] {\n  background: linear-gradient(90deg, #1b8c27, #0b5a8a) !important;\n}\n*/'}
+                                                placeholder={isRu ?
+                                                    '/* Например:\n[class*="menu-bar_menu-bar_"] {\n  background: linear-gradient(90deg, #1b8c27, #0b5a8a) !important;\n}\n*/' :
+                                                    '/* Example:\n[class*="menu-bar_menu-bar_"] {\n  background: linear-gradient(90deg, #1b8c27, #0b5a8a) !important;\n}\n*/'}
                                                 spellCheck={false}
                                             />
                                         </div>
@@ -718,21 +758,21 @@ class ThemeEditorModalComponent extends React.Component {
                                                 className={styles.btn}
                                                 onClick={onDuplicateTheme}
                                             >
-                                                Дублировать
+                                                {isRu ? 'Дублировать' : 'Duplicate'}
                                             </button>
                                             <button
                                                 type="button"
                                                 className={styles.btn}
                                                 onClick={onExportTheme}
                                             >
-                                                Экспорт .json
+                                                {isRu ? 'Экспорт .json' : 'Export .json'}
                                             </button>
                                             <button
                                                 type="button"
                                                 className={classNames(styles.btn, styles.btnDanger)}
                                                 onClick={onDeleteTheme}
                                             >
-                                                Удалить
+                                                {isRu ? 'Удалить' : 'Delete'}
                                             </button>
                                         </div>
 
@@ -742,7 +782,7 @@ class ThemeEditorModalComponent extends React.Component {
                                                 className={classNames(styles.btn, styles.btnPrimary)}
                                                 onClick={onApplyTheme}
                                             >
-                                                Сохранить и применить
+                                                {isRu ? 'Сохранить и применить' : 'Save & Apply'}
                                             </button>
                                         </div>
                                     </div>
@@ -760,6 +800,7 @@ class ThemeEditorModalComponent extends React.Component {
 }
 
 ThemeEditorModalComponent.propTypes = {
+    isRu: PropTypes.bool,
     themes: PropTypes.arrayOf(PropTypes.object).isRequired,
     activeThemeId: PropTypes.string,
     selectedThemeId: PropTypes.string,

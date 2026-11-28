@@ -173,7 +173,8 @@ const sendScriptToTargets = async ({
     startBlockId,
     targetIds,
     workspaceMetrics,
-    isRtl
+    isRtl,
+    isRu = false
 }) => {
     if (!vm || !vm.runtime || !fromTargetId || !startBlockId || !Array.isArray(targetIds) || targetIds.length === 0) {
         return {sentCount: 0};
@@ -181,12 +182,12 @@ const sendScriptToTargets = async ({
 
     const fromTarget = vm.runtime.getTargetById(fromTargetId);
     if (!fromTarget || !fromTarget.blocks) {
-        throw new Error('Исходный спрайт не найден');
+        throw new Error(isRu ? 'Исходный спрайт не найден' : 'Source sprite not found');
     }
 
     const blockObjects = collectStandaloneBlocksForRoot(fromTarget.blocks, startBlockId);
     if (!blockObjects || blockObjects.length === 0) {
-        throw new Error('Выбранный скрипт не найден');
+        throw new Error(isRu ? 'Выбранный скрипт не найден' : 'Selected script not found');
     }
 
     const serialized = vm.exportStandaloneBlocks(blockObjects);

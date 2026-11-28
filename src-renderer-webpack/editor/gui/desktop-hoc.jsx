@@ -241,7 +241,9 @@ const DesktopHOC = function (WrappedComponent) {
             onClickPackager={handleClickPackager}
             onClickAbout={[
               {
-                title: '🐌 Галерея расширений сообщества',
+                title: locale && locale.toLowerCase().startsWith('ru')
+                  ? '🐌 Галерея расширений сообщества'
+                  : '🐌 Community Extension Gallery',
                 onClick: this.handleOpenCommunityGallery
               },
               {
@@ -268,6 +270,7 @@ const DesktopHOC = function (WrappedComponent) {
           {this.state.communityGalleryOpen ? (
             <CommunityGalleryModal
               vm={vm}
+              locale={locale}
               onClose={this.handleCloseCommunityGallery}
             />
           ) : null}

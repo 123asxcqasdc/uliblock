@@ -36,8 +36,8 @@ const SOURCE_EMOJI = {
   gaia: '🐈'
 };
 
-const SOURCE_LABELS = {
-  official: 'Официальная галерея',
+const getSourceLabels = (isRu) => ({
+  official: isRu ? 'Официальная галерея' : 'Official Gallery',
   sharkpool: 'SharkPool',
   'dimka-10': 'Dimka-10',
   'turbowarp-cn': 'turbowarp-cn',
@@ -51,7 +51,7 @@ const SOURCE_LABELS = {
   crispstrobe: 'CrispStrobe',
   electramod: 'ElectraMod',
   gaia: 'Gaia’s Gallery'
-};
+});
 
 const SOURCE_URLS = {
   official: 'https://extensions.turbowarp.org/',
@@ -77,11 +77,11 @@ const getSourceRank = (source) => {
 
 const GALLERY_URL = 'https://123asxcqasdc.github.io/turbowarp-extensions/';
 
-const formatBytes = (bytes) => {
-  if (!bytes || bytes <= 0) return '0 Б';
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
+const formatBytes = (bytes, isRu) => {
+  if (!bytes || bytes <= 0) return isRu ? '0 Б' : '0 B';
+  if (bytes < 1024) return `${bytes} ${isRu ? 'Б' : 'B'}`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ${isRu ? 'КБ' : 'KB'}`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} ${isRu ? 'МБ' : 'MB'}`;
 };
 
 const formatDate = (timestamp) => {
@@ -204,16 +204,23 @@ class CommunityGalleryModal extends React.Component {
     this.handleClearCache = this.handleClearCache.bind(this);
   }
 
+  isRu () {
+    return Boolean(this.props.locale && this.props.locale.toLowerCase().startsWith('ru'));
+  }
+
   componentDidMount () {
     window.addEventListener('keydown', this.handleKeyDown);
     if (window.EditorPreload && window.EditorPreload.communityGallery) {
       this.unsubscribeProgress = window.EditorPreload.communityGallery.onProgress((data) => {
         if (this.state.progress && data && data.url === this.state.progress.url) {
+          const isRu = this.isRu();
           this.setState((prev) => (prev.progress ? {
             progress: {
               ...prev.progress,
               percent: data.percent,
-              label: `Скачиваем и кешируем расширение... (${data.percent}%)`
+              label: isRu ?
+                `Скачиваем и кешируем расширение... (${data.percent}%)` :
+                `Downloading & caching extension... (${data.percent}%)`
             }
           } : null));
         }
@@ -251,10 +258,11 @@ class CommunityGalleryModal extends React.Component {
   }
 
   async loadCatalog (forceRefresh) {
+    const isRu = this.isRu();
     if (!window.EditorPreload || !window.EditorPreload.communityGallery) {
       this.setState({
         loading: false,
-        error: 'API галереи сообщества недоступен'
+        error: isRu ? 'API галереи сообщества недоступен' : 'Community gallery API unavailable'
       });
       return;
     }
@@ -266,12 +274,12 @@ class CommunityGalleryModal extends React.Component {
           loading: false,
           refreshing: false,
           offline: true,
-          error: (res && res.error) || 'Не удалось загрузить каталог расширений'
+          error: (res && res.error) || (isRu ? 'Не удалось загрузить каталог расширений' : 'Failed to load extension catalog')
         });
         return;
       }
       const sorted = (res.catalog.extensions || []).slice().sort((a, b) =>
-        (a.name || '').localeCompare(b.name || '', 'ru')
+        (a.name || '').localeCompare(b.name || '', isRu ? 'ru' : 'en')
       );
       this.setState({
         loading: false,
@@ -352,20 +360,22 @@ class CommunityGalleryModal extends React.Component {
 
   async importVariant (ext, variant) {
     if (!variant || !variant.url) return;
+    const isRu = this.isRu();
+    const sourceLabels = getSourceLabels(isRu);
     const authorInfo = getVariantAuthor(variant, ext);
-    const sourceLabel = variant.source_label || SOURCE_LABELS[variant.source] || variant.source || 'Сообщество';
+    const sourceLabel = variant.source_label || sourceLabels[variant.source] || variant.source || (isRu ? 'Сообщество' : 'Community');
     const sourceEmoji = variant.source_emoji || SOURCE_EMOJI[variant.source] || '🐌';
 
     this.setState({
       pickerExt: null,
       progress: {
         url: variant.url,
-        name: ext.name || 'Расширение',
-        meta: `${sourceEmoji} ${sourceLabel}${authorInfo.name ? ` · Автор: ${authorInfo.name}` : ''}`,
+        name: ext.name || (isRu ? 'Расширение' : 'Extension'),
+        meta: `${sourceEmoji} ${sourceLabel}${authorInfo.name ? ` · ${isRu ? 'Автор' : 'Author'}: ${authorInfo.name}` : ''}`,
         percent: 10,
         label: this.isVariantAvailableOffline(variant)
-          ? 'Загружаем из локального кеша...'
-          : 'Скачиваем и кешируем расширение...'
+          ? (isRu ? 'Загружаем из локального кеша...' : 'Loading from local cache...')
+          : (isRu ? 'Скачиваем и кешируем расширение...' : 'Downloading & caching extension...')
       }
     });
 
@@ -383,7 +393,7 @@ class CommunityGalleryModal extends React.Component {
       });
 
       if (!cacheRes || !cacheRes.ok) {
-        throw new Error('Не удалось закешировать расширение');
+        throw new Error(isRu ? 'Не удалось закешировать расширение' : 'Failed to cache extension');
       }
 
       if (!cacheRes.bundledOfficial) {
@@ -398,7 +408,7 @@ class CommunityGalleryModal extends React.Component {
         progress: {
           ...prev.progress,
           percent: 90,
-          label: 'Добавляем расширение в проект...'
+          label: isRu ? 'Добавляем расширение в проект...' : 'Adding extension to project...'
         }
       } : null));
 
@@ -408,7 +418,7 @@ class CommunityGalleryModal extends React.Component {
         progress: {
           ...prev.progress,
           percent: 100,
-          label: 'Готово!'
+          label: isRu ? 'Готово!' : 'Done!'
         }
       } : null));
 
@@ -422,15 +432,17 @@ class CommunityGalleryModal extends React.Component {
       console.error('Failed to import extension:', err);
       this.setState({progress: null});
       // eslint-disable-next-line no-alert
-      alert(`Ошибка загрузки «${ext.name}»: ${err && err.message ? err.message : err}`);
+      alert(isRu ? `Ошибка загрузки «${ext.name}»: ${err && err.message ? err.message : err}` : `Failed to load "${ext.name}": ${err && err.message ? err.message : err}`);
     }
   }
 
   async downloadVariant (ext, variant) {
     if (!variant || !variant.url) return;
+    const isRu = this.isRu();
+    const sourceLabels = getSourceLabels(isRu);
     const filename = safeFileName(ext.name);
     const authorInfo = getVariantAuthor(variant, ext);
-    const sourceLabel = variant.source_label || SOURCE_LABELS[variant.source] || variant.source || 'Community';
+    const sourceLabel = variant.source_label || sourceLabels[variant.source] || variant.source || 'Community';
 
     this.setState({busyUrl: variant.url});
     try {
@@ -447,7 +459,7 @@ class CommunityGalleryModal extends React.Component {
       });
 
       if (!res || !res.ok || typeof res.source !== 'string') {
-        throw new Error('Не удалось получить исходный код расширения');
+        throw new Error(isRu ? 'Не удалось получить исходный код расширения' : 'Failed to fetch extension source code');
       }
 
       if (!variant.url.startsWith('https://extensions.turbowarp.org/')) {
@@ -479,7 +491,7 @@ class CommunityGalleryModal extends React.Component {
     } catch (err) {
       console.error('Failed to download extension:', err);
       // eslint-disable-next-line no-alert
-      alert(`Ошибка скачивания «${ext.name}»: ${err && err.message ? err.message : err}`);
+      alert(isRu ? `Ошибка скачивания «${ext.name}»: ${err && err.message ? err.message : err}` : `Failed to download "${ext.name}": ${err && err.message ? err.message : err}`);
     } finally {
       this.setState({busyUrl: null});
     }
@@ -498,8 +510,12 @@ class CommunityGalleryModal extends React.Component {
 
   async handleClearCache () {
     if (!window.EditorPreload || !window.EditorPreload.communityGallery) return;
+    const isRu = this.isRu();
     // eslint-disable-next-line no-alert
-    if (!confirm('Очистить локальный кеш расширений сообщества? (Официальные расширения Scratch/TurboWarp останутся встроенными.)')) {
+    if (!confirm(isRu ?
+      'Очистить локальный кеш расширений сообщества? (Официальные расширения Scratch/TurboWarp останутся встроенными.)' :
+      'Clear local community extensions cache? (Official Scratch/TurboWarp extensions stay built-in.)'
+    )) {
       return;
     }
     await window.EditorPreload.communityGallery.clearCache();
@@ -528,6 +544,8 @@ class CommunityGalleryModal extends React.Component {
   }
 
   render () {
+    const isRu = this.isRu();
+    const SOURCE_LABELS = getSourceLabels(isRu);
     const {
       loading,
       refreshing,
@@ -597,9 +615,13 @@ class CommunityGalleryModal extends React.Component {
         <div className={styles.container}>
           <div className={styles.topBar}>
             <div className={styles.titleGroup}>
-              <h2 className={styles.title}>🐌 Галерея расширений UliBlock</h2>
+              <h2 className={styles.title}>
+                {isRu ? '🐌 Галерея расширений UliBlock' : '🐌 UliBlock Extension Gallery'}
+              </h2>
               <span className={styles.subtitle}>
-                официальная (вшита офлайн) + сообщество (кешируется на диск)
+                {isRu ?
+                  'официальная (вшита офлайн) + сообщество (кешируется на диск)' :
+                  'official (bundled offline) + community (cached to disk)'}
               </span>
             </div>
             <div className={styles.topActions}>
@@ -607,7 +629,7 @@ class CommunityGalleryModal extends React.Component {
                 type="button"
                 className={styles.closeBtn}
                 onClick={this.props.onClose}
-                title="Закрыть (Esc)"
+                title={isRu ? 'Закрыть (Esc)' : 'Close (Esc)'}
               >
                 ✕
               </button>
@@ -619,23 +641,34 @@ class CommunityGalleryModal extends React.Component {
             ref={this.scrollRef}
           >
             <div className={styles.warning}>
-              ⚠️ <b>ВНИМАНИЕ: расширения сообщества — сторонний код.</b>{' '}
-              В UliBlock расширения выполняются без песочницы и <b>могут содержать вредоносный код</b>.
-              Официальная галерея TurboWarp вшита в редактор и проверена вручную; сторонние галереи сообщества
-              не проверяются. <b>Используйте на свой страх и риск</b> и обращайте внимание на автора и исходную галерею.
+              {isRu ? (
+                <React.Fragment>
+                  ⚠️ <b>ВНИМАНИЕ: расширения сообщества — сторонний код.</b>{' '}
+                  В UliBlock расширения выполняются без песочницы и <b>могут содержать вредоносный код</b>.
+                  Официальная галерея TurboWarp вшита в редактор и проверена вручную; сторонние галереи сообщества
+                  не проверяются. <b>Используйте на свой страх и риск</b> и обращайте внимание на автора и исходную галерею.
+                </React.Fragment>
+              ) : (
+                <React.Fragment>
+                  ⚠️ <b>WARNING: community extensions are third-party code.</b>{' '}
+                  Extensions in UliBlock run unsandboxed and <b>may contain malicious code</b>.
+                  The official TurboWarp gallery is bundled and reviewed; third-party community galleries
+                  are unverified. <b>Use at your own risk</b> and check the author and source gallery.
+                </React.Fragment>
+              )}
             </div>
 
             <div className={styles.statusRow}>
               <div className={styles.statusBadges}>
                 <span className={`${styles.statusPill} ${offline ? styles.statusPillOffline : styles.statusPillOnline}`}>
-                  {offline ? '📡 Офлайн (из кеша)' : '🌐 Онлайн'}
+                  {offline ? (isRu ? '📡 Офлайн (из кеша)' : '📡 Offline (cached)') : (isRu ? '🌐 Онлайн' : '🌐 Online')}
                 </span>
                 <span className={styles.statusPill}>
-                  💾 В кеше: {cachedUrls.size} ({formatBytes(cacheStats ? cacheStats.totalBytes : 0)})
+                  {isRu ? '💾 В кеше:' : '💾 Cached:'} {cachedUrls.size} ({formatBytes(cacheStats ? cacheStats.totalBytes : 0, isRu)})
                 </span>
                 {updatedAt ? (
                   <span className={styles.statusPill}>
-                    🕒 Каталог: {formatDate(updatedAt)}
+                    {isRu ? '🕒 Каталог:' : '🕒 Catalog:'} {formatDate(updatedAt)}
                   </span>
                 ) : null}
               </div>
@@ -646,7 +679,7 @@ class CommunityGalleryModal extends React.Component {
                   disabled={refreshing || loading}
                   onClick={() => this.loadCatalog(true)}
                 >
-                  {refreshing ? '⏳ Обновляем...' : '🔄 Обновить каталог'}
+                  {refreshing ? (isRu ? '⏳ Обновляем...' : '⏳ Refreshing...') : (isRu ? '🔄 Обновить каталог' : '🔄 Refresh catalog')}
                 </button>
                 {cachedUrls.size > 0 ? (
                   <button
@@ -654,7 +687,7 @@ class CommunityGalleryModal extends React.Component {
                     className={`${styles.smallBtn} ${styles.smallBtnDanger}`}
                     onClick={this.handleClearCache}
                   >
-                    🗑 Очистить кеш
+                    {isRu ? '🗑 Очистить кеш' : '🗑 Clear cache'}
                   </button>
                 ) : null}
               </div>
@@ -664,21 +697,21 @@ class CommunityGalleryModal extends React.Component {
               <input
                 type="text"
                 className={styles.searchInput}
-                placeholder="🐌 поиск по названию, описанию, автору, галерее..."
+                placeholder={isRu ? '🐌 поиск по названию, описанию, автору, галерее...' : '🐌 search by name, description, author, gallery...'}
                 value={search}
                 onChange={(e) => this.setState({search: e.target.value})}
               />
               <span className={styles.countBadge}>{filtered.length} 🐌</span>
             </div>
 
-            <div className={styles.filtersLabel}>категории</div>
+            <div className={styles.filtersLabel}>{isRu ? 'категории' : 'categories'}</div>
             <div className={styles.filters}>
               <button
                 type="button"
                 className={`${styles.chip} ${activeCat === 'all' ? styles.chipActive : ''}`}
                 onClick={() => this.setState({activeCat: 'all'})}
               >
-                все · {extensions.length}
+                {isRu ? 'все' : 'all'} · {extensions.length}
               </button>
               {sortedCats.map((cat) => (
                 <button
@@ -692,28 +725,28 @@ class CommunityGalleryModal extends React.Component {
               ))}
             </div>
 
-            <div className={styles.filtersLabel}>источники (галереи)</div>
+            <div className={styles.filtersLabel}>{isRu ? 'источники (галереи)' : 'sources (galleries)'}</div>
             <div className={styles.filters}>
               <button
                 type="button"
                 className={`${styles.chip} ${activeSource === 'all' ? styles.chipActive : ''}`}
                 onClick={() => this.setState({activeSource: 'all'})}
               >
-                все · {extensions.length}
+                {isRu ? 'все' : 'all'} · {extensions.length}
               </button>
               <button
                 type="button"
                 className={`${styles.chip} ${activeSource === '__cached__' ? styles.chipActive : ''}`}
                 onClick={() => this.setState({activeSource: '__cached__'})}
               >
-                💾 в кеше (офлайн) · {cachedExtCount}
+                {isRu ? '💾 в кеше (офлайн)' : '💾 cached (offline)'} · {cachedExtCount}
               </button>
               <button
                 type="button"
                 className={`${styles.chip} ${activeSource === 'official' ? styles.chipActive : ''}`}
                 onClick={() => this.setState({activeSource: 'official'})}
               >
-                ✅ официальная · {officialCount}
+                {isRu ? '✅ официальная' : '✅ official'} · {officialCount}
               </button>
               {SOURCE_ORDER.concat(Object.keys(exclusiveCounts).filter((s) => !SOURCE_ORDER.includes(s)))
                 .filter((s) => s !== 'official' && exclusiveCounts[s])
@@ -733,22 +766,30 @@ class CommunityGalleryModal extends React.Component {
                   className={`${styles.chip} ${activeSource === '__multi__' ? styles.chipActive : ''}`}
                   onClick={() => this.setState({activeSource: '__multi__'})}
                 >
-                  🔗 несколько источников · {multiCount}
+                  {isRu ? '🔗 несколько источников' : '🔗 multiple sources'} · {multiCount}
                 </button>
               ) : null}
             </div>
 
             <div className={styles.grid}>
               {loading ? (
-                <div className={styles.empty}>загружаем каталог расширений... 🐌</div>
+                <div className={styles.empty}>
+                  {isRu ? 'загружаем каталог расширений... 🐌' : 'loading extension catalog... 🐌'}
+                </div>
               ) : error ? (
                 <div className={styles.empty}>
-                  🐌🍂 не удалось загрузить каталог: {error}
+                  {isRu ? `🐌🍂 не удалось загрузить каталог: ${error}` : `🐌🍂 failed to load catalog: ${error}`}
                   <br />
-                  <small>Подключитесь к интернету один раз, чтобы каталог и выбранные расширения закешировались на диск.</small>
+                  <small>
+                    {isRu ?
+                      'Подключитесь к интернету один раз, чтобы каталог и выбранные расширения закешировались на диск.' :
+                      'Connect to the internet once so the catalog and selected extensions are cached to disk.'}
+                  </small>
                 </div>
               ) : filtered.length === 0 ? (
-                <div className={styles.empty}>ничего не нашлось 🐌🍂</div>
+                <div className={styles.empty}>
+                  {isRu ? 'ничего не нашлось 🐌🍂' : 'nothing found 🐌🍂'}
+                </div>
               ) : filtered.map((ext) => {
                 const best = this.bestVariant(ext);
                 const seenSources = [];
@@ -772,7 +813,7 @@ class CommunityGalleryModal extends React.Component {
 
                     <div className={styles.cardMetaBox}>
                       <div className={styles.cardMetaRow}>
-                        <span className={styles.cardMetaLabel}>Галерея:</span>
+                        <span className={styles.cardMetaLabel}>{isRu ? 'Галерея:' : 'Gallery:'}</span>
                         <div className={styles.cardBadges}>
                           {seenSources.map((s) => (
                             <span
@@ -784,23 +825,31 @@ class CommunityGalleryModal extends React.Component {
                             </span>
                           ))}
                           {hasOfficial ? (
-                            <span className={styles.cachedBadge} title="Вшито в редактор, работает без сети">
-                              вшито офлайн
+                            <span
+                              className={styles.cachedBadge}
+                              title={isRu ? 'Вшито в редактор, работает без сети' : 'Bundled in editor, works offline'}
+                            >
+                              {isRu ? 'вшито офлайн' : 'bundled offline'}
                             </span>
                           ) : null}
                           {hasCachedCommunity ? (
-                            <span className={styles.cachedBadge} title="Сохранено в локальном кеше, работает без сети">
-                              💾 в кеше
+                            <span
+                              className={styles.cachedBadge}
+                              title={isRu ? 'Сохранено в локальном кеше, работает без сети' : 'Saved in local cache, works offline'}
+                            >
+                              {isRu ? '💾 в кеше' : '💾 cached'}
                             </span>
                           ) : null}
                           {ext.all_deprecated ? (
-                            <span className={styles.deprecatedBadge}>устарело</span>
+                            <span className={styles.deprecatedBadge}>
+                              {isRu ? 'устарело' : 'deprecated'}
+                            </span>
                           ) : null}
                         </div>
                       </div>
 
                       <div className={styles.cardMetaRow}>
-                        <span className={styles.cardMetaLabel}>Автор:</span>
+                        <span className={styles.cardMetaLabel}>{isRu ? 'Автор:' : 'Author:'}</span>
                         {authors.length > 0 ? authors.map((a, idx) => (
                           <React.Fragment key={a.name}>
                             {idx > 0 ? ', ' : null}
@@ -819,7 +868,7 @@ class CommunityGalleryModal extends React.Component {
                           </React.Fragment>
                         )) : (
                           <span className={styles.cardAuthorText}>
-                            {`см. источник (${seenSources.map((s) => SOURCE_LABELS[s] || s).join(', ')})`}
+                            {`${isRu ? 'см. источник' : 'see source'} (${seenSources.map((s) => SOURCE_LABELS[s] || s).join(', ')})`}
                           </span>
                         )}
                       </div>
@@ -841,7 +890,7 @@ class CommunityGalleryModal extends React.Component {
                     ) : null}
 
                     <div className={styles.cardDescription}>
-                      {ext.description || 'без описания'}
+                      {ext.description || (isRu ? 'без описания' : 'no description')}
                     </div>
 
                     <div className={styles.cardButtons}>
@@ -852,8 +901,8 @@ class CommunityGalleryModal extends React.Component {
                         onClick={() => this.handleCardAction(ext, 'import')}
                       >
                         {(ext.variants || []).length > 1
-                          ? `📥 Источники (${ext.variants.length})`
-                          : '📥 Импортировать'}
+                          ? (isRu ? `📥 Источники (${ext.variants.length})` : `📥 Sources (${ext.variants.length})`)
+                          : (isRu ? '📥 Импортировать' : '📥 Import')}
                       </button>
                       {singleVariant ? (
                         <button
@@ -872,7 +921,7 @@ class CommunityGalleryModal extends React.Component {
                           rel="noreferrer"
                           className={`${styles.actionBtn} ${styles.actionBtnSecondary}`}
                         >
-                          доки
+                          {isRu ? 'доки' : 'docs'}
                         </a>
                       ) : null}
                     </div>
@@ -883,13 +932,13 @@ class CommunityGalleryModal extends React.Component {
 
             <div className={styles.footer}>
               <div>
-                Каталог:{' '}
+                {isRu ? 'Каталог:' : 'Catalog:'}{' '}
                 <a href={GALLERY_URL} target="_blank" rel="noreferrer">
                   123asxcqasdc.github.io/turbowarp-extensions
                 </a>
               </div>
               <div>
-                Источники:{' '}
+                {isRu ? 'Источники:' : 'Sources:'}{' '}
                 {SOURCE_ORDER.map((s, idx) => (
                   <React.Fragment key={s}>
                     {idx > 0 ? ' · ' : null}
@@ -914,7 +963,9 @@ class CommunityGalleryModal extends React.Component {
               <div className={styles.subModal}>
                 <h3 className={styles.subModalTitle}>🐌 {pickerExt.name}</h3>
                 <div className={styles.subModalSub}>
-                  выберите источник — их {(pickerExt.variants || []).length}
+                  {isRu ?
+                    `выберите источник — их ${(pickerExt.variants || []).length}` :
+                    `choose a source (${(pickerExt.variants || []).length} available)`}
                 </div>
                 {(pickerExt.variants || [])
                   .slice()
@@ -947,26 +998,32 @@ class CommunityGalleryModal extends React.Component {
                           )}
                           <div className={styles.cardBadges}>
                             {isOfficial ? (
-                              <span className={styles.cachedBadge}>вшито офлайн</span>
+                              <span className={styles.cachedBadge}>
+                                {isRu ? 'вшито офлайн' : 'bundled offline'}
+                              </span>
                             ) : null}
                             {isCached ? (
-                              <span className={styles.cachedBadge}>💾 в кеше</span>
+                              <span className={styles.cachedBadge}>
+                                {isRu ? '💾 в кеше' : '💾 cached'}
+                              </span>
                             ) : null}
                             {v.deprecated ? (
-                              <span className={styles.deprecatedBadge}>устарело</span>
+                              <span className={styles.deprecatedBadge}>
+                                {isRu ? 'устарело' : 'deprecated'}
+                              </span>
                             ) : null}
                           </div>
                         </div>
 
                         <div className={styles.variantAuthor}>
-                          <b>Автор:</b>{' '}
+                          <b>{isRu ? 'Автор:' : 'Author:'}</b>{' '}
                           {authorInfo.name ? (
                             authorInfo.link ? (
                               <a href={authorInfo.link} target="_blank" rel="noreferrer">
                                 {authorInfo.name}
                               </a>
                             ) : authorInfo.name
-                          ) : `не указан (галерея: ${sourceLabel})`}
+                          ) : (isRu ? `не указан (галерея: ${sourceLabel})` : `not specified (gallery: ${sourceLabel})`)}
                         </div>
 
                         {v.description ? (
@@ -980,7 +1037,7 @@ class CommunityGalleryModal extends React.Component {
                             disabled={isBusy}
                             onClick={() => this.importVariant(pickerExt, v)}
                           >
-                            📥 Импортировать
+                            {isRu ? '📥 Импортировать' : '📥 Import'}
                           </button>
                           <button
                             type="button"
@@ -988,7 +1045,7 @@ class CommunityGalleryModal extends React.Component {
                             disabled={isBusy}
                             onClick={() => this.downloadVariant(pickerExt, v)}
                           >
-                            {isBusy ? '⏳...' : '⬇ скачать .js'}
+                            {isBusy ? '⏳...' : (isRu ? '⬇ скачать .js' : '⬇ download .js')}
                           </button>
                           {v.documentation ? (
                             <a
@@ -997,7 +1054,7 @@ class CommunityGalleryModal extends React.Component {
                               rel="noreferrer"
                               className={`${styles.actionBtn} ${styles.actionBtnSecondary}`}
                             >
-                              доки
+                              {isRu ? 'доки' : 'docs'}
                             </a>
                           ) : null}
                           {isCached ? (
@@ -1006,7 +1063,7 @@ class CommunityGalleryModal extends React.Component {
                               className={`${styles.smallBtn} ${styles.smallBtnDanger}`}
                               onClick={() => this.handleRemoveFromCache(v.url)}
                             >
-                              🗑 из кеша
+                              {isRu ? '🗑 из кеша' : '🗑 uncache'}
                             </button>
                           ) : null}
                         </div>
@@ -1018,7 +1075,7 @@ class CommunityGalleryModal extends React.Component {
                   className={`${styles.actionBtn} ${styles.subModalClose}`}
                   onClick={() => this.setState({pickerExt: null})}
                 >
-                  ← закрыть
+                  {isRu ? '← закрыть' : '← close'}
                 </button>
               </div>
             </div>
@@ -1046,6 +1103,7 @@ class CommunityGalleryModal extends React.Component {
 }
 
 CommunityGalleryModal.propTypes = {
+  locale: PropTypes.string,
   vm: PropTypes.shape({
     extensionManager: PropTypes.shape({
       loadExtensionURL: PropTypes.func.isRequired

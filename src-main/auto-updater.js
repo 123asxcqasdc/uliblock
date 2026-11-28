@@ -6,7 +6,10 @@ const https = require('https');
 const {spawn} = require('child_process');
 const {app} = require('electron');
 const AbstractWindow = require('./windows/abstract');
+const {getLocale} = require('./l10n');
 const {name: pkgName, version: pkgVersion} = require('../package.json');
+
+const isRuLocale = () => String(getLocale() || '').toLowerCase().startsWith('ru');
 
 const REPO = '123asxcqasdc/uliblock';
 const MAX_REDIRECTS = 10;
@@ -186,7 +189,9 @@ const prepareSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
       const downloadUrl = `${baseUrl}/${assetName}`;
       const newAppImagePath = path.join(updateDir, assetName);
 
-      if (onStatus) onStatus(`Загрузка ${assetName}...`);
+      if (onStatus) {
+        onStatus(isRuLocale() ? `Загрузка ${assetName}...` : `Downloading ${assetName}...`);
+      }
       await downloadFileWithProgress(downloadUrl, newAppImagePath, onProgress);
       fs.chmodSync(newAppImagePath, 0o755);
 
@@ -206,7 +211,9 @@ const prepareSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
     const installerUrl = `${baseUrl}/${installerName}`;
     const installerPath = path.join(updateDir, installerName);
 
-    if (onStatus) onStatus(`Загрузка установщика ${installerName}...`);
+    if (onStatus) {
+      onStatus(isRuLocale() ? `Загрузка установщика ${installerName}...` : `Downloading installer ${installerName}...`);
+    }
     await downloadFileWithProgress(installerUrl, installerPath, onProgress);
     fs.chmodSync(installerPath, 0o755);
 
@@ -224,7 +231,9 @@ const prepareSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
     const installerUrl = `${baseUrl}/${installerName}`;
     const installerPath = path.join(updateDir, installerName);
 
-    if (onStatus) onStatus(`Загрузка установщика ${installerName}...`);
+    if (onStatus) {
+      onStatus(isRuLocale() ? `Загрузка установщика ${installerName}...` : `Downloading installer ${installerName}...`);
+    }
     await downloadFileWithProgress(installerUrl, installerPath, onProgress);
 
     return {
@@ -236,7 +245,11 @@ const prepareSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
     };
   }
 
-  throw new Error(`Автообновление не поддерживается на платформе ${process.platform}.`);
+  throw new Error(
+    isRuLocale() ?
+      `Автообновление не поддерживается на платформе ${process.platform}.` :
+      `Auto-update is not supported on platform ${process.platform}.`
+  );
 };
 
 /**
@@ -376,11 +389,14 @@ const launchPreparedUpdate = (prepared, {relaunch = true} = {}) => {
 const startSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
   const prepared = await prepareSelfUpdate({version, tag, onStatus, onProgress});
   if (onStatus) {
-    onStatus(prepared.kind === 'win32-msi' ?
-      'Запуск MSI-установщика...' :
-      (prepared.kind === 'appimage-inplace' ?
-        'Запуск обновления и перезапуск UliBlock...' :
-        'Запуск установщика в режиме автообновления...'));
+    const isRu = isRuLocale();
+    if (prepared.kind === 'win32-msi') {
+      onStatus(isRu ? 'Запуск MSI-установщика...' : 'Launching MSI installer...');
+    } else if (prepared.kind === 'appimage-inplace') {
+      onStatus(isRu ? 'Запуск обновления и перезапуск UliBlock...' : 'Applying update and restarting UliBlock...');
+    } else {
+      onStatus(isRu ? 'Запуск установщика в режиме автообновления...' : 'Launching installer in auto-update mode...');
+    }
   }
   launchPreparedUpdate(prepared, {relaunch: true});
   closeAllWindowsAndExit();
@@ -420,7 +436,9 @@ const scheduleUpdateAfterWork = ({version, tag, onStatus, onProgress}) => {
         state.status = 'ready';
       }
       if (onStatus) {
-        onStatus('Установщик скачан! Установка запустится после закрытия всех окон UliBlock.');
+        onStatus(isRuLocale() ?
+          'Установщик скачан! Установка запустится после закрытия всех окон UliBlock.' :
+          'Installer downloaded! Installation will start once all UliBlock windows are closed.');
       }
       return prepared;
     })

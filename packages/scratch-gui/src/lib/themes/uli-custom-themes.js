@@ -72,7 +72,7 @@ const shadeHex = (rgb, factor) => {
     return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
 };
 
-const createEmptyTheme = (name = 'Новая тема') => ({
+const createEmptyTheme = (name = 'New Theme') => ({
     id: `uli-theme-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name,
     accentColor: '#22a630',
@@ -98,7 +98,7 @@ const createEmptyTheme = (name = 'Новая тема') => ({
 
 const sanitizeTheme = raw => {
     const r = raw && typeof raw === 'object' ? raw : {};
-    const base = createEmptyTheme(typeof r.name === 'string' && r.name.trim() ? r.name.trim() : 'Моя тема');
+    const base = createEmptyTheme(typeof r.name === 'string' && r.name.trim() ? r.name.trim() : 'My Theme');
     if (typeof r.id === 'string' && r.id.trim()) {
         base.id = r.id.trim();
     }

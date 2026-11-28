@@ -37,7 +37,12 @@ class UliThemeEditorModal extends React.Component {
         applyActiveCustomTheme();
     }
 
+    isRu () {
+        return Boolean(this.props.locale && this.props.locale.toLowerCase().startsWith('ru'));
+    }
+
     persistStore (themes, activeThemeId, extraState = {}) {
+        const isRu = this.isRu();
         try {
             const saved = saveCustomThemeStore({themes, activeThemeId});
             this.setState(Object.assign({
@@ -48,7 +53,9 @@ class UliThemeEditorModal extends React.Component {
             return saved;
         } catch (err) {
             this.setState({
-                errorMessage: `Не удалось сохранить тему (возможно, картинка слишком большая для хранилища): ${err.message}`
+                errorMessage: isRu ?
+                    `Не удалось сохранить тему (возможно, картинка слишком большая для хранилища): ${err.message}` :
+                    `Failed to save theme (wallpaper or asset may exceed storage quota): ${err.message}`
             });
             return null;
         }
@@ -70,13 +77,14 @@ class UliThemeEditorModal extends React.Component {
     };
 
     handleCreateTheme = () => {
+        const isRu = this.isRu();
         const nextNum = this.state.themes.length + 1;
-        const fresh = createEmptyTheme(`Моя тема ${nextNum}`);
+        const fresh = createEmptyTheme(isRu ? `Моя тема ${nextNum}` : `My Theme ${nextNum}`);
         const nextThemes = [...this.state.themes, fresh];
         if (this.persistStore(nextThemes, fresh.id, {
             selectedThemeId: fresh.id,
             draft: fresh,
-            statusMessage: `Создана и активирована «${fresh.name}»`
+            statusMessage: isRu ? `Создана и активирована «${fresh.name}»` : `Created and activated "${fresh.name}"`
         })) {
             applyGuiColors(this.props.theme);
             applyCustomTheme(fresh);
@@ -85,15 +93,16 @@ class UliThemeEditorModal extends React.Component {
 
     handleDuplicateTheme = () => {
         if (!this.state.draft) return;
+        const isRu = this.isRu();
         const copy = sanitizeTheme(Object.assign({}, this.state.draft, {
             id: createEmptyTheme().id,
-            name: `${this.state.draft.name} (копия)`
+            name: `${this.state.draft.name} (${isRu ? 'копия' : 'copy'})`
         }));
         const nextThemes = [...this.state.themes, copy];
         if (this.persistStore(nextThemes, copy.id, {
             selectedThemeId: copy.id,
             draft: copy,
-            statusMessage: `Создана копия «${copy.name}»`
+            statusMessage: isRu ? `Создана копия «${copy.name}»` : `Created copy "${copy.name}"`
         })) {
             applyGuiColors(this.props.theme);
             applyCustomTheme(copy);
@@ -101,6 +110,7 @@ class UliThemeEditorModal extends React.Component {
     };
 
     handleDeleteTheme = () => {
+        const isRu = this.isRu();
         const {selectedThemeId, themes, activeThemeId} = this.state;
         if (!selectedThemeId) return;
         const nextThemes = themes.filter(t => t.id !== selectedThemeId);
@@ -110,7 +120,7 @@ class UliThemeEditorModal extends React.Component {
         if (this.persistStore(nextThemes, nextActive, {
             selectedThemeId: nextSelected,
             draft: nextDraft,
-            statusMessage: 'Тема удалена'
+            statusMessage: isRu ? 'Тема удалена' : 'Theme deleted'
         })) {
             applyGuiColors(this.props.theme);
             applyActiveCustomTheme();
@@ -131,6 +141,7 @@ class UliThemeEditorModal extends React.Component {
     };
 
     handleApplyTheme = () => {
+        const isRu = this.isRu();
         const {draft, themes} = this.state;
         if (!draft) return;
         const clean = sanitizeTheme(draft);
@@ -141,7 +152,7 @@ class UliThemeEditorModal extends React.Component {
         if (this.persistStore(nextThemes, clean.id, {
             selectedThemeId: clean.id,
             draft: clean,
-            statusMessage: `Тема «${clean.name}» сохранена и применена!`
+            statusMessage: isRu ? `Тема «${clean.name}» сохранена и применена!` : `Theme "${clean.name}" saved and applied!`
         })) {
             applyGuiColors(this.props.theme);
             applyCustomTheme(clean);
@@ -149,10 +160,11 @@ class UliThemeEditorModal extends React.Component {
     };
 
     handleResetDefaultTheme = () => {
+        const isRu = this.isRu();
         if (this.persistStore(this.state.themes, null, {
             selectedThemeId: null,
             draft: null,
-            statusMessage: 'Включена стандартная тема UliBlock'
+            statusMessage: isRu ? 'Включена стандартная тема UliBlock' : 'Default UliBlock theme enabled'
         })) {
             applyCustomTheme(null);
             applyGuiColors(this.props.theme);
@@ -161,6 +173,7 @@ class UliThemeEditorModal extends React.Component {
 
     handleExportTheme = () => {
         if (!this.state.draft) return;
+        const isRu = this.isRu();
         const clean = sanitizeTheme(this.state.draft);
         const blob = new Blob([JSON.stringify(clean, null, 2)], {type: 'application/json'});
         const url = URL.createObjectURL(blob);
@@ -172,10 +185,15 @@ class UliThemeEditorModal extends React.Component {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        this.setState({statusMessage: `Экспортировано: ${safeName}.ulitheme.json`});
+        this.setState({
+            statusMessage: isRu ?
+                `Экспортировано: ${safeName}.ulitheme.json` :
+                `Exported: ${safeName}.ulitheme.json`
+        });
     };
 
     handleImportThemeJson = jsonText => {
+        const isRu = this.isRu();
         try {
             const parsed = JSON.parse(jsonText);
             const imported = sanitizeTheme(Object.assign({}, parsed, {
@@ -185,14 +203,16 @@ class UliThemeEditorModal extends React.Component {
             if (this.persistStore(nextThemes, imported.id, {
                 selectedThemeId: imported.id,
                 draft: imported,
-                statusMessage: `Импортирована тема «${imported.name}»`
+                statusMessage: isRu ? `Импортирована тема «${imported.name}»` : `Imported theme "${imported.name}"`
             })) {
                 applyGuiColors(this.props.theme);
                 applyCustomTheme(imported);
             }
         } catch (err) {
             this.setState({
-                errorMessage: `Некорректный JSON-файл темы: ${err.message}`
+                errorMessage: isRu ?
+                    `Некорректный JSON-файл темы: ${err.message}` :
+                    `Invalid theme JSON file: ${err.message}`
             });
         }
     };
@@ -200,6 +220,7 @@ class UliThemeEditorModal extends React.Component {
     render () {
         return (
             <ThemeEditorModalComponent
+                isRu={this.isRu()}
                 themes={this.state.themes}
                 activeThemeId={this.state.activeThemeId}
                 selectedThemeId={this.state.selectedThemeId}
@@ -222,11 +243,13 @@ class UliThemeEditorModal extends React.Component {
 }
 
 UliThemeEditorModal.propTypes = {
+    locale: PropTypes.string,
     onClose: PropTypes.func.isRequired,
     theme: PropTypes.object.isRequired
 };
 
 const mapStateToProps = state => ({
+    locale: state.locales.locale,
     theme: state.scratchGui.theme.theme
 });
 
