@@ -267,6 +267,17 @@ const createAtomicWriteStream = async (path) => {
     return oldWrite.call(this, chunk);
   };
 
+  const oldEnd = writeStream.end;
+  writeStream.end = function (chunk, ...extra) {
+    if (chunk !== undefined && chunk !== null && typeof chunk !== 'function') {
+      if (extra.length > 1 || (extra.length === 1 && typeof extra[0] !== 'function')) {
+        throw new Error('Atomic end() only supports one data chunk');
+      }
+      runningHash.update(chunk);
+    }
+    return oldEnd.call(this, chunk, ...extra);
+  };
+
   return writeStream;
 };
 
