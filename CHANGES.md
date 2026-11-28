@@ -193,6 +193,20 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.0 — UliLock (`.ulilk`), встроенный мост Scratch Link для Linux и Chrome DevTools в отдельном окне
+
+- **UliLock (`.ulilk`) — шифрование проектов паролем**:
+  - `src-main/ulilock.js`: криптографический контейнер `ULILOCK1` (`scrypt` `N=16384, r=8, p=1` + `AES-256-GCM` с проверкой authTag и опциональной текстовой подсказкой).
+  - `src-main/windows/editor.js`, `src-preload/editor.js`: IPC `ulilock:decrypt` и `ulilock:encrypt-and-save`, запоминание пароля сессии для открытого `.ulilk` с прозрачным перешифрованием при `Ctrl+S` / `Сохранить` и защитой от случайной перезаписи `.ulilk` открытым `.sb3`.
+  - `packages/scratch-gui/src/lib/uli-ulilock.js`, `containers/uli-ulilock-modal.jsx`, `components/uli-ulilock/ulilock-modal.{jsx,css}`, `reducers/modals.js`, `lib/sb-file-uploader-hoc.jsx`, `containers/sb3-downloader.jsx`, `src-renderer-webpack/editor/gui/desktop-hoc.jsx`, `components/menu-bar/menu-bar.jsx`: интерфейс шифрования/расшифровки (RU/EN), выбор `.ulilk` в диалогах и при открытии файлов из ОС.
+  - `package.json`, `linux-files/ru.c6t.uli.uliblock.{mime.xml,desktop}`: файловые ассоциации `.ulilk` (`application/x.uliblock.ulilk`).
+- **Встроенный мост Scratch Link для Linux (`BLE` / `BT`)**:
+  - `src-main/scratch-link-bridge.js`, `src-main/linux-scratch-link-helper.py`: локальный WebSocket-сервер `127.0.0.1:20111` (`/scratch/ble`, `/scratch/bt`) с JSON-RPC 2.0 протоколом Scratch Link поверх BlueZ D-Bus (`PyGObject` с резервным `gdbus`-режимом) и `AF_BLUETOOTH` RFCOMM (micro:bit, LEGO WeDo 2.0, LEGO BOOST, LEGO EV3, Go Direct). Автоматически уступает порт внешнему демону при `EADDRINUSE`.
+  - `src-main/settings.js`, `src-main/windows/desktop-settings.js`, `src-preload/desktop-settings.js`, `src-renderer/desktop-settings/desktop-settings.html`, `src-main/index.js`: настройка включения/выключения моста на Linux.
+- **Доступные Chrome DevTools в отдельном окне**:
+  - `src-main/windows/abstract.js`, `src-main/menu-bar.js`, `src-main/index.js`, `src-main/context-menu.js`: горячие клавиши `F12`, `Ctrl+Shift+I`, `Ctrl+Shift+J` открывают откреплённое окно DevTools (`mode: 'detach'`), добавлен пункт «Просмотреть код / Inspect Element» в контекстном меню и корректная обработка `webContents` типа `devtools`.
+  - `packages/scratch-gui/src/components/menu-bar/settings-menu.jsx`, `menu-bar.jsx`: пункт `Chrome DevTools (F12)` в меню «Настройки».
+
 ## v1.2.2 — Перекраска PenguinMod-Paint в цвета темы UliBlock
 
 - `package.json`, `package-lock.json`, `docs/index.html`: версия обновлена до `1.2.2`.

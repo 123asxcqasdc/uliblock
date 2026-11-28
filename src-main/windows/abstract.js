@@ -239,14 +239,27 @@ class AbstractWindow {
       }
     }
     
+    // F12 opens/toggles detached Chrome DevTools on all platforms
+    if (input.key === 'F12' && !input.control && !input.alt && !input.shift) {
+      event.preventDefault();
+      this.openDetachedDevTools({toggle: true});
+      return;
+    }
+
     // On macOS, these shortcuts are handled by the menu bar
     if (process.platform !== 'darwin') {
       const webContents = this.window.webContents;
 
-      // Ctrl+Shift+I to open dev tools
+      // Ctrl+Shift+I toggles detached Chrome DevTools
       if (input.control && input.shift && input.key.toLowerCase() === 'i' && !input.alt) {
         event.preventDefault();
-        webContents.toggleDevTools();
+        this.openDetachedDevTools({toggle: true});
+      }
+
+      // Ctrl+Shift+J opens detached Chrome DevTools (console shortcut, like Chrome)
+      if (input.control && input.shift && input.key.toLowerCase() === 'j' && !input.alt) {
+        event.preventDefault();
+        this.openDetachedDevTools({toggle: false});
       }
 
       // Ctrl+N to open new window
@@ -312,6 +325,31 @@ class AbstractWindow {
     // history.pushState() then location.reload()
     if (this.initialURL !== null) {
       this.window.webContents.loadURL(this.initialURL);
+    }
+  }
+
+  /**
+   * Opens or toggles Chrome DevTools in a separate detached window.
+   * @param {{toggle?: boolean}} [options]
+   */
+  openDetachedDevTools ({toggle = false} = {}) {
+    const webContents = this.window.webContents;
+    if (toggle && webContents.isDevToolsOpened()) {
+      webContents.closeDevTools();
+      return;
+    }
+
+    webContents.openDevTools({
+      mode: 'detach',
+      activate: true
+    });
+
+    if (webContents.devToolsWebContents) {
+      const devToolsBrowserWindow = BrowserWindow.fromWebContents(webContents.devToolsWebContents);
+      if (devToolsBrowserWindow && !devToolsBrowserWindow.isDestroyed()) {
+        devToolsBrowserWindow.show();
+        devToolsBrowserWindow.focus();
+      }
     }
   }
 

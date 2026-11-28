@@ -11,6 +11,7 @@ import UliThemeEditorMenuItem from './uli-theme-editor-menu-item.jsx';
 import TWGuiThemeMenu from './tw-theme-gui.jsx';
 import TWBlocksThemeMenu from './tw-theme-blocks.jsx';
 import TWDesktopSettings from './tw-desktop-settings.jsx';
+import {MenuItem} from '../menu/menu.jsx';
 
 import menuBarStyles from './menu-bar.css';
 import styles from './settings-menu.css';
@@ -23,6 +24,7 @@ const SettingsMenu = ({
     canChangeTheme,
     isRtl,
     onClickDesktopSettings,
+    onClickDevTools,
     onOpenCustomSettings,
     onRequestClose,
     onRequestOpen,
@@ -71,6 +73,23 @@ const SettingsMenu = ({
                     </React.Fragment>
                 )}
                 {onClickDesktopSettings && <TWDesktopSettings onClick={onClickDesktopSettings} />}
+                {onClickDevTools && (
+                    <MenuItem onClick={onClickDevTools}>
+                        <div className={styles.option}>
+                            <span
+                                aria-hidden="true"
+                                style={{width: 24, textAlign: 'center', fontSize: 15}}
+                            >
+                                {'🛠️'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Chrome DevTools (F12)"
+                                description="Button in settings menu to open detached Chrome DevTools"
+                                id="uliblock.menuBar.devTools"
+                            />
+                        </div>
+                    </MenuItem>
+                )}
             </MenuSection>
         </MenuBarMenu>
     </MenuLabel>
@@ -81,6 +100,7 @@ SettingsMenu.propTypes = {
     canChangeTheme: PropTypes.bool,
     isRtl: PropTypes.bool,
     onClickDesktopSettings: PropTypes.func,
+    onClickDevTools: PropTypes.func,
     onOpenCustomSettings: PropTypes.func,
     onRequestClose: PropTypes.func,
     onRequestOpen: PropTypes.func,

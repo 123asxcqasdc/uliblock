@@ -25,7 +25,8 @@ import {
     closeCostumeLibrary,
     closeBackdropLibrary,
     closeTelemetryModal,
-    openExtensionLibrary
+    openExtensionLibrary,
+    openUlilockModal
 } from '../reducers/modals';
 
 import FontLoaderHOC from '../lib/font-loader-hoc.jsx';
@@ -57,11 +58,22 @@ const setProjectIdMetadata = projectId => {
 };
 
 class GUI extends React.Component {
+    constructor (props) {
+        super(props);
+        this.handleOpenUlilockModal = this.handleOpenUlilockModal.bind(this);
+    }
     componentDidMount () {
         setIsScratchDesktop(this.props.isScratchDesktop);
         this.props.onStorageInit(storage);
         this.props.onVmInit(this.props.vm);
         setProjectIdMetadata(this.props.projectId);
+        window.addEventListener('uliblock:open-ulilock-modal', this.handleOpenUlilockModal);
+    }
+    componentWillUnmount () {
+        window.removeEventListener('uliblock:open-ulilock-modal', this.handleOpenUlilockModal);
+    }
+    handleOpenUlilockModal () {
+        this.props.onOpenUlilockModal();
     }
     componentDidUpdate (prevProps) {
         if (this.props.projectId !== prevProps.projectId) {
@@ -97,6 +109,7 @@ class GUI extends React.Component {
             isScratchDesktop,
             isShowingProject,
             onProjectLoaded,
+            onOpenUlilockModal,
             onStorageInit,
             onUpdateProjectId,
             onVmInit,
@@ -136,6 +149,7 @@ GUI.propTypes = {
     isTotallyNormal: PropTypes.bool,
     loadingStateVisible: PropTypes.bool,
     onProjectLoaded: PropTypes.func,
+    onOpenUlilockModal: PropTypes.func,
     onSeeCommunity: PropTypes.func,
     onStorageInit: PropTypes.func,
     onUpdateProjectId: PropTypes.func,
@@ -192,6 +206,7 @@ const mapStateToProps = state => {
         sb3ExplorerModalVisible: state.scratchGui.modals.sb3ExplorerModal,
         sendScriptModalVisible: state.scratchGui.modals.sendScriptModal,
         cleanupProjectModalVisible: state.scratchGui.modals.cleanupProjectModal,
+        ulilockModalVisible: state.scratchGui.modals.ulilockModal,
         vm: state.scratchGui.vm
     };
 };
@@ -203,7 +218,8 @@ const mapDispatchToProps = dispatch => ({
     onActivateSoundsTab: () => dispatch(activateTab(SOUNDS_TAB_INDEX)),
     onRequestCloseBackdropLibrary: () => dispatch(closeBackdropLibrary()),
     onRequestCloseCostumeLibrary: () => dispatch(closeCostumeLibrary()),
-    onRequestCloseTelemetryModal: () => dispatch(closeTelemetryModal())
+    onRequestCloseTelemetryModal: () => dispatch(closeTelemetryModal()),
+    onOpenUlilockModal: () => dispatch(openUlilockModal())
 });
 
 const ConnectedGUI = injectIntl(connect(

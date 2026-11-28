@@ -21,6 +21,7 @@ const FileAccessWindow = require('./file-access-window.js');
 const ExtensionDocumentationWindow = require('./extension-documentation.js');
 const SecurityPromptWindow = require('./security-prompt');
 const {extensionCache} = require('../extension-cache');
+const {inspectUliLock, encryptUliLock, decryptUliLock} = require('../ulilock');
 
 const TYPE_FILE = 'file';
 const TYPE_URL = 'url';
@@ -37,6 +38,18 @@ class OpenedFile {
      * @type {string}
      */
     this.path = path;
+
+    /**
+     * Session password when an encrypted .ulilk file is opened/saved.
+     * @type {string|null}
+     */
+    this.ulilockPassword = null;
+
+    /**
+     * Optional password hint associated with the .ulilk file.
+     * @type {string}
+     */
+    this.ulilockHint = '';
   }
 
   async read () {
@@ -369,7 +382,11 @@ class EditorWindow extends ProjectRunningWindow {
         filters: [
           {
             name: 'Scratch Project',
-            extensions: ['sb3', 'sb2', 'sb'],
+            extensions: ['sb3', 'sb2', 'sb', 'ulilk'],
+          },
+          {
+            name: translate('ulilock.filter-name'),
+            extensions: ['ulilk']
           }
         ]
       });
@@ -466,6 +483,12 @@ class EditorWindow extends ProjectRunningWindow {
         port.start();
       };
 
+      const isEncryptedTarget = file.path.toLowerCase().endsWith('.ulilk');
+      if (isEncryptedTarget && !file.ulilockPassword) {
+        handleError(new Error('Missing UliLock password for .ulilk file'));
+        return;
+      }
+
       try {
         writeStream = await createAtomicWriteStream(file.path);
       } catch (error) {
@@ -475,8 +498,15 @@ class EditorWindow extends ProjectRunningWindow {
 
       writeStream.on('atomic-error', handleError);
 
+      /** @type {Buffer[]|null} */
+      const encryptedPlainChunks = isEncryptedTarget ? [] : null;
+
       const handleMessage = (data) => {
         if (data.write) {
+          if (encryptedPlainChunks !== null) {
+            encryptedPlainChunks.push(Buffer.from(data.write));
+            return;
+          }
           if (writeStream.write(data.write)) {
             // Still more space in the buffer. Ask for more immediately.
             return;
@@ -486,12 +516,24 @@ class EditorWindow extends ProjectRunningWindow {
             writeStream.once('drain', resolve);
           });
         } else if (data.finish) {
+          if (encryptedPlainChunks !== null) {
+            const plainBuffer = Buffer.concat(encryptedPlainChunks);
+            encryptedPlainChunks.length = 0;
+            const encryptedBuffer = encryptUliLock(plainBuffer, file.ulilockPassword, file.ulilockHint);
+            return new Promise(resolve => {
+              writeStream.once('atomic-finish', resolve);
+              writeStream.end(encryptedBuffer);
+            });
+          }
           // Wait for the atomic file write to complete.
           return new Promise(resolve => {
             writeStream.once('atomic-finish', resolve);
             writeStream.end();
           });
         } else if (data.abort) {
+          if (encryptedPlainChunks !== null) {
+            encryptedPlainChunks.length = 0;
+          }
           writeStream.emit('error', new Error('Aborted by renderer process'));
           return;
         }
@@ -547,6 +589,99 @@ class EditorWindow extends ProjectRunningWindow {
 
     this.ipc.handle('open-about', () => {
       AboutWindow.show();
+    });
+
+    this.ipc.handle('open-devtools', () => {
+      this.openDetachedDevTools({toggle: false});
+    });
+
+    this.ipc.handle('ulilock:decrypt', (_event, {data, password, fileId} = {}) => {
+      try {
+        const info = inspectUliLock(data);
+        const decrypted = decryptUliLock(data, password);
+        if (fileId && this.openedFiles.has(fileId)) {
+          const openedFile = this.openedFiles.get(fileId);
+          openedFile.ulilockPassword = password;
+          openedFile.ulilockHint = info.hint || '';
+        }
+        return {
+          ok: true,
+          data: new Uint8Array(decrypted),
+          hint: info.hint || ''
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          code: err.code || 'ULILOCK_ERROR',
+          message: err.message || String(err)
+        };
+      }
+    });
+
+    this.ipc.handle('ulilock:encrypt-and-save', async (_event, {data, password, hint, suggestedName} = {}) => {
+      const baseName = (typeof suggestedName === 'string' && suggestedName.trim()) ?
+        suggestedName.trim().replace(/\.(?:sb[23]?|ulilk)$/i, '') :
+        'UliBlock Project';
+      const defaultFileName = `${baseName}.ulilk`;
+      const lastDirectory = path.join(settings.lastDirectory, '/');
+      const joinedPath = path.join(lastDirectory, defaultFileName);
+      const safeJoinedPath = joinedPath.startsWith(lastDirectory) ? joinedPath : lastDirectory;
+
+      const result = await dialog.showSaveDialog(this.window, {
+        title: translate('ulilock.save-title'),
+        defaultPath: safeJoinedPath,
+        filters: [
+          {
+            name: translate('ulilock.filter-name'),
+            extensions: ['ulilk']
+          }
+        ]
+      });
+      if (result.canceled || !result.filePath) {
+        return {canceled: true};
+      }
+
+      let filePath = result.filePath;
+      if (!filePath.toLowerCase().endsWith('.ulilk')) {
+        filePath += '.ulilk';
+      }
+
+      const unsafePath = getUnsafePaths().find(i => isChildPath(i.path, filePath));
+      if (unsafePath) {
+        dialog.showMessageBox(this.window, {
+          type: 'error',
+          title: APP_NAME,
+          message: translate('unsafe-path.title'),
+          detail: translate('unsafe-path.details')
+            .replace('{APP_NAME}', unsafePath.app)
+            .replace('{file}', filePath),
+          noLink: true
+        });
+        return {canceled: true};
+      }
+
+      const encryptedBuffer = encryptUliLock(data, password, hint || '');
+      const ws = await createAtomicWriteStream(filePath);
+      await new Promise((resolve, reject) => {
+        ws.once('atomic-finish', resolve);
+        ws.once('atomic-error', reject);
+        ws.end(encryptedBuffer);
+      });
+
+      settings.lastDirectory = path.dirname(filePath);
+      await settings.save();
+
+      const id = generateFileId();
+      const openedFile = new OpenedFile(TYPE_FILE, filePath);
+      openedFile.ulilockPassword = password;
+      openedFile.ulilockHint = typeof hint === 'string' ? hint : '';
+      this.openedFiles.set(id, openedFile);
+
+      return {
+        canceled: false,
+        id,
+        name: path.basename(filePath)
+      };
     });
 
     this.ipc.handle('get-advanced-customizations', async () => {

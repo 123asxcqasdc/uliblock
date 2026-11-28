@@ -22,6 +22,7 @@ import {
 import {WrappedFileHandle} from './filesystem-api.js';
 import {setStrings} from '../prompt/prompt.js';
 import CommunityGalleryModal from './community-gallery-modal.jsx';
+import {isUliLockBuffer, requestUlilockUnlock} from 'scratch-gui/src/lib/uli-ulilock';
 
 let mountedOnce = false;
 
@@ -30,7 +31,7 @@ let mountedOnce = false;
  * @returns {string}
  */
 const getDefaultProjectTitle = (filename) => {
-  const match = filename.match(/([^/\\]+)\.sb[2|3]?$/);
+  const match = filename.match(/([^/\\]+)\.(?:sb[2|3]?|ulilk)$/i);
   if (!match) return filename;
   return match[1];
 };
@@ -93,6 +94,7 @@ const DesktopHOC = function (WrappedComponent) {
       this.handleRuntimeDisposed = this.handleRuntimeDisposed.bind(this);
       this.handleOpenCommunityGallery = this.handleOpenCommunityGallery.bind(this);
       this.handleCloseCommunityGallery = this.handleCloseCommunityGallery.bind(this);
+      this.handleUlilockSaved = this.handleUlilockSaved.bind(this);
 
       // Changing locale always re-mounts this component
       const stateFromMain = EditorPreload.setLocale(this.props.locale);
@@ -118,6 +120,7 @@ const DesktopHOC = function (WrappedComponent) {
 
       this.props.vm.runtime.on('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
       window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__ = this.handleOpenCommunityGallery;
+      window.addEventListener('uliblock:ulilock-saved', this.handleUlilockSaved);
 
       // This component is re-mounted when the locale changes, but we only want to load
       // the initial project once.
@@ -139,7 +142,17 @@ const DesktopHOC = function (WrappedComponent) {
         this.props.onHasInitialProject(true, this.props.loadingState);
         const {name, type, data} = await EditorPreload.getFile(id);
 
-        await this.props.vm.loadProject(data);
+        let projectData = data;
+        if (isUliLockBuffer(data)) {
+          const unlocked = await requestUlilockUnlock({
+            data,
+            fileName: name,
+            fileId: id
+          });
+          projectData = unlocked.data;
+        }
+
+        await this.props.vm.loadProject(projectData);
         this.props.onLoadingCompleted();
         this.props.onLoadedProject(this.props.loadingState, true);
 
@@ -150,10 +163,18 @@ const DesktopHOC = function (WrappedComponent) {
           });
         }
 
-        if (type === 'file' && name.endsWith('.sb3')) {
+        const lowerName = name.toLowerCase();
+        if (type === 'file' && (lowerName.endsWith('.sb3') || lowerName.endsWith('.ulilk'))) {
           this.props.onSetFileHandle(new WrappedFileHandle(id, name));
         }
       })().catch(error => {
+        if (error && error.name === 'AbortError') {
+          this.props.onLoadingCompleted();
+          this.props.onLoadedProject(this.props.loadingState, false);
+          this.props.onHasInitialProject(false, this.props.loadingState);
+          this.props.onRequestNewProject();
+          return;
+        }
         console.error(error);
 
         this.props.onShowErrorModal(error);
@@ -190,8 +211,19 @@ const DesktopHOC = function (WrappedComponent) {
     }
     componentWillUnmount () {
       this.props.vm.runtime.off('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
+      window.removeEventListener('uliblock:ulilock-saved', this.handleUlilockSaved);
       if (window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__ === this.handleOpenCommunityGallery) {
         delete window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__;
+      }
+    }
+    handleUlilockSaved (event) {
+      const detail = event && event.detail;
+      if (detail && detail.id && detail.name) {
+        this.props.onSetFileHandle(new WrappedFileHandle(detail.id, detail.name));
+        const title = getDefaultProjectTitle(detail.name);
+        if (title) {
+          this.setState({title});
+        }
       }
     }
     handleOpenCommunityGallery () {

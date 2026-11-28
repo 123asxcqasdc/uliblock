@@ -1,7 +1,7 @@
 {
   "name": "uliblock",
   "description": "UliBlock — lightweight Scratch/TurboWarp editor fork with community extension gallery and offline cache.",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "license": "GPL-3.0",
   "author": {
     "name": "UliBlock Contributors (based on TurboWarp Desktop by Thomas Weber)",
@@ -153,6 +153,13 @@
         "description": "Scratch 1 Project",
         "role": "Editor",
         "mimeType": "application/x.scratch.sb"
+      },
+      {
+        "ext": "ulilk",
+        "name": "UliLock Encrypted Project",
+        "description": "UliLock Encrypted Scratch Project",
+        "role": "Editor",
+        "mimeType": "application/x.uliblock.ulilk"
       }
     ]
   },

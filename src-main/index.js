@@ -23,6 +23,7 @@ const {hasPendingDeferredUpdate, launchDeferredUpdateBeforeQuit} = require('./au
 const {tranlateOrNull} = require('./l10n');
 const migrate = require('./migrate');
 const framelessPermissions = require('./frameless-permissions');
+const scratchLinkBridge = require('./scratch-link-bridge');
 require('./protocols');
 require('./context-menu');
 require('./menu-bar');
@@ -170,6 +171,19 @@ app.on('session-created', (session) => {
 });
 
 app.on('web-contents-created', (event, webContents) => {
+  // Detached Chrome DevTools runs in its own devtools:// webContents and manages its own frames.
+  if (webContents.getType() === 'devtools') {
+    webContents.setWindowOpenHandler((details) => {
+      if (details.url && (details.url.startsWith('http://') || details.url.startsWith('https://'))) {
+        require('./open-external')(details.url);
+      }
+      return {
+        action: 'deny'
+      };
+    });
+    return;
+  }
+
   // For safety reasons, we add these listeners here so that they apply to any web contents,
   // even ones that somehow got created without an associated one of our AbstractWindows
   // also being created.
@@ -303,8 +317,13 @@ app.on('second-instance', (event, argv, workingDirectory) => {
   });
 });
 
+app.on('will-quit', () => {
+  scratchLinkBridge.stop();
+});
+
 app.whenReady().then(() => {
   AbstractWindow.settingsChanged();
+  scratchLinkBridge.start();
 
   migratePromise = migrate().then((shouldContinue) => {
     if (!shouldContinue) {

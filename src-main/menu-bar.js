@@ -111,7 +111,14 @@ const rebuildMenuBar = () => {
             }
           },
           {
-            role: 'toggleDevTools'
+            label: translate('menu.devtools'),
+            accelerator: 'Cmd+Option+I',
+            click: (menuItem, browserWindow) => {
+              const window = AbstractWindow.getWindowByBrowserWindow(browserWindow);
+              if (window) {
+                window.openDetachedDevTools({toggle: true});
+              }
+            }
           },
           {
             type: 'separator'

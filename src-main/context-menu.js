@@ -75,6 +75,20 @@ app.on('web-contents-created', (_event, webContents) => {
     }
 
     if (menuItems.length > 0) {
+      menuItems.push({
+        type: 'separator'
+      });
+      menuItems.push({
+        id: 'inspect',
+        label: translate('context.inspect'),
+        click: () => {
+          webContents.openDevTools({
+            mode: 'detach',
+            activate: true
+          });
+          webContents.inspectElement(params.x, params.y);
+        }
+      });
       const menu = Menu.buildFromTemplate(menuItems);
       menu.popup({
         window: BrowserWindow.getFocusedWindow(),

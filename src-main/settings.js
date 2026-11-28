@@ -194,6 +194,13 @@ class Settings {
   set richPresence (richPresence) {
     this.data.richPresence = richPresence;
   }
+
+  get scratchLinkBridge () {
+    return this.data.scratchLinkBridge !== false;
+  }
+  set scratchLinkBridge (scratchLinkBridge) {
+    this.data.scratchLinkBridge = scratchLinkBridge;
+  }
 }
 
 module.exports = new Settings();
