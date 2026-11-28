@@ -78,11 +78,11 @@ const uniqueDirName = (usedSet, baseName) => {
     return candidate;
 };
 
-const formatBytes = bytes => {
-    if (!bytes || bytes <= 0) return '0 Б';
-    if (bytes < 1024) return `${bytes} Б`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
+const formatBytes = (bytes, isRu = false) => {
+    if (!bytes || bytes <= 0) return isRu ? '0 Б' : '0 B';
+    if (bytes < 1024) return `${bytes} ${isRu ? 'Б' : 'B'}`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ${isRu ? 'КБ' : 'KB'}`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} ${isRu ? 'МБ' : 'MB'}`;
 };
 
 const toUint8Array = data => {
@@ -153,7 +153,7 @@ const fetchExtensionBytes = async node => {
  * @param {object} vm
  * @param {string} projectTitle
  */
-const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
+const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project', isRu = false) => {
     const projectJsonStr = vm.toJSON();
     let projectJson = {};
     try {
@@ -237,9 +237,9 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
                 // Existing non-TW node (e.g. /extensions, /fonts, or un-foldered sprite): find unique folder name
                 const usedSet = getUsedSet(curParent);
                 let idx = 2;
-                let altName = `${cleanFolder} (папка)`;
+                let altName = `${cleanFolder} (${isRu ? 'папка' : 'folder'})`;
                 while (usedSet.has(altName.toLowerCase())) {
-                    altName = `${cleanFolder} (папка ${idx})`;
+                    altName = `${cleanFolder} (${isRu ? 'папка' : 'folder'} ${idx})`;
                     idx++;
                 }
                 chosenName = altName;
@@ -250,7 +250,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
             ensureDir(folderPath, chosenName, curParent, Object.assign({
                 isTwFolder: true,
                 twFolderName: rawFolder,
-                description: `Папка TurboWarp «${rawFolder}»`
+                description: isRu ? `Папка TurboWarp «${rawFolder}»` : `TurboWarp folder "${rawFolder}"`
             }, folderKindMeta));
             if (isNew && folderKindMeta && folderKindMeta.isTwSpriteFolder) {
                 twFolderCount++;
@@ -273,7 +273,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
         bytes: projectJsonBytes,
         text: formattedProjectJson,
         size: projectJsonBytes.length,
-        description: 'Корневой JSON проекта Scratch 3.0'
+        description: isRu ? 'Корневой JSON проекта Scratch 3.0' : 'Root Scratch 3.0 project JSON'
     });
 
     // Reserve root-level special entries
@@ -409,7 +409,9 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
             bytes: spriteJsonBytes,
             text: spriteJsonText,
             size: spriteJsonBytes.length,
-            description: target.isStage ? 'JSON-данные сцены' : `JSON-данные спрайта «${rawName}»`
+            description: target.isStage ?
+                (isRu ? 'JSON-данные сцены' : 'Stage JSON data') :
+                (isRu ? `JSON-данные спрайта «${rawName}»` : `Sprite "${rawName}" JSON data`)
         });
 
         // Virtual .sprite3 file for non-stage sprites
@@ -422,7 +424,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
                 targetId: target.id,
                 spriteName: rawName,
                 size: 0,
-                description: `Пакет спрайта .sprite3 («${rawName}»)`
+                description: isRu ? `Пакет спрайта .sprite3 («${rawName}»)` : `.sprite3 sprite package ("${rawName}")`
             });
         }
 
@@ -489,7 +491,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
                 extensionUrl: extUrl,
                 bytes: preDecoded,
                 size: preDecoded ? preDecoded.length : 0,
-                description: `Пользовательское расширение ${extId}`
+                description: isRu ? `Пользовательское расширение ${extId}` : `Custom extension ${extId}`
             });
             extensionNodes.push(node);
         } else {
@@ -497,7 +499,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
             const metaText = JSON.stringify({
                 id: extId,
                 type: isBuiltin ? 'builtin' : 'internal',
-                note: 'Встроенное расширение Scratch/TurboWarp'
+                note: isRu ? 'Встроенное расширение Scratch/TurboWarp' : 'Built-in Scratch/TurboWarp extension'
             }, null, 2);
             const metaBytes = textEncoder.encode(metaText);
             const node = addFile(`/extensions/${fileName}`, '/extensions', fileName, {
@@ -509,7 +511,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
                 bytes: metaBytes,
                 text: metaText,
                 size: metaBytes.length,
-                description: `Встроенное расширение ${extId}`
+                description: isRu ? `Встроенное расширение ${extId}` : `Built-in extension ${extId}`
             });
             extensionNodes.push(node);
         }
@@ -524,7 +526,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
         bytes: extSummaryBytes,
         text: extSummaryText,
         size: extSummaryBytes.length,
-        description: 'Список всех расширений проекта'
+        description: isRu ? 'Список всех расширений проекта' : 'List of all project extensions'
     });
 
     // Custom fonts folder (if any)
@@ -545,7 +547,7 @@ const buildSb3ExplorerSnapshot = (vm, projectTitle = 'UliBlock Project') => {
                     mime: MIME_BY_EXT[ext] || 'application/octet-stream',
                     bytes,
                     size: bytes.length,
-                    description: 'Встроенный шрифт проекта'
+                    description: isRu ? 'Встроенный шрифт проекта' : 'Embedded project font'
                 });
                 fontCount++;
             });
@@ -633,10 +635,12 @@ const exportNodesAsZip = async (vm, fileNodes, zipFilename, onProgress) => {
     downloadBlob(zipFilename, blob);
 };
 
-const exportSpritesAsSprite3 = async (vm, spriteEntries, asZip, zipFilename, onProgress) => {
+const exportSpritesAsSprite3 = async (vm, spriteEntries, asZip, zipFilename, onProgress, isRu = false) => {
     const filtered = spriteEntries.filter(s => !s.isStage);
     if (filtered.length === 0) {
-        throw new Error('В проекте нет спрайтов для экспорта (только Сцена).');
+        throw new Error(isRu ?
+            'В проекте нет спрайтов для экспорта (только Сцена).' :
+            'No sprites to export in this project (Stage only).');
     }
     if (asZip && filtered.length > 1) {
         const zip = new JSZip();

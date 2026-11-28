@@ -122,7 +122,8 @@ class UliSendScriptModal extends React.Component {
                 startBlockId,
                 targetIds: selectedIds,
                 workspaceMetrics: this.props.workspaceMetrics,
-                isRtl: this.props.isRtl
+                isRtl: this.props.isRtl,
+                isRu
             });
 
             const refreshedTargets = getTargetListForSend(this.props.vm, fromTargetId);

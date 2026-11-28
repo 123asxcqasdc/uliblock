@@ -19,7 +19,8 @@ const textDecoder = new TextDecoder('utf-8', {fatal: false});
 class UliSb3ExplorerModal extends React.Component {
     constructor (props) {
         super(props);
-        const snapshot = buildSb3ExplorerSnapshot(props.vm, props.projectTitle);
+        const isRu = Boolean(props.locale && props.locale.toLowerCase().startsWith('ru'));
+        const snapshot = buildSb3ExplorerSnapshot(props.vm, props.projectTitle, isRu);
         const defaultSpriteIds = snapshot.spriteEntries
             .filter(s => !s.isStage)
             .map(s => s.id);
@@ -42,6 +43,10 @@ class UliSb3ExplorerModal extends React.Component {
         };
     }
 
+    isRu () {
+        return Boolean(this.props.locale && this.props.locale.toLowerCase().startsWith('ru'));
+    }
+
     componentDidMount () {
         this.loadPreviewForPath(this.state.selectedItemPath, this.state.snapshot);
     }
@@ -62,6 +67,7 @@ class UliSb3ExplorerModal extends React.Component {
 
     async loadPreviewForPath (itemPath, snapshot = this.state.snapshot) {
         this.revokePreviewUrl();
+        const isRu = this.isRu();
         const node = itemPath ? snapshot.nodesByPath[itemPath] : null;
         if (!node || node.type !== 'file') {
             this.setState({previewUrl: null, previewText: null});
@@ -82,19 +88,22 @@ class UliSb3ExplorerModal extends React.Component {
         if (node.kind === 'json' || node.kind === 'extension-builtin') {
             const fullText = node.text || '';
             const previewText = fullText.length > 20000 ?
-                `${fullText.slice(0, 20000)}\n\n... (обрезано для предпросмотра; при скачивании файл полный)` :
+                `${fullText.slice(0, 20000)}\n\n... (${isRu ? 'обрезано для предпросмотра; при скачивании файл полный' : 'truncated for preview; full file when downloaded'})` :
                 fullText;
             this.setState({previewUrl: null, previewText});
             return;
         }
 
         if (node.kind === 'extension-js') {
-            this.setState({previewUrl: null, previewText: 'Загрузка исходного кода расширения...'});
+            this.setState({
+                previewUrl: null,
+                previewText: isRu ? 'Загрузка исходного кода расширения...' : 'Loading extension source code...'
+            });
             const {bytes} = await fetchExtensionBytes(node);
             if (this.state.selectedItemPath !== node.path) return;
             const decoded = textDecoder.decode(bytes);
             const previewText = decoded.length > 20000 ?
-                `${decoded.slice(0, 20000)}\n\n... (обрезано для предпросмотра)` :
+                `${decoded.slice(0, 20000)}\n\n... (${isRu ? 'обрезано для предпросмотра' : 'truncated for preview'})` :
                 decoded;
             this.setState({previewUrl: null, previewText});
             return;
@@ -104,7 +113,8 @@ class UliSb3ExplorerModal extends React.Component {
     }
 
     handleRefresh = () => {
-        const snapshot = buildSb3ExplorerSnapshot(this.props.vm, this.props.projectTitle);
+        const isRu = this.isRu();
+        const snapshot = buildSb3ExplorerSnapshot(this.props.vm, this.props.projectTitle, isRu);
         const currentPath = snapshot.nodesByPath[this.state.currentPath] ? this.state.currentPath : '/';
         const selectedItemPath = snapshot.nodesByPath[this.state.selectedItemPath] ?
             this.state.selectedItemPath :
@@ -118,7 +128,7 @@ class UliSb3ExplorerModal extends React.Component {
             selectedItemPath,
             checkedPaths: [],
             selectedSpriteIds: defaultSpriteIds,
-            statusMessage: 'Содержимое проекта обновлено',
+            statusMessage: isRu ? 'Содержимое проекта обновлено' : 'Project snapshot refreshed',
             errorMessage: ''
         });
         this.loadPreviewForPath(selectedItemPath, snapshot);
@@ -213,20 +223,33 @@ class UliSb3ExplorerModal extends React.Component {
     };
 
     handleDownloadSelectedNode = async node => {
-        this.setState({busy: true, statusMessage: `Экспорт ${node.name}...`, errorMessage: ''});
+        const isRu = this.isRu();
+        this.setState({
+            busy: true,
+            statusMessage: isRu ? `Экспорт ${node.name}...` : `Exporting ${node.name}...`,
+            errorMessage: ''
+        });
         try {
             await exportSingleNode(this.props.vm, node);
-            this.setState({busy: false, statusMessage: `Скачан файл ${node.name}`});
+            this.setState({
+                busy: false,
+                statusMessage: isRu ? `Скачан файл ${node.name}` : `Downloaded ${node.name}`
+            });
         } catch (err) {
             this.setState({busy: false, errorMessage: err.message || String(err)});
         }
     };
 
     handleRunExport = async () => {
+        const isRu = this.isRu();
         const {snapshot, checkedPaths, exportMode, spriteExportAsZip, selectedSpriteIds} = this.state;
         const projectBase = sanitizeName(this.props.projectTitle || 'uliblock-project', 'uliblock-project');
 
-        this.setState({busy: true, statusMessage: 'Подготовка экспорта...', errorMessage: ''});
+        this.setState({
+            busy: true,
+            statusMessage: isRu ? 'Подготовка экспорта...' : 'Preparing export...',
+            errorMessage: ''
+        });
         try {
             if (exportMode === 'checked') {
                 const uniqueMap = new Map();
@@ -237,11 +260,16 @@ class UliSb3ExplorerModal extends React.Component {
                 });
                 const files = Array.from(uniqueMap.values());
                 if (files.length === 0) {
-                    throw new Error('Отметьте хотя бы один файл или непустую папку.');
+                    throw new Error(isRu ?
+                        'Отметьте хотя бы один файл или непустую папку.' :
+                        'Select at least one file or non-empty folder.');
                 }
                 if (files.length === 1) {
                     await exportSingleNode(this.props.vm, files[0]);
-                    this.setState({busy: false, statusMessage: `Экспортирован файл ${files[0].name}`});
+                    this.setState({
+                        busy: false,
+                        statusMessage: isRu ? `Экспортирован файл ${files[0].name}` : `Exported ${files[0].name}`
+                    });
                     return;
                 }
                 await exportNodesAsZip(
@@ -249,47 +277,62 @@ class UliSb3ExplorerModal extends React.Component {
                     files,
                     `${projectBase}-selected.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Упаковка ${done}/${total}: ${name}`});
+                        this.setState({
+                            statusMessage: isRu ? `Упаковка ${done}/${total}: ${name}` : `Packing ${done}/${total}: ${name}`
+                        });
                     }
                 );
-                this.setState({busy: false, statusMessage: `Сохранено ${files.length} файлов в ${projectBase}-selected.zip`});
+                this.setState({
+                    busy: false,
+                    statusMessage: isRu ?
+                        `Сохранено ${files.length} файлов в ${projectBase}-selected.zip` :
+                        `Saved ${files.length} files to ${projectBase}-selected.zip`
+                });
                 return;
             }
 
             if (exportMode === 'costumes') {
                 if (snapshot.costumeNodes.length === 0) {
-                    throw new Error('В проекте нет костюмов и фонов.');
+                    throw new Error(isRu ? 'В проекте нет костюмов и фонов.' : 'No costumes or backdrops in this project.');
                 }
                 await exportNodesAsZip(
                     this.props.vm,
                     snapshot.costumeNodes,
                     `${projectBase}-costumes.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Костюмы ${done}/${total}: ${name}`});
+                        this.setState({
+                            statusMessage: isRu ? `Костюмы ${done}/${total}: ${name}` : `Costumes ${done}/${total}: ${name}`
+                        });
                     }
                 );
                 this.setState({
                     busy: false,
-                    statusMessage: `Экспортировано костюмов и фонов: ${snapshot.costumeNodes.length}`
+                    statusMessage: isRu ?
+                        `Экспортировано костюмов и фонов: ${snapshot.costumeNodes.length}` :
+                        `Exported costumes & backdrops: ${snapshot.costumeNodes.length}`
                 });
                 return;
             }
 
             if (exportMode === 'sounds') {
                 if (snapshot.soundNodes.length === 0) {
-                    throw new Error('В проекте нет звуков.');
+                    throw new Error(isRu ? 'В проекте нет звуков.' : 'No sounds in this project.');
                 }
                 await exportNodesAsZip(
                     this.props.vm,
                     snapshot.soundNodes,
                     `${projectBase}-sounds.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Звуки ${done}/${total}: ${name}`});
+                        this.setState({
+                            statusMessage: isRu ? `Звуки ${done}/${total}: ${name}` : `Sounds ${done}/${total}: ${name}`
+                        });
                     }
                 );
                 this.setState({
                     busy: false,
-                    statusMessage: `Экспортировано звуков: ${snapshot.soundNodes.length}`
+                    statusMessage: isRu ?
+                        `Экспортировано звуков: ${snapshot.soundNodes.length}` :
+                        `Exported sounds: ${snapshot.soundNodes.length}`
                 });
                 return;
             }
@@ -299,7 +342,9 @@ class UliSb3ExplorerModal extends React.Component {
                     s => !s.isStage && selectedSpriteIds.indexOf(s.id) !== -1
                 );
                 if (chosen.length === 0) {
-                    throw new Error('Выберите хотя бы один спрайт для экспорта в .sprite3.');
+                    throw new Error(isRu ?
+                        'Выберите хотя бы один спрайт для экспорта в .sprite3.' :
+                        'Select at least one sprite to export as .sprite3.');
                 }
                 await exportSpritesAsSprite3(
                     this.props.vm,
@@ -307,14 +352,23 @@ class UliSb3ExplorerModal extends React.Component {
                     spriteExportAsZip,
                     `${projectBase}-sprites.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Экспорт .sprite3 (${done}/${total}): ${name}`});
-                    }
+                        this.setState({
+                            statusMessage: isRu ?
+                                `Экспорт .sprite3 (${done}/${total}): ${name}` :
+                                `Exporting .sprite3 (${done}/${total}): ${name}`
+                        });
+                    },
+                    isRu
                 );
                 this.setState({
                     busy: false,
                     statusMessage: spriteExportAsZip && chosen.length > 1 ?
-                        `Сохранено ${chosen.length} спрайтов в ${projectBase}-sprites.zip` :
-                        `Экспортировано спрайтов .sprite3: ${chosen.length}`
+                        (isRu ?
+                            `Сохранено ${chosen.length} спрайтов в ${projectBase}-sprites.zip` :
+                            `Saved ${chosen.length} sprites to ${projectBase}-sprites.zip`) :
+                        (isRu ?
+                            `Экспортировано спрайтов .sprite3: ${chosen.length}` :
+                            `Exported .sprite3 sprites: ${chosen.length}`)
                 });
                 return;
             }
@@ -322,19 +376,23 @@ class UliSb3ExplorerModal extends React.Component {
             if (exportMode === 'extensions') {
                 const extFolderFiles = collectFilesUnderPath(snapshot.nodesByPath, '/extensions');
                 if (extFolderFiles.length === 0) {
-                    throw new Error('В проекте нет расширений.');
+                    throw new Error(isRu ? 'В проекте нет расширений.' : 'No extensions in this project.');
                 }
                 await exportNodesAsZip(
                     this.props.vm,
                     extFolderFiles,
                     `${projectBase}-extensions.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Расширения ${done}/${total}: ${name}`});
+                        this.setState({
+                            statusMessage: isRu ? `Расширения ${done}/${total}: ${name}` : `Extensions ${done}/${total}: ${name}`
+                        });
                     }
                 );
                 this.setState({
                     busy: false,
-                    statusMessage: `Экспортированы расширения (${snapshot.stats.extensionCount})`
+                    statusMessage: isRu ?
+                        `Экспортированы расширения (${snapshot.stats.extensionCount})` :
+                        `Exported extensions (${snapshot.stats.extensionCount})`
                 });
                 return;
             }
@@ -345,12 +403,16 @@ class UliSb3ExplorerModal extends React.Component {
                     snapshot.allFileNodes,
                     `${projectBase}-explorer.zip`,
                     (done, total, name) => {
-                        this.setState({statusMessage: `Упаковка ${done}/${total}: ${name}`});
+                        this.setState({
+                            statusMessage: isRu ? `Упаковка ${done}/${total}: ${name}` : `Packing ${done}/${total}: ${name}`
+                        });
                     }
                 );
                 this.setState({
                     busy: false,
-                    statusMessage: `Экспортировано всё дерево проекта (${snapshot.allFileNodes.length} файлов)`
+                    statusMessage: isRu ?
+                        `Экспортировано всё дерево проекта (${snapshot.allFileNodes.length} файлов)` :
+                        `Exported full project tree (${snapshot.allFileNodes.length} files)`
                 });
             }
         } catch (err) {
@@ -364,6 +426,7 @@ class UliSb3ExplorerModal extends React.Component {
     render () {
         return (
             <Sb3ExplorerModalComponent
+                isRu={this.isRu()}
                 snapshot={this.state.snapshot}
                 currentPath={this.state.currentPath}
                 selectedItemPath={this.state.selectedItemPath}
@@ -400,12 +463,14 @@ class UliSb3ExplorerModal extends React.Component {
 }
 
 UliSb3ExplorerModal.propTypes = {
+    locale: PropTypes.string,
     vm: PropTypes.instanceOf(VM).isRequired,
     projectTitle: PropTypes.string,
     onClose: PropTypes.func.isRequired
 };
 
 const mapStateToProps = state => ({
+    locale: state.locales.locale,
     vm: state.scratchGui.vm,
     projectTitle: state.scratchGui.projectTitle
 });

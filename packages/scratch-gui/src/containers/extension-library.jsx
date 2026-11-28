@@ -9,7 +9,7 @@ import extensionLibraryContent, {
     galleryError,
     galleryLoading,
     galleryMore,
-    uliblockCommunityGallery
+    getUliblockCommunityGallery
 } from '../lib/libraries/extensions/index.jsx';
 import extensionTags from '../lib/libraries/tw-extension-tags';
 
@@ -167,14 +167,15 @@ class ExtensionLibrary extends React.PureComponent {
     render () {
         let library = null;
         if (this.state.gallery || this.state.galleryError || this.state.galleryTimedOut) {
+            const locale = this.props.intl.locale;
+            const isRu = Boolean(locale && locale.toLowerCase().startsWith('ru'));
             library = [
-                toLibraryItem(uliblockCommunityGallery),
+                toLibraryItem(getUliblockCommunityGallery(isRu)),
                 ...extensionLibraryContent.map(toLibraryItem)
             ];
             library.push('---');
             if (this.state.gallery) {
                 library.push(toLibraryItem(galleryMore));
-                const locale = this.props.intl.locale;
                 library.push(
                     ...this.state.gallery
                         .filter(i => i.extensionId !== 'faceSensing')

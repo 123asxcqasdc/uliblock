@@ -26,18 +26,23 @@ const PaletteIcon = () => (
     </svg>
 );
 
-const UliThemeEditorMenuItem = ({onClick}) => (
+const UliThemeEditorMenuItem = ({isRu, onClick}) => (
     <MenuItem onClick={onClick}>
         <div className={styles.option}>
             <PaletteIcon />
-            <span>Редактор тем</span>
+            <span>{isRu ? 'Редактор тем' : 'Theme Editor'}</span>
         </div>
     </MenuItem>
 );
 
 UliThemeEditorMenuItem.propTypes = {
+    isRu: PropTypes.bool,
     onClick: PropTypes.func.isRequired
 };
+
+const mapStateToProps = state => ({
+    isRu: Boolean(state.locales.locale && state.locales.locale.toLowerCase().startsWith('ru'))
+});
 
 const mapDispatchToProps = dispatch => ({
     onClick: () => {
@@ -47,6 +52,6 @@ const mapDispatchToProps = dispatch => ({
 });
 
 export default connect(
-    null,
+    mapStateToProps,
     mapDispatchToProps
 )(UliThemeEditorMenuItem);

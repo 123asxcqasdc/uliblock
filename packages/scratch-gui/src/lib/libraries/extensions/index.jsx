@@ -56,14 +56,18 @@ import galleryIcon from './gallery/gallery.svg';
 import uliblockGalleryIcon from '../../../components/loader/uliblock-logo.svg';
 import {APP_NAME} from '../../brand';
 
-export const uliblockCommunityGallery = {
-    name: '🐌 Галерея сообщества UliBlock',
+export const getUliblockCommunityGallery = isRu => ({
+    name: isRu ? '🐌 Галерея сообщества UliBlock' : '🐌 UliBlock Community Gallery',
     extensionId: 'uliblock_community_gallery',
     iconURL: uliblockGalleryIcon,
-    description: '480+ расширений из 12 галерей сообщества с указанием автора и источника, фильтрами, поиском и офлайн-кешем на диск.',
+    description: isRu ?
+        '480+ расширений из 12 галерей сообщества с указанием автора и источника, фильтрами, поиском и офлайн-кешем на диск.' :
+        '480+ extensions from 12 community galleries with author & source attribution, filters, search, and offline disk cache.',
     tags: ['tw'],
     featured: true
-};
+});
+
+export const uliblockCommunityGallery = getUliblockCommunityGallery(false);
 
 export default [
     {

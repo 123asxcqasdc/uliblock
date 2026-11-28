@@ -204,10 +204,10 @@
 
     <div class="content">
       <div class="version-pill">
-        <span>Текущая:</span>
+        <span id="cur-label">Текущая:</span>
         <span class="version-badge" id="cur-ver"></span>
         <span>→</span>
-        <span>Новая:</span>
+        <span id="new-label">Новая:</span>
         <span class="version-badge new" id="new-ver"></span>
         <button type="button" class="release-link" id="open-release" style="margin-left: auto;">GitHub Releases</button>
       </div>
@@ -226,7 +226,7 @@
       <div class="footer-row">
         <label class="skip-label">
           <input type="checkbox" id="skip-checkbox">
-          <span>Пропустить эту версию</span>
+          <span id="skip-label-text">Пропустить эту версию</span>
         </label>
 
         <div class="actions">
@@ -238,19 +238,23 @@
     </div>
 
     <script>
-      const {appName} = UpdatePreload.getStrings();
+      const {appName, locale} = UpdatePreload.getStrings();
       const info = UpdatePreload.getInfo();
+      const isRu = String(locale || '').toLowerCase().startsWith('ru');
+      const t = (ru, en) => (isRu ? ru : en);
 
-      document.getElementById('title').textContent = `Доступно обновление ${appName}!`;
+      document.documentElement.lang = isRu ? 'ru' : 'en';
+      document.title = t(`Обновление ${appName}`, `${appName} Update`);
+      document.getElementById('title').textContent = t(`Доступно обновление ${appName}!`, `${appName} update available!`);
+      document.getElementById('subtitle').textContent = t(
+        'Выберите установку сейчас или фоновую загрузку после завершения работы.',
+        'Install now or download in the background and install after closing all windows.'
+      );
+      document.getElementById('cur-label').textContent = t('Текущая:', 'Current:');
+      document.getElementById('new-label').textContent = t('Новая:', 'Latest:');
+      document.getElementById('skip-label-text').textContent = t('Пропустить эту версию', 'Skip this version');
       document.getElementById('cur-ver').textContent = `v${info.currentVersion}`;
       document.getElementById('new-ver').textContent = info.tag || `v${info.latestVersion}`;
-
-      const notesEl = document.getElementById('notes');
-      if (info.releaseNotes && info.releaseNotes.trim()) {
-        notesEl.textContent = info.releaseNotes.trim();
-      } else {
-        notesEl.textContent = `Вышла новая версия ${appName} ${info.tag || 'v' + info.latestVersion}.\n\nНажмите «Обновить сейчас», чтобы закрыть редактор и автоматически установить обновление, или «Обновить после работы», чтобы скачать установщик в фоне и запустить его после закрытия всех окон.`;
-      }
 
       const updateBtn = document.getElementById('update-btn');
       const afterWorkBtn = document.getElementById('after-work-btn');
@@ -262,6 +266,21 @@
       const errorBox = document.getElementById('error-box');
       let isDeferredMode = false;
 
+      laterBtn.textContent = t('Позже', 'Later');
+      afterWorkBtn.textContent = t('Обновить после работы', 'Update after work');
+      updateBtn.textContent = t('Обновить сейчас', 'Update now');
+      progressStatus.textContent = t('Подготовка загрузки...', 'Preparing download...');
+
+      const notesEl = document.getElementById('notes');
+      if (info.releaseNotes && info.releaseNotes.trim()) {
+        notesEl.textContent = info.releaseNotes.trim();
+      } else {
+        const tagVer = info.tag || 'v' + info.latestVersion;
+        notesEl.textContent = isRu ?
+          `Вышла новая версия ${appName} ${tagVer}.\n\nНажмите «Обновить сейчас», чтобы закрыть редактор и автоматически установить обновление, или «Обновить после работы», чтобы скачать установщик в фоне и запустить его после закрытия всех окон.` :
+          `A new version of ${appName} (${tagVer}) is available.\n\nClick "Update now" to close the editor and install automatically, or "Update after work" to download in the background and launch the installer once all UliBlock windows are closed.`;
+      }
+
       document.getElementById('open-release').addEventListener('click', () => {
         UpdatePreload.openReleasePage();
       });
@@ -270,18 +289,21 @@
         UpdatePreload.ignore(skipCheckbox.checked);
       });
 
-      const formatMB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+      const formatMB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} ${t('МБ', 'MB')}`;
 
       UpdatePreload.onProgress((payload) => {
         if (payload.error) {
-          errorBox.textContent = `Не удалось запустить автообновление: ${payload.error}`;
+          errorBox.textContent = t(
+            `Не удалось запустить автообновление: ${payload.error}`,
+            `Auto-update failed: ${payload.error}`
+          );
           errorBox.classList.add('visible');
           updateBtn.disabled = false;
           afterWorkBtn.disabled = false;
           laterBtn.disabled = false;
           skipCheckbox.disabled = false;
-          laterBtn.textContent = 'Позже';
-          updateBtn.textContent = 'Повторить';
+          laterBtn.textContent = t('Позже', 'Later');
+          updateBtn.textContent = t('Повторить', 'Retry');
           isDeferredMode = false;
           return;
         }
@@ -292,12 +314,18 @@
           progressFill.style.width = `${payload.percent}%`;
           if (payload.total > 0 && !payload.deferredReady) {
             progressStatus.textContent = isDeferredMode ?
-              `Фоновая загрузка: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})` :
-              `Загрузка установщика: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})`;
+              t(
+                `Фоновая загрузка: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})`,
+                `Background download: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})`
+              ) :
+              t(
+                `Загрузка установщика: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})`,
+                `Downloading installer: ${payload.percent}% (${formatMB(payload.received)} / ${formatMB(payload.total)})`
+              );
           }
         }
         if (payload.deferredReady) {
-          laterBtn.textContent = 'Продолжить работу';
+          laterBtn.textContent = t('Продолжить работу', 'Continue working');
           laterBtn.disabled = false;
         }
       });
@@ -307,23 +335,26 @@
         errorBox.classList.remove('visible');
         progressWrap.classList.add('visible');
         progressFill.style.width = '0%';
-        progressStatus.textContent = 'Начинается скачивание установщика в фоне...';
+        progressStatus.textContent = t('Начинается скачивание установщика в фоне...', 'Starting background installer download...');
         updateBtn.disabled = true;
         afterWorkBtn.disabled = true;
         skipCheckbox.disabled = true;
-        laterBtn.textContent = 'Продолжить работу';
+        laterBtn.textContent = t('Продолжить работу', 'Continue working');
         laterBtn.disabled = false;
 
         const result = await UpdatePreload.scheduleUpdateAfterWork();
         if (result && !result.ok) {
           isDeferredMode = false;
-          errorBox.textContent = `Не удалось скачать обновление: ${result.error || 'неизвестная ошибка'}`;
+          errorBox.textContent = t(
+            `Не удалось скачать обновление: ${result.error || 'неизвестная ошибка'}`,
+            `Failed to download update: ${result.error || 'unknown error'}`
+          );
           errorBox.classList.add('visible');
           updateBtn.disabled = false;
           afterWorkBtn.disabled = false;
           laterBtn.disabled = false;
           skipCheckbox.disabled = false;
-          laterBtn.textContent = 'Позже';
+          laterBtn.textContent = t('Позже', 'Later');
         }
       });
 
@@ -332,7 +363,7 @@
         errorBox.classList.remove('visible');
         progressWrap.classList.add('visible');
         progressFill.style.width = '0%';
-        progressStatus.textContent = 'Подготовка загрузки установщика...';
+        progressStatus.textContent = t('Подготовка загрузки установщика...', 'Preparing installer download...');
         updateBtn.disabled = true;
         afterWorkBtn.disabled = true;
         laterBtn.disabled = true;
@@ -340,13 +371,16 @@
 
         const result = await UpdatePreload.startUpdate();
         if (result && !result.ok) {
-          errorBox.textContent = `Не удалось запустить автообновление: ${result.error || 'неизвестная ошибка'}`;
+          errorBox.textContent = t(
+            `Не удалось запустить автообновление: ${result.error || 'неизвестная ошибка'}`,
+            `Auto-update failed: ${result.error || 'unknown error'}`
+          );
           errorBox.classList.add('visible');
           updateBtn.disabled = false;
           afterWorkBtn.disabled = false;
           laterBtn.disabled = false;
           skipCheckbox.disabled = false;
-          updateBtn.textContent = 'Повторить';
+          updateBtn.textContent = t('Повторить', 'Retry');
         }
       });
     </script>

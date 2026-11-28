@@ -579,7 +579,8 @@ const cleanAllProjectTargets = async ({
     activeTabIndex = 0,
     onActivateTab,
     options = {},
-    onProgress
+    onProgress,
+    isRu = false
 }) => {
     const summary = {
         targetsProcessed: 0,
@@ -610,7 +611,7 @@ const cleanAllProjectTargets = async ({
         if (switchedTab) {
             onActivateTab(activeTabIndex);
         }
-        throw new Error('Рабочая область блоков недоступна');
+        throw new Error(isRu ? 'Рабочая область блоков недоступна' : 'Block workspace is unavailable');
     }
 
     const targets = vm.runtime.targets.filter(t => t && t.isOriginal);

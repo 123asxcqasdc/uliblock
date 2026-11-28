@@ -64,7 +64,8 @@ class UliCleanupModal extends React.Component {
                 activeTabIndex: this.props.activeTabIndex,
                 onActivateTab: this.props.onActivateTab,
                 options: Object.assign({}, this.state.options, {longestRight: true}),
-                onProgress: progress => this.setState({progress})
+                onProgress: progress => this.setState({progress}),
+                isRu
             });
             this.setState({
                 busy: false,
