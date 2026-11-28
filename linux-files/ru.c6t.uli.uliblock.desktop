@@ -7,6 +7,6 @@ Type=Application
 Icon=ru.c6t.uli.uliblock
 StartupWMClass=uliblock
 Comment=UliBlock is a lightweight Scratch/TurboWarp editor with community extension gallery and offline cache.
-MimeType=application/x.scratch.sb3;application/x.scratch.sb2;application/x.scratch.sb;
+MimeType=application/x.scratch.sb3;application/x.scratch.sb2;application/x.scratch.sb;application/x.uliblock.ulilk;
 Categories=Development;
 Keywords=scratch;turbowarp;uliblock;

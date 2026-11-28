@@ -6,6 +6,7 @@ const {APP_NAME} = require('../brand');
 const settings = require('../settings');
 const {isUpdateCheckerAllowed} = require('../update-checker');
 const RichPresence = require('../rich-presence');
+const scratchLinkBridge = require('../scratch-link-bridge');
 
 class DesktopSettingsWindow extends AbstractWindow {
   constructor () {
@@ -31,6 +32,9 @@ class DesktopSettingsWindow extends AbstractWindow {
           exitFullscreenOnEscape: settings.exitFullscreenOnEscape,
           richPresenceAvailable: RichPresence.isAvailable(),
           richPresence: settings.richPresence,
+          scratchLinkBridgeSupported: process.platform === 'linux',
+          scratchLinkBridge: settings.scratchLinkBridge,
+          scratchLinkBridgeStatus: scratchLinkBridge.getStatus(),
           crashDumps: settings.crashDumps
         }
       };
@@ -100,6 +104,16 @@ class DesktopSettingsWindow extends AbstractWindow {
         RichPresence.enable();
       } else {
         RichPresence.disable();
+      }
+      await settings.save();
+    });
+
+    this.ipc.handle('set-scratch-link-bridge', async (event, enabled) => {
+      settings.scratchLinkBridge = Boolean(enabled);
+      if (settings.scratchLinkBridge) {
+        scratchLinkBridge.start();
+      } else {
+        scratchLinkBridge.stop();
       }
       await settings.save();
     });

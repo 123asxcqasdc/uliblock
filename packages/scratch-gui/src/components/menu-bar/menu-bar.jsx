@@ -39,8 +39,10 @@ import {
     openSettingsModal,
     openRestorePointModal,
     openSb3ExplorerModal,
-    openCleanupProjectModal
+    openCleanupProjectModal,
+    openUlilockModal
 } from '../../reducers/modals';
+import {isDesktopUliLockAvailable} from '../../lib/uli-ulilock';
 import {setPlayer} from '../../reducers/mode';
 import {
     isTimeTravel220022BC,
@@ -226,8 +228,10 @@ class MenuBar extends React.Component {
             'handleClickSaveAsCopy',
             'handleClickPackager',
             'handleClickDesktopSettings',
+            'handleClickDevTools',
             'handleClickRestorePoints',
             'handleClickSb3Explorer',
+            'handleClickUlilock',
             'handleClickSeeCommunity',
             'handleClickShare',
             'handleSetMode',
@@ -282,12 +286,22 @@ class MenuBar extends React.Component {
         this.props.onClickDesktopSettings();
         this.props.onRequestCloseSettings();
     }
+    handleClickDevTools () {
+        if (typeof window !== 'undefined' && window.EditorPreload && window.EditorPreload.openDevTools) {
+            window.EditorPreload.openDevTools();
+        }
+        this.props.onRequestCloseSettings();
+    }
     handleClickRestorePoints () {
         this.props.onClickRestorePoints();
         this.props.onRequestCloseFile();
     }
     handleClickSb3Explorer () {
         this.props.onClickSb3Explorer();
+        this.props.onRequestCloseFile();
+    }
+    handleClickUlilock () {
+        this.props.onClickUlilock();
         this.props.onRequestCloseFile();
     }
     handleClickSeeCommunity (waitForUpdate) {
@@ -563,6 +577,13 @@ class MenuBar extends React.Component {
                                 this.props.onClickDesktopSettings &&
                                 this.handleClickDesktopSettings
                             }
+                            onClickDevTools={
+                                typeof window !== 'undefined' &&
+                                window.EditorPreload &&
+                                window.EditorPreload.openDevTools ?
+                                    this.handleClickDevTools :
+                                    null
+                            }
                             // eslint-disable-next-line react/jsx-no-bind
                             onOpenCustomSettings={
                                 this.props.onClickAddonSettings &&
@@ -720,6 +741,15 @@ class MenuBar extends React.Component {
                                         <MenuItem onClick={this.handleClickSb3Explorer}>
                                             <span>SB3 Explorer...</span>
                                         </MenuItem>
+                                        {isDesktopUliLockAvailable() && (
+                                            <MenuItem onClick={this.handleClickUlilock}>
+                                                <span>
+                                                    {this.props.locale && this.props.locale.toLowerCase().startsWith('ru') ?
+                                                        '🔐 UliLock: сохранить (.ulilk)...' :
+                                                        '🔐 UliLock: Encrypt & save (.ulilk)...'}
+                                                </span>
+                                            </MenuItem>
+                                        )}
                                     </MenuSection>
                                     <MenuSection>
                                         <MenuItem onClick={this.handleClickRestorePoints}>
@@ -1143,6 +1173,7 @@ MenuBar.propTypes = {
     onClickPackager: PropTypes.func,
     onClickRestorePoints: PropTypes.func,
     onClickSb3Explorer: PropTypes.func,
+    onClickUlilock: PropTypes.func,
     onClickCleanupProject: PropTypes.func,
     onClickEdit: PropTypes.func,
     onClickFile: PropTypes.func,
@@ -1245,6 +1276,7 @@ const mapDispatchToProps = dispatch => ({
     onRequestCloseAbout: () => dispatch(closeAboutMenu()),
     onClickRestorePoints: () => dispatch(openRestorePointModal()),
     onClickSb3Explorer: () => dispatch(openSb3ExplorerModal()),
+    onClickUlilock: () => dispatch(openUlilockModal()),
     onClickCleanupProject: () => {
         dispatch(closeEditMenu());
         dispatch(openCleanupProjectModal());

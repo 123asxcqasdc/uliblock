@@ -502,5 +502,29 @@
   "extension-documentation.title": {
     "string": "{APP_NAME} Extension Documentation",
     "developer_comment": "Title of in-app window for viewing extension documentation."
+  },
+  "menu.devtools": {
+    "string": "Chrome DevTools (Detached)",
+    "developer_comment": "macOS menu bar item to open Chrome DevTools in a detached window"
+  },
+  "context.inspect": {
+    "string": "Inspect Element",
+    "developer_comment": "Context menu item to open detached Chrome DevTools on the clicked element"
+  },
+  "desktop-settings.scratch-link-bridge": {
+    "string": "Enable built-in Scratch Link bridge (Linux BLE / BT)",
+    "developer_comment": "Desktop settings checkbox on Linux for built-in Scratch Link bridge"
+  },
+  "desktop-settings.scratch-link-bridge-note": {
+    "string": "Listens on 127.0.0.1:20111 for micro:bit, LEGO WeDo 2.0, LEGO BOOST, LEGO EV3, and Go Direct via BlueZ. Yields automatically if an external Scratch Link service is already running.",
+    "developer_comment": "Note under Scratch Link bridge checkbox in desktop settings"
+  },
+  "ulilock.filter-name": {
+    "string": "UliLock Encrypted Project",
+    "developer_comment": "File dialog filter name for .ulilk files"
+  },
+  "ulilock.save-title": {
+    "string": "Save Encrypted Project (.ulilk)",
+    "developer_comment": "Save dialog title for UliLock"
   }
 }

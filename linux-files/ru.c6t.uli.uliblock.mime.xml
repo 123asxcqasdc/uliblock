@@ -20,4 +20,10 @@
     <acronym>SB</acronym>
     <generic-icon name="ru.c6t.uli.uliblock" />
   </mime-type>
+  <mime-type type="application/x.uliblock.ulilk">
+    <glob pattern="*.ulilk" />
+    <comment>UliLock Encrypted Project</comment>
+    <acronym>ULILK</acronym>
+    <generic-icon name="ru.c6t.uli.uliblock" />
+  </mime-type>
 </mime-info>

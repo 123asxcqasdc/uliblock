@@ -334,6 +334,27 @@
         richPresenceMoreInformation.textContent = strings['desktop-settings.more-information'];
       </script>
 
+      <div class="scratch-link-bridge-section" hidden>
+        <label>
+          <input type="checkbox" class="scratch-link-bridge-checkbox" autocomplete="off">
+          <span class="scratch-link-bridge-label"></span>
+        </label>
+        <div class="scratch-link-bridge-note" style="font-size: 0.85em; opacity: 0.8; margin: 4px 0 8px 22px;"></div>
+      </div>
+      <script>
+        const scratchLinkSection = document.querySelector('.scratch-link-bridge-section');
+        if (settings.scratchLinkBridgeSupported) {
+          scratchLinkSection.hidden = false;
+          const slCheckbox = document.querySelector('.scratch-link-bridge-checkbox');
+          slCheckbox.checked = settings.scratchLinkBridge;
+          slCheckbox.onchange = () => {
+            DesktopSettingsPreload.setScratchLinkBridge(slCheckbox.checked);
+          };
+          document.querySelector('.scratch-link-bridge-label').textContent = strings['desktop-settings.scratch-link-bridge'];
+          document.querySelector('.scratch-link-bridge-note').textContent = strings['desktop-settings.scratch-link-bridge-note'];
+        }
+      </script>
+
       <label>
         <div class="label crash-dumps-label"></div>
         <select class="crash-dumps-select" autocomplete="off">

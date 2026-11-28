@@ -22,6 +22,7 @@ const MODAL_THEME_EDITOR = 'themeEditorModal';
 const MODAL_SB3_EXPLORER = 'sb3ExplorerModal';
 const MODAL_SEND_SCRIPT = 'sendScriptModal';
 const MODAL_CLEANUP_PROJECT = 'cleanupProjectModal';
+const MODAL_ULILOCK = 'ulilockModal';
 
 const initialState = {
     [MODAL_BACKDROP_LIBRARY]: false,
@@ -44,7 +45,8 @@ const initialState = {
     [MODAL_THEME_EDITOR]: false,
     [MODAL_SB3_EXPLORER]: false,
     [MODAL_SEND_SCRIPT]: false,
-    [MODAL_CLEANUP_PROJECT]: false
+    [MODAL_CLEANUP_PROJECT]: false,
+    [MODAL_ULILOCK]: false
 };
 
 const reducer = function (state, action) {
@@ -137,6 +139,9 @@ const openSendScriptModal = function () {
 const openCleanupProjectModal = function () {
     return openModal(MODAL_CLEANUP_PROJECT);
 };
+const openUlilockModal = function () {
+    return openModal(MODAL_ULILOCK);
+};
 const closeBackdropLibrary = function () {
     return closeModal(MODAL_BACKDROP_LIBRARY);
 };
@@ -200,6 +205,9 @@ const closeSendScriptModal = function () {
 const closeCleanupProjectModal = function () {
     return closeModal(MODAL_CLEANUP_PROJECT);
 };
+const closeUlilockModal = function () {
+    return closeModal(MODAL_ULILOCK);
+};
 export {
     reducer as default,
     initialState as modalsInitialState,
@@ -224,6 +232,7 @@ export {
     openSb3ExplorerModal,
     openSendScriptModal,
     openCleanupProjectModal,
+    openUlilockModal,
     closeBackdropLibrary,
     closeCostumeLibrary,
     closeExtensionLibrary,
@@ -244,5 +253,6 @@ export {
     closeThemeEditorModal,
     closeSb3ExplorerModal,
     closeSendScriptModal,
-    closeCleanupProjectModal
+    closeCleanupProjectModal,
+    closeUlilockModal
 };

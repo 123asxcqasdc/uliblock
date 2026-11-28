@@ -20,11 +20,16 @@ import {setProjectTitle} from '../reducers/project-title';
 import {
     openLoadingProject,
     closeLoadingProject,
-    openInvalidProjectModal
+    openInvalidProjectModal,
+    openUlilockModal
 } from '../reducers/modals';
 import {
     closeFileMenu
 } from '../reducers/menus';
+import {
+    isUliLockBuffer,
+    requestUlilockUnlock
+} from './uli-ulilock';
 
 /**
  * Wait for the browser to draw the current state of the page to the screen.
@@ -103,7 +108,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                                         // what MIME type they are saved with, so we have to use the most broad MIME
                                         // type here. Otherwise some users just won't be able to load files for no
                                         // fault of their own.
-                                        '*/*': ['.sb', '.sb2', '.sb3']
+                                        '*/*': ['.sb', '.sb2', '.sb3', '.ulilk']
                                     }
                                 }
                             ]
@@ -126,7 +131,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             } else {
                 // create <input> element and add it to DOM
                 this.inputElement = document.createElement('input');
-                this.inputElement.accept = '.sb,.sb2,.sb3';
+                this.inputElement.accept = '.sb,.sb2,.sb3,.ulilk';
                 this.inputElement.style = 'display: none;';
                 this.inputElement.type = 'file';
                 this.inputElement.onchange = this.handleChange; // connects to step 3
@@ -162,8 +167,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 if (uploadAllowed) {
                     // Don't update file handle until after confirming replace.
                     const handle = thisFileInput.handle;
+                    this.selectedHandle = handle || null;
                     if (handle) {
-                        if (this.fileToUpload.name.endsWith('.sb3')) {
+                        const lowerName = this.fileToUpload.name.toLowerCase();
+                        if (lowerName.endsWith('.sb3') || lowerName.endsWith('.ulilk')) {
                             this.props.onSetFileHandle(handle);
                         } else {
                             this.props.onSetFileHandle(null);
@@ -200,8 +207,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         getProjectTitleFromFilename (fileInputFilename) {
             if (!fileInputFilename) return '';
             // only parse title with valid scratch project extensions
-            // (.sb, .sb2, and .sb3)
-            const matches = fileInputFilename.match(/^(.*)\.sb[23]?$/);
+            // (.sb, .sb2, .sb3, and .ulilk)
+            const matches = fileInputFilename.match(/^(.*)\.(?:sb[23]?|ulilk)$/i);
             if (!matches) return '';
             return matches[1].substring(0, 100); // truncate project title to max 100 chars
         }
@@ -209,17 +216,28 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // file upload raw data is available in the reader
         onload () {
             if (this.fileReader) {
-                const data = this.fileReader.result;
+                const rawData = this.fileReader.result;
                 const filename = this.fileToUpload && this.fileToUpload.name;
+                const fileId = this.selectedHandle ? this.selectedHandle.id : null;
                 let loadingSuccess = false;
+
+                const dataPromise = isUliLockBuffer(rawData) ?
+                    requestUlilockUnlock({
+                        data: rawData,
+                        fileName: filename,
+                        fileId,
+                        openModal: this.props.onOpenUlilockModal
+                    }).then(res => res.data) :
+                    Promise.resolve(rawData);
+
                 // Loading can block the main thread for a long time, or could be extremely quick.
                 // So we want to make sure we show the loading screen at least briefly.
-                waitForPaint()
-                    .then(() => {
+                dataPromise
+                    .then(projectData => waitForPaint().then(() => {
                         // tw: stop when loading new project
                         this.props.vm.quit();
-                        return this.props.vm.loadProject(data);
-                    })
+                        return this.props.vm.loadProject(projectData);
+                    }))
                     .then(() => {
                         if (filename) {
                             const uploadedProjectTitle = this.getProjectTitleFromFilename(filename);
@@ -229,6 +247,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                         loadingSuccess = true;
                     })
                     .catch(error => {
+                        if (error && error.name === 'AbortError') {
+                            this.props.onSetFileHandle(null);
+                            return;
+                        }
                         log.error(error);
                         this.props.onLoadingFailed(error);
                     })
@@ -260,6 +282,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             this.inputElement = null;
             this.fileReader = null;
             this.fileToUpload = null;
+            this.selectedHandle = null;
         }
         render () {
             const {
@@ -272,6 +295,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 onLoadingFailed,
                 onLoadingFinished,
                 onLoadingStarted,
+                onOpenUlilockModal,
                 onSetFileHandle,
                 onSetProjectTitle,
                 projectChanged,
@@ -303,6 +327,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         onLoadingFailed: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
+        onOpenUlilockModal: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         projectChanged: PropTypes.bool,
         requestProjectUpload: PropTypes.func,
@@ -350,6 +375,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         },
         // show project loading screen
         onLoadingStarted: () => dispatch(openLoadingProject()),
+        onOpenUlilockModal: () => dispatch(openUlilockModal()),
         onSetProjectTitle: title => dispatch(setProjectTitle(title)),
         // step 4: transition the project state so we're ready to handle the new
         // project data. When this is done, the project state transition will be
