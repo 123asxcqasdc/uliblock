@@ -193,6 +193,11 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.1 — Исправление целостности атомарной записи при сохранении `.ulilk`
+
+- `src-main/windows/editor.js` (`ulilock:encrypt-and-save` и `start-write-stream`), `src-main/atomic-write-stream.js`:
+  - Исправлена ошибка `Atomc write stream integrity check failed` при сохранении зашифрованного `.ulilk`-файла: данные теперь записываются через `write()` перед `end()`, а `atomic-write-stream.js` дополнительно учитывает чанки, переданные напрямую в `end(chunk)`.
+
 ## v1.7.0 — UliLock (`.ulilk`), встроенный мост Scratch Link для Linux и Chrome DevTools в отдельном окне
 
 - **UliLock (`.ulilk`) — шифрование проектов паролем**:

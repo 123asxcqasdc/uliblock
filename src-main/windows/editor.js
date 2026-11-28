@@ -522,7 +522,8 @@ class EditorWindow extends ProjectRunningWindow {
             const encryptedBuffer = encryptUliLock(plainBuffer, file.ulilockPassword, file.ulilockHint);
             return new Promise(resolve => {
               writeStream.once('atomic-finish', resolve);
-              writeStream.end(encryptedBuffer);
+              writeStream.write(encryptedBuffer);
+              writeStream.end();
             });
           }
           // Wait for the atomic file write to complete.
@@ -665,7 +666,8 @@ class EditorWindow extends ProjectRunningWindow {
       await new Promise((resolve, reject) => {
         ws.once('atomic-finish', resolve);
         ws.once('atomic-error', reject);
-        ws.end(encryptedBuffer);
+        ws.write(encryptedBuffer);
+        ws.end();
       });
 
       settings.lastDirectory = path.dirname(filePath);
