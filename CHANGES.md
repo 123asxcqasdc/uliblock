@@ -184,6 +184,15 @@
 - **Костюм «Улитка» в меню костюмов**:
   - В `packages/scratch-gui/src/containers/costume-tab.jsx` в меню добавления костюма добавлен пункт «Улитка», добавляющий стандартный векторный костюм улитки UliBlock (`uli-snail.svg`).
 
+## v1.6.1 — Полная поддержка английского языка в интерфейсе UliBlock
+
+- **Полная локализация всех собственных модулей UliBlock на английский язык (RU для `ru*`, EN для остальных локалей)**:
+  - **Автообновление и окно обновления**: `src-main/auto-updater.js`, `src-main/windows/update.js`, `src-renderer/update/update.html`.
+  - **Галерея расширений сообщества и библиотека расширений**: `src-renderer-webpack/editor/gui/desktop-hoc.jsx`, `src-renderer-webpack/editor/gui/community-gallery-modal.jsx`, `packages/scratch-gui/src/lib/libraries/extensions/index.jsx`, `packages/scratch-gui/src/containers/extension-library.jsx`.
+  - **Редактор тем и живые Lottie-обои**: `packages/scratch-gui/src/components/menu-bar/uli-theme-editor-menu-item.jsx`, `packages/scratch-gui/src/containers/uli-theme-editor-modal.jsx`, `packages/scratch-gui/src/components/uli-theme-editor/theme-editor-modal.jsx`, `packages/scratch-gui/src/lib/themes/uli-custom-themes.js`.
+  - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
+  - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
+
 ## v1.2.2 — Перекраска PenguinMod-Paint в цвета темы UliBlock
 
 - `package.json`, `package-lock.json`, `docs/index.html`: версия обновлена до `1.2.2`.
