@@ -66,6 +66,30 @@ const getUncompressedFileSize = (zipEntry, fallbackBytes = 0) => {
     return fallbackBytes;
 };
 
+const CORE_EXTENSIONS = new Set([
+    'argument',
+    'colour',
+    'control',
+    'data',
+    'event',
+    'looks',
+    'math',
+    'motion',
+    'operator',
+    'procedures',
+    'sensing',
+    'sound'
+]);
+
+const getExtensionIdForOpcode = opcode => {
+    const op = String(opcode || '');
+    const index = op.indexOf('_');
+    if (index <= 0) return null;
+    const prefix = op.substring(0, index).replace(/[^\w-]/g, '-');
+    if (!prefix || CORE_EXTENSIONS.has(prefix)) return null;
+    return prefix;
+};
+
 const isVmHatBlock = (runtime, vmBlock) => {
     if (!vmBlock) return false;
     if (runtime && typeof runtime.getIsHat === 'function' && runtime.getIsHat(vmBlock.opcode)) {
@@ -108,9 +132,9 @@ const collectTargetCodeUsage = (target, runtime) => {
         if (!b) continue;
 
         const opcode = String(b.opcode || '');
-        const underscoreIdx = opcode.indexOf('_');
-        if (underscoreIdx > 0) {
-            usedExtIds.add(opcode.slice(0, underscoreIdx));
+        const extId = getExtensionIdForOpcode(opcode);
+        if (extId) {
+            usedExtIds.add(extId);
         }
 
         // Variable / list field references
@@ -966,38 +990,70 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
         });
     }
 
-    // 6. Unused extensions
+    // 6. Extensions (unused -> 1-click remove; used -> inspect & remove with workarounds)
     for (const ext of extensions) {
-        if (ext.isUsedInCode) continue;
-        const estSavings = Math.max(ext.compressedBytes, 512);
-        const score = computeValueScore({
-            savingsBytes: estSavings,
-            totalProjectBytes: totalBytes,
-            effort: 'auto',
-            bonus: ext.isCustom ? 12 : 4
-        });
-        recs.push({
-            id: `rec:unused-ext:${ext.id}`,
-            kind: 'unused-extension',
-            category: 'extensions',
-            valueScore: score,
-            valueTier: getTierFromScore(score),
-            effort: 'auto',
-            estimatedSavingsBytes: ext.compressedBytes,
-            title: isRu ?
-                `Неиспользуемое расширение «${ext.extId}»` :
-                `Unused extension "${ext.extId}"`,
-            description: isRu ?
-                `Расширение подключено к проекту${ext.isCustom ? ` (${formatBytes(ext.rawBytes, true)} метаданных/URL)` : ''}, но ни один его блок не используется в коде.` :
-                `Extension is loaded in the project${ext.isCustom ? ` (${formatBytes(ext.rawBytes, false)} metadata/URL)` : ''}, but none of its blocks are used.`,
-            actionHint: isRu ?
-                'Отключите неиспользуемое расширение, чтобы ускорить загрузку проекта и уменьшить project.json.' :
-                'Remove unused extension to speed up project load and shrink project.json.',
-            canAutoApply: true,
-            actionType: 'remove-unused-extension',
-            actionLabel: isRu ? 'Убрать расширение' : 'Remove extension',
-            payload: {extId: ext.extId}
-        });
+        if (!ext.isUsedInCode) {
+            const estSavings = Math.max(ext.compressedBytes, 512);
+            const score = computeValueScore({
+                savingsBytes: estSavings,
+                totalProjectBytes: totalBytes,
+                effort: 'auto',
+                bonus: ext.isCustom ? 12 : 4
+            });
+            recs.push({
+                id: `rec:unused-ext:${ext.id}`,
+                kind: 'unused-extension',
+                category: 'extensions',
+                valueScore: score,
+                valueTier: getTierFromScore(score),
+                effort: 'auto',
+                estimatedSavingsBytes: ext.compressedBytes,
+                title: isRu ?
+                    `Неиспользуемое расширение «${ext.extId}»` :
+                    `Unused extension "${ext.extId}"`,
+                description: isRu ?
+                    `Расширение подключено к проекту${ext.isCustom ? ` (${formatBytes(ext.rawBytes, true)} метаданных/URL)` : ''}, но ни один его блок не используется в коде.` :
+                    `Extension is loaded in the project${ext.isCustom ? ` (${formatBytes(ext.rawBytes, false)} metadata/URL)` : ''}, but none of its blocks are used.`,
+                actionHint: isRu ?
+                    'Отключите неиспользуемое расширение, чтобы ускорить загрузку проекта и уменьшить project.json.' :
+                    'Remove unused extension to speed up project load and shrink project.json.',
+                canAutoApply: true,
+                actionType: 'remove-unused-extension',
+                actionLabel: isRu ? 'Убрать расширение' : 'Remove extension',
+                payload: {extId: ext.extId}
+            });
+        } else {
+            const usageInspect = vm ? inspectExtensionUsage(vm, ext.extId, isRu) : {totalCount: 0, targetCount: 0};
+            const estSavings = Math.max(ext.compressedBytes, 512) + (usageInspect.totalCount * 160);
+            const score = computeValueScore({
+                savingsBytes: estSavings,
+                totalProjectBytes: totalBytes,
+                effort: 'medium',
+                bonus: ext.isCustom ? 4 : -4
+            });
+            recs.push({
+                id: `rec:used-ext:${ext.id}`,
+                kind: 'used-extension',
+                category: 'extensions',
+                valueScore: score,
+                valueTier: getTierFromScore(score),
+                effort: 'medium',
+                estimatedSavingsBytes: ext.compressedBytes,
+                title: isRu ?
+                    `Удалить расширение «${ext.extId}» (${usageInspect.totalCount} использований)` :
+                    `Remove extension "${ext.extId}" (${usageInspect.totalCount} usages)`,
+                description: isRu ?
+                    `Используется в ${usageInspect.targetCount} спрайт(ах), блоков: ${usageInspect.totalCount}. Можно посмотреть все места в коде, заменить их обходным путём и удалить расширение.` :
+                    `Used across ${usageInspect.targetCount} sprite(s) (${usageInspect.totalCount} blocks). Inspect every usage to recreate via workarounds and remove the extension.`,
+                actionHint: isRu ?
+                    'Откройте список всех использований и подсказки по обходному пути, чтобы безопасно убрать расширение.' :
+                    'Inspect all block usages and workaround tips to safely remove this extension.',
+                canAutoApply: false,
+                actionType: 'inspect-extension',
+                actionLabel: isRu ? 'Удалить расширение...' : 'Remove extension...',
+                payload: {extId: ext.extId}
+            });
+        }
     }
 
     // 7. Code cleanup opportunities (hatless / empty hats)
@@ -1309,6 +1365,422 @@ const applySoundBroadcastDedupe = async (vm, recommendation) => {
     }
 };
 
+const getExtensionBlockInfoMap = (runtime, extId) => {
+    const map = new Map();
+    if (!runtime || !Array.isArray(runtime._blockInfo)) return map;
+    const cat = runtime._blockInfo.find(info => info && info.id === extId);
+    if (!cat || !Array.isArray(cat.blocks)) return map;
+    for (const entry of cat.blocks) {
+        if (!entry || !entry.info) continue;
+        const rawOp = entry.info.opcode;
+        const fullOp = (entry.json && entry.json.type) || `${extId}_${rawOp}`;
+        map.set(fullOp, entry.info);
+    }
+    return map;
+};
+
+const describeBlockInputValue = (blocksObj, inputObj, isRu) => {
+    if (!inputObj || !inputObj.block) return '…';
+    const child = blocksObj[inputObj.block];
+    if (!child) return '…';
+
+    const fields = child.fields || {};
+    const fieldKeys = Object.keys(fields);
+    if (child.shadow && fieldKeys.length > 0) {
+        const val = fields[fieldKeys[0]] && fields[fieldKeys[0]].value;
+        return `[${val !== undefined ? val : ''}]`;
+    }
+    if (fieldKeys.length > 0 && child.opcode && child.opcode.startsWith('data_')) {
+        const val = fields[fieldKeys[0]] && fields[fieldKeys[0]].value;
+        return `(${val || child.opcode})`;
+    }
+    return `(${child.opcode || (isRu ? 'блок' : 'block')})`;
+};
+
+const describeScriptContext = (blocksObj, block, runtime, isRu) => {
+    let cur = block;
+    let guard = 0;
+    while (cur && cur.parent && guard < 200) {
+        cur = blocksObj[cur.parent];
+        guard++;
+    }
+    if (!cur) return isRu ? 'скрипт' : 'script';
+    if (!isVmHatBlock(runtime, cur)) {
+        return isRu ? 'отключённый стек (без шапки)' : 'disconnected stack (no hat)';
+    }
+    const op = String(cur.opcode || '');
+    if (op === 'event_whenflagclicked') return isRu ? 'когда ⚑ нажат' : 'when green flag clicked';
+    if (op === 'event_whenthisspriteclicked') return isRu ? 'когда спрайт нажат' : 'when this sprite clicked';
+    if (op === 'control_start_as_clone') return isRu ? 'когда я начинаю как клон' : 'when I start as a clone';
+    if (op === 'event_whenkeypressed') {
+        const k = cur.fields && cur.fields.KEY_OPTION && cur.fields.KEY_OPTION.value;
+        return isRu ? `когда клавиша [${k || '?'}] нажата` : `when [${k || '?'}] key pressed`;
+    }
+    if (op === 'event_whenbroadcastreceived') {
+        const m = cur.fields && cur.fields.BROADCAST_OPTION && cur.fields.BROADCAST_OPTION.value;
+        return isRu ? `когда я получу [${m || '?'}]` : `when I receive [${m || '?'}]`;
+    }
+    if (op === 'procedures_definition') {
+        const protoId = cur.inputs && cur.inputs.custom_block && cur.inputs.custom_block.block;
+        const proto = protoId ? blocksObj[protoId] : null;
+        const proccode = proto && proto.mutation && proto.mutation.proccode;
+        return isRu ? `определение «${proccode || 'Мой блок'}»` : `define "${proccode || 'My Block'}"`;
+    }
+    return op;
+};
+
+const inferBlockRole = (blocksObj, block, blockInfo, runtime) => {
+    if (isVmHatBlock(runtime, block)) return 'hat';
+    if (blockInfo && blockInfo.blockType) {
+        const bt = String(blockInfo.blockType).toLowerCase();
+        if (bt === 'hat' || bt === 'event') return 'hat';
+        if (bt === 'reporter') return 'reporter';
+        if (bt === 'boolean') return 'boolean';
+        if (bt === 'conditional' || bt === 'loop') return 'c-block';
+        if (bt === 'command') return 'command';
+    }
+    if (block.parent && blocksObj[block.parent]) {
+        const p = blocksObj[block.parent];
+        if (p.inputs) {
+            for (const key of Object.keys(p.inputs)) {
+                if (key === 'SUBSTACK' || key === 'SUBSTACK2') continue;
+                if (p.inputs[key] && p.inputs[key].block === block.id) {
+                    return 'reporter';
+                }
+            }
+        }
+    }
+    return 'command';
+};
+
+const formatExtensionBlockSummary = (blocksObj, block, blockInfo, extId, isRu) => {
+    const op = String(block.opcode || '');
+    const inputs = block.inputs || {};
+    const fields = block.fields || {};
+
+    if (blockInfo && typeof blockInfo.text === 'string' && blockInfo.text.trim()) {
+        let text = blockInfo.text;
+        text = text.replace(/\[([^\]]+)\]/g, (_, argName) => {
+            if (inputs[argName]) return describeBlockInputValue(blocksObj, inputs[argName], isRu);
+            if (fields[argName]) return `[${fields[argName].value}]`;
+            return `[${argName}]`;
+        });
+        return text;
+    }
+
+    const shortOp = op.startsWith(`${extId}_`) ? op.slice(extId.length + 1) : op;
+    const args = [];
+    for (const fk of Object.keys(fields)) {
+        if (fields[fk] && fields[fk].value !== undefined) {
+            args.push(`${fk}=${fields[fk].value}`);
+        }
+    }
+    for (const ik of Object.keys(inputs)) {
+        args.push(`${ik}:${describeBlockInputValue(blocksObj, inputs[ik], isRu)}`);
+    }
+    return args.length > 0 ? `${shortOp} (${args.join(', ')})` : shortOp;
+};
+
+const getExtensionWorkaroundTips = (extId, usages, isRu) => {
+    const tips = [];
+    const roles = new Set(usages.map(u => u.role));
+
+    const known = {
+        pen: isRu ?
+            'Перо: замените «штамп» на «создать клон самого себя» (с лимитом клонов), а рисование линий/фигур — на заранее нарисованные векторные костюмы или масштабируемые полоски-спрайты.' :
+            'Pen: replace "stamp" with sprite clones ("create clone of myself"), and line/shape drawing with stretched/rotated costume sprites.',
+        music: isRu ?
+            'Музыка: замените нотные блоки на короткие заранее записанные сэмплы WAV/MP3 + блок «установить эффект [высота тона]» (10 единиц ≈ 1 полутон).' :
+            'Music: replace note blocks with short pre-recorded instrument samples + "set [pitch] effect" (10 units ≈ 1 semitone).',
+        text2speech: isRu ?
+            'Текст в речь: озвучьте нужные фразы заранее, импортируйте в звуки проекта и запускайте через «включить звук» / «играть звук до конца».' :
+            'Text to Speech: pre-record or generate the spoken phrases as audio files and play them with standard Sound blocks.',
+        translate: isRu ?
+            'Перевод: храните заранее переведённые фразы в списке проекта и выбирайте нужную строку по индексу языка.' :
+            'Translate: store pre-translated phrases in a project list and look them up by language index.',
+        makeymakey: isRu ?
+            'Makey Makey: замените «когда клавиши нажаты по порядку» на обычное событие «когда клавиша нажата» и проверку списка последних нажатий.' :
+            'Makey Makey: replace sequence hat blocks with standard "when key pressed" + a list tracking recent key presses.',
+        videoSensing: isRu ?
+            'Видеораспознавание: прямого встроенного аналога камеры нет — замените управление движением на мышь/клавиатуру или экранные кнопки.' :
+            'Video Sensing: no built-in camera alternative exists; replace motion input with mouse, keyboard, or on-screen controls.'
+    };
+
+    if (known[extId]) {
+        tips.push(known[extId]);
+    } else {
+        tips.push(isRu ?
+            `Пользовательское/специальное расширение «${extId}»: вынесите повторяющуюся логику в «Мои блоки» (процедуры), а хранение состояния и данных — в списки и переменные.` :
+            `Extension "${extId}": move reusable logic into "My Blocks" (custom procedures) and store state/lookup data in variables and lists.`);
+    }
+
+    if (roles.has('hat')) {
+        tips.push(isRu ?
+            'Блоки-шапки расширения: замените на «когда ⚑ нажат» + цикл «повторять всегда → если <> то» или на «когда я получу [сообщение]».' :
+            'Extension hat blocks: replace with "when green flag clicked" + "forever -> if <>" polling or "when I receive [message]".');
+    }
+    if (roles.has('reporter') || roles.has('boolean')) {
+        tips.push(isRu ?
+            'Блоки-значения/условия: вычисляйте значение заранее через обычные операторы/переменные или подставьте временную константу перед удалением.' :
+            'Reporter/boolean blocks: compute the value using standard operators/variables or substitute a placeholder value before removal.');
+    }
+
+    return tips;
+};
+
+const inspectExtensionUsage = (vm, extId, isRu = false) => {
+    const empty = {
+        extId,
+        totalCount: 0,
+        targetCount: 0,
+        usages: [],
+        opcodeCounts: [],
+        tips: getExtensionWorkaroundTips(extId, [], isRu)
+    };
+    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets) || !extId) return empty;
+
+    const runtime = vm.runtime;
+    const blockInfoMap = getExtensionBlockInfoMap(runtime, extId);
+    const targets = runtime.targets.filter(t => t && t.isOriginal);
+    const usages = [];
+    const opcodeCountMap = new Map();
+    const targetIds = new Set();
+
+    for (let idx = 0; idx < targets.length; idx++) {
+        const target = targets[idx];
+        const targetName = getTargetDisplayName(target, idx);
+        const blocksObj = (target.blocks && target.blocks._blocks) ? target.blocks._blocks : {};
+
+        for (const bid of Object.keys(blocksObj)) {
+            const b = blocksObj[bid];
+            if (!b) continue;
+            if (getExtensionIdForOpcode(b.opcode) !== extId) continue;
+            // Skip shadow menu blocks attached to a parent block of the same extension
+            if (b.shadow && b.parent && blocksObj[b.parent] &&
+                getExtensionIdForOpcode(blocksObj[b.parent].opcode) === extId) {
+                continue;
+            }
+
+            const info = blockInfoMap.get(b.opcode) || null;
+            const role = inferBlockRole(blocksObj, b, info, runtime);
+            const summary = formatExtensionBlockSummary(blocksObj, b, info, extId, isRu);
+            const scriptContext = describeScriptContext(blocksObj, b, runtime, isRu);
+
+            targetIds.add(target.id);
+            opcodeCountMap.set(b.opcode, (opcodeCountMap.get(b.opcode) || 0) + 1);
+            usages.push({
+                id: `${target.id}:${b.id}`,
+                targetId: target.id,
+                targetName,
+                isStage: Boolean(target.isStage),
+                blockId: b.id,
+                opcode: b.opcode,
+                role,
+                summary,
+                scriptContext
+            });
+        }
+    }
+
+    const opcodeCounts = Array.from(opcodeCountMap.entries())
+        .map(([opcode, count]) => ({opcode, count}))
+        .sort((a, b) => b.count - a.count);
+
+    return {
+        extId,
+        totalCount: usages.length,
+        targetCount: targetIds.size,
+        usages,
+        opcodeCounts,
+        tips: getExtensionWorkaroundTips(extId, usages, isRu)
+    };
+};
+
+const spliceOutExtensionBlock = (target, blockId, preserveRestOfScripts) => {
+    const blocksObj = target && target.blocks && target.blocks._blocks;
+    if (!blocksObj || !blocksObj[blockId]) return;
+    const block = blocksObj[blockId];
+
+    if (!preserveRestOfScripts) {
+        if (block.parent && blocksObj[block.parent]) {
+            const p = blocksObj[block.parent];
+            if (p.next === block.id) {
+                p.next = null;
+            } else if (p.inputs) {
+                for (const key of Object.keys(p.inputs)) {
+                    const inp = p.inputs[key];
+                    if (inp && inp.block === block.id) {
+                        inp.block = inp.shadow || null;
+                    }
+                }
+            }
+            block.parent = null;
+        }
+        if (typeof target.blocks.deleteBlock === 'function') {
+            target.blocks.deleteBlock(block.id);
+        } else {
+            delete blocksObj[block.id];
+        }
+        return;
+    }
+
+    const parentId = block.parent;
+    const nextId = block.next;
+    const parentBlock = parentId ? blocksObj[parentId] : null;
+    const nextBlock = nextId ? blocksObj[nextId] : null;
+
+    // Case 1: reporter/boolean plugged into an input slot (not SUBSTACK/SUBSTACK2)
+    let isInputValueBlock = false;
+    if (parentBlock && parentBlock.inputs) {
+        for (const key of Object.keys(parentBlock.inputs)) {
+            if (key === 'SUBSTACK' || key === 'SUBSTACK2') continue;
+            const inp = parentBlock.inputs[key];
+            if (inp && inp.block === block.id) {
+                inp.block = inp.shadow || null;
+                isInputValueBlock = true;
+            }
+        }
+    }
+
+    if (!isInputValueBlock) {
+        // Case 2: stack/hat block — rewire parent -> next so the rest of the script survives
+        if (parentBlock) {
+            if (parentBlock.next === block.id) {
+                parentBlock.next = nextId || null;
+            } else if (parentBlock.inputs) {
+                for (const key of Object.keys(parentBlock.inputs)) {
+                    const inp = parentBlock.inputs[key];
+                    if (inp && inp.block === block.id) {
+                        inp.block = nextId || null;
+                    }
+                }
+            }
+        }
+        if (nextBlock) {
+            nextBlock.parent = parentBlock ? parentBlock.id : null;
+            if (!parentBlock) {
+                nextBlock.topLevel = true;
+                if (typeof block.x === 'number' && typeof nextBlock.x !== 'number') nextBlock.x = block.x;
+                if (typeof block.y === 'number' && typeof nextBlock.y !== 'number') nextBlock.y = block.y;
+                if (Array.isArray(target.blocks._scripts) && !target.blocks._scripts.includes(nextBlock.id)) {
+                    target.blocks._scripts.push(nextBlock.id);
+                }
+            }
+        }
+    }
+
+    block.parent = null;
+    block.next = null;
+    if (typeof target.blocks.deleteBlock === 'function') {
+        target.blocks.deleteBlock(block.id);
+    } else {
+        delete blocksObj[block.id];
+    }
+};
+
+const removeExtensionFromProject = (vm, extId, options = {}) => {
+    if (!vm || !vm.runtime || !extId) return {removedBlocks: 0, removedExtension: false};
+    const preserveRestOfScripts = options.preserveRestOfScripts !== false;
+    const runtime = vm.runtime;
+    const targets = Array.isArray(runtime.targets) ? runtime.targets : [];
+    let removedBlocks = 0;
+
+    for (const target of targets) {
+        if (!target || !target.blocks || !target.blocks._blocks) continue;
+        const blocksObj = target.blocks._blocks;
+        // Loop until no blocks of extId remain on this target
+        let guard = 0;
+        while (guard < 5000) {
+            guard++;
+            const nextExtBlockId = Object.keys(blocksObj).find(bid => {
+                const b = blocksObj[bid];
+                if (!b) return false;
+                if (getExtensionIdForOpcode(b.opcode) !== extId) return false;
+                if (b.shadow && b.parent && blocksObj[b.parent] &&
+                    getExtensionIdForOpcode(blocksObj[b.parent].opcode) === extId) {
+                    return false;
+                }
+                return true;
+            });
+            if (!nextExtBlockId) break;
+            spliceOutExtensionBlock(target, nextExtBlockId, preserveRestOfScripts);
+            removedBlocks++;
+        }
+    }
+
+    // Remove extension monitors if any
+    if (runtime._monitorState && typeof runtime._monitorState.keySeq === 'function') {
+        const monitorIds = Array.from(runtime._monitorState.keys ? runtime._monitorState.keys() : []);
+        for (const mid of monitorIds) {
+            const monBlock = runtime.monitorBlocks && runtime.monitorBlocks.getBlock ?
+                runtime.monitorBlocks.getBlock(mid) :
+                null;
+            const monOp = monBlock ? monBlock.opcode : String(mid);
+            if (getExtensionIdForOpcode(monOp) === extId) {
+                if (typeof runtime.requestRemoveMonitor === 'function') {
+                    runtime.requestRemoveMonitor(mid);
+                }
+                if (runtime.monitorBlocks && typeof runtime.monitorBlocks.deleteBlock === 'function') {
+                    runtime.monitorBlocks.deleteBlock(mid);
+                }
+            }
+        }
+    }
+
+    // Remove from extensionManager & runtime
+    const em = vm.extensionManager;
+    let removedExtension = false;
+    if (em) {
+        if (em._loadedExtensions && typeof em._loadedExtensions.delete === 'function') {
+            if (em._loadedExtensions.delete(extId)) removedExtension = true;
+        }
+        if (em.extensionURLs && Object.prototype.hasOwnProperty.call(em.extensionURLs, extId)) {
+            delete em.extensionURLs[extId];
+            removedExtension = true;
+        }
+    }
+    if (Array.isArray(runtime._blockInfo)) {
+        const before = runtime._blockInfo.length;
+        runtime._blockInfo = runtime._blockInfo.filter(info => info && info.id !== extId);
+        if (runtime._blockInfo.length !== before) removedExtension = true;
+    }
+    if (runtime.extensionStorage && Object.prototype.hasOwnProperty.call(runtime.extensionStorage, extId)) {
+        delete runtime.extensionStorage[extId];
+        removedExtension = true;
+    }
+    if (runtime._primitives) {
+        for (const op of Object.keys(runtime._primitives)) {
+            if (getExtensionIdForOpcode(op) === extId) {
+                delete runtime._primitives[op];
+            }
+        }
+    }
+    if (runtime._hats) {
+        for (const op of Object.keys(runtime._hats)) {
+            if (getExtensionIdForOpcode(op) === extId) {
+                delete runtime._hats[op];
+            }
+        }
+    }
+
+    if (typeof runtime.emit === 'function') {
+        runtime.emit('BLOCKSINFO_UPDATE', {
+            id: extId,
+            customFieldTypes: {},
+            menus: [],
+            blocks: []
+        });
+    }
+    if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
+    if (typeof vm.emitWorkspaceUpdate === 'function') vm.emitWorkspaceUpdate();
+    if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+
+    return {
+        removedBlocks,
+        removedExtension: removedExtension || removedBlocks > 0
+    };
+};
+
 const applyRecommendationAction = async ({
     vm,
     recommendation,
@@ -1362,22 +1834,8 @@ const applyRecommendationAction = async ({
     }
 
     if (actionType === 'remove-unused-extension') {
-        const em = vm.extensionManager;
-        if (em) {
-            if (em._loadedExtensions && typeof em._loadedExtensions.delete === 'function') {
-                em._loadedExtensions.delete(payload.extId);
-            }
-            if (em.extensionURLs && Object.prototype.hasOwnProperty.call(em.extensionURLs, payload.extId)) {
-                delete em.extensionURLs[payload.extId];
-            }
-            if (vm.runtime && Array.isArray(vm.runtime._blockInfo)) {
-                vm.runtime._blockInfo = vm.runtime._blockInfo.filter(info => info && info.id !== payload.extId);
-            }
-            if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
-            if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
-            return {applied: true, navigated: false};
-        }
-        return {applied: false, navigated: false};
+        const res = removeExtensionFromProject(vm, payload.extId, {preserveRestOfScripts: true});
+        return {applied: Boolean(res.removedExtension), navigated: false};
     }
 
     if (actionType === 'goto-costume') {
@@ -1415,6 +1873,9 @@ export {
     CATEGORIES,
     formatBytes,
     formatDuration,
+    getExtensionIdForOpcode,
+    inspectExtensionUsage,
+    removeExtensionFromProject,
     analyzeProjectResources,
     buildOptimizationRecommendations,
     applyRecommendationAction

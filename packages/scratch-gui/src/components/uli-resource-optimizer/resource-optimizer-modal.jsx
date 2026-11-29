@@ -52,10 +52,18 @@ const ResourceOptimizerModalComponent = ({
     selectedCategory,
     statusMessage,
     errorMessage,
+    extensionInspector,
+    preserveRestOfScripts,
     onSelectTab,
     onSelectCategory,
     onRefresh,
     onApplyRecommendation,
+    onInspectExtension,
+    onCloseExtensionInspector,
+    onRefreshExtensionInspector,
+    onTogglePreserveScripts,
+    onConfirmRemoveExtension,
+    onNavigateToTargetCode,
     onNavigateItem,
     onClose
 }) => {
@@ -83,6 +91,162 @@ const ResourceOptimizerModalComponent = ({
         if (tier === 'high') return isRu ? '🔥 Высокая ценность' : '🔥 High value';
         if (tier === 'medium') return isRu ? '⚡ Средняя ценность' : '⚡ Medium value';
         return isRu ? '💡 Низкая ценность' : '💡 Low value';
+    };
+
+    const getRoleLabel = role => {
+        if (role === 'hat') return isRu ? 'шапка' : 'hat';
+        if (role === 'reporter') return isRu ? 'значение' : 'reporter';
+        if (role === 'boolean') return isRu ? 'условие' : 'boolean';
+        if (role === 'c-block') return isRu ? 'C-блок' : 'C-block';
+        return isRu ? 'команда' : 'command';
+    };
+
+    const renderExtensionInspector = () => {
+        if (!extensionInspector) return null;
+        const {extId, totalCount, targetCount, usages, opcodeCounts, tips} = extensionInspector;
+        const isRemoving = busyActionId === `remove-ext:${extId}`;
+
+        return (
+            <div className={styles.extInspector}>
+                <div className={styles.extInspectorHead}>
+                    <div className={styles.extInspectorTitleGroup}>
+                        <button
+                            className={styles.backBtn}
+                            disabled={Boolean(busyActionId)}
+                            type="button"
+                            onClick={onCloseExtensionInspector}
+                        >
+                            {isRu ? '← Назад' : '← Back'}
+                        </button>
+                        <span className={styles.extInspectorTitle}>
+                            {isRu ? `Удаление расширения «${extId}»` : `Remove extension "${extId}"`}
+                        </span>
+                    </div>
+                    <span className={classNames(styles.tierBadge, totalCount > 0 ? styles.tierMedium : styles.tierHigh)}>
+                        {totalCount > 0 ?
+                            (isRu ?
+                                `Использований: ${totalCount} (в ${targetCount} спрайтах)` :
+                                `Usages: ${totalCount} (in ${targetCount} sprites)`) :
+                            (isRu ? '0 использований — можно безопасно удалить' : '0 usages — safe to remove')}
+                    </span>
+                </div>
+
+                {tips && tips.length > 0 ? (
+                    <div className={styles.tipsBox}>
+                        <div className={styles.tipsTitle}>
+                            {isRu ? '💡 Как реализовать обходным путём без расширения:' : '💡 How to recreate via workarounds:'}
+                        </div>
+                        <ul className={styles.tipsList}>
+                            {tips.map((tip, idx) => (
+                                <li key={idx}>{tip}</li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : null}
+
+                {opcodeCounts && opcodeCounts.length > 0 ? (
+                    <div className={styles.opcodeChips}>
+                        {opcodeCounts.map(item => (
+                            <span
+                                key={item.opcode}
+                                className={styles.opcodeChip}
+                            >
+                                {item.opcode} × {item.count}
+                            </span>
+                        ))}
+                    </div>
+                ) : null}
+
+                <div className={styles.listScroll}>
+                    {usages.length === 0 ? (
+                        <div className={styles.emptyState}>
+                            {isRu ?
+                                '🎉 В проекте не осталось ни одного блока этого расширения. Нажмите «Убрать расширение», чтобы отключить его.' :
+                                '🎉 No blocks from this extension remain in the project. Click "Remove extension" to unload it.'}
+                        </div>
+                    ) : usages.map(u => (
+                        <div
+                            key={u.id}
+                            className={styles.usageRow}
+                        >
+                            <div
+                                className={styles.resName}
+                                title={u.targetName}
+                            >
+                                {u.isStage ? '🎭 ' : '🐾 '}{u.targetName}
+                            </div>
+                            <div>
+                                <span className={styles.rolePill}>{getRoleLabel(u.role)}</span>
+                            </div>
+                            <div
+                                className={styles.resSub}
+                                title={u.scriptContext}
+                            >
+                                {u.scriptContext}
+                            </div>
+                            <div
+                                className={styles.usageBlockText}
+                                title={`${u.opcode}: ${u.summary}`}
+                            >
+                                {u.summary}
+                            </div>
+                            <div>
+                                <button
+                                    className={classNames(styles.actionBtn, styles.actionBtnSecondary)}
+                                    type="button"
+                                    onClick={() => onNavigateToTargetCode(u.targetId)}
+                                >
+                                    {isRu ? 'Открыть код' : 'Open code'}
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className={styles.extFooter}>
+                    {totalCount > 0 ? (
+                        <label className={styles.preserveLabel}>
+                            <input
+                                checked={preserveRestOfScripts}
+                                disabled={Boolean(busyActionId)}
+                                type="checkbox"
+                                onChange={e => onTogglePreserveScripts(e.target.checked)}
+                            />
+                            <span>
+                                {isRu ?
+                                    'Бережно вырезать только блоки расширения (остальной код скриптов сохранится)' :
+                                    'Carefully splice out only extension blocks (keep surrounding scripts intact)'}
+                            </span>
+                        </label>
+                    ) : <span />}
+
+                    <div className={styles.extFooterActions}>
+                        <button
+                            className={styles.refreshBtn}
+                            disabled={Boolean(busyActionId)}
+                            type="button"
+                            onClick={onRefreshExtensionInspector}
+                        >
+                            {isRu ? '🔄 Проверить снова' : '🔄 Re-scan usages'}
+                        </button>
+                        <button
+                            className={styles.dangerBtn}
+                            disabled={Boolean(busyActionId)}
+                            type="button"
+                            onClick={() => onConfirmRemoveExtension(extId)}
+                        >
+                            {isRemoving ?
+                                (isRu ? 'Удаляем...' : 'Removing...') :
+                                (totalCount > 0 ?
+                                    (isRu ?
+                                        `🗑️ Удалить блоки (${totalCount}) и убрать расширение` :
+                                        `🗑️ Remove blocks (${totalCount}) & unload extension`) :
+                                    (isRu ? '🗑️ Убрать расширение' : '🗑️ Unload extension'))}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
     };
 
     const renderResourceDetail = item => {
@@ -203,7 +367,9 @@ const ResourceOptimizerModalComponent = ({
                     <div className={styles.errorBanner}>{errorMessage}</div>
                 ) : null}
 
-                {analysis ? (
+                {extensionInspector ? renderExtensionInspector() : (
+                    <React.Fragment>
+                        {analysis ? (
                     <div className={styles.breakdownBox}>
                         <div className={styles.stackedBar}>
                             {CATEGORIES.map(catKey => {
@@ -420,7 +586,15 @@ const ResourceOptimizerModalComponent = ({
                                         </div>
                                     </div>
                                     <div>
-                                        {canJump ? (
+                                        {item.category === 'extensions' ? (
+                                            <button
+                                                className={classNames(styles.actionBtn, styles.actionBtnSecondary)}
+                                                type="button"
+                                                onClick={() => onInspectExtension(item.extId)}
+                                            >
+                                                {isRu ? 'Удалить...' : 'Remove...'}
+                                            </button>
+                                        ) : canJump ? (
                                             <button
                                                 className={classNames(styles.actionBtn, styles.actionBtnSecondary)}
                                                 type="button"
@@ -434,6 +608,8 @@ const ResourceOptimizerModalComponent = ({
                             );
                         })}
                     </div>
+                )}
+                    </React.Fragment>
                 )}
             </Box>
         </Modal>
@@ -453,14 +629,29 @@ ResourceOptimizerModalComponent.propTypes = {
     }),
     busyActionId: PropTypes.string,
     errorMessage: PropTypes.string,
+    extensionInspector: PropTypes.shape({
+        extId: PropTypes.string,
+        totalCount: PropTypes.number,
+        targetCount: PropTypes.number,
+        usages: PropTypes.arrayOf(PropTypes.object),
+        opcodeCounts: PropTypes.arrayOf(PropTypes.object),
+        tips: PropTypes.arrayOf(PropTypes.string)
+    }),
     isRu: PropTypes.bool.isRequired,
     loading: PropTypes.bool.isRequired,
     onApplyRecommendation: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
+    onCloseExtensionInspector: PropTypes.func.isRequired,
+    onConfirmRemoveExtension: PropTypes.func.isRequired,
+    onInspectExtension: PropTypes.func.isRequired,
     onNavigateItem: PropTypes.func.isRequired,
+    onNavigateToTargetCode: PropTypes.func.isRequired,
     onRefresh: PropTypes.func.isRequired,
+    onRefreshExtensionInspector: PropTypes.func.isRequired,
     onSelectCategory: PropTypes.func.isRequired,
     onSelectTab: PropTypes.func.isRequired,
+    onTogglePreserveScripts: PropTypes.func.isRequired,
+    preserveRestOfScripts: PropTypes.bool.isRequired,
     selectedCategory: PropTypes.string.isRequired,
     statusMessage: PropTypes.string
 };

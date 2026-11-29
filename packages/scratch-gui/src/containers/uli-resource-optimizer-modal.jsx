@@ -9,7 +9,9 @@ import {
 import {activateTab} from '../reducers/editor-tab';
 import {
     analyzeProjectResources,
-    applyRecommendationAction
+    applyRecommendationAction,
+    inspectExtensionUsage,
+    removeExtensionFromProject
 } from '../lib/uli-resource-optimizer';
 import ResourceOptimizerModalComponent from '../components/uli-resource-optimizer/resource-optimizer-modal.jsx';
 
@@ -23,13 +25,21 @@ class UliResourceOptimizerModal extends React.Component {
             activeTab: 'recommendations',
             selectedCategory: 'all',
             statusMessage: '',
-            errorMessage: ''
+            errorMessage: '',
+            extensionInspector: null,
+            preserveRestOfScripts: true
         };
         this.mounted = false;
         this.handleRefresh = this.handleRefresh.bind(this);
         this.handleSelectTab = this.handleSelectTab.bind(this);
         this.handleSelectCategory = this.handleSelectCategory.bind(this);
         this.handleApplyRecommendation = this.handleApplyRecommendation.bind(this);
+        this.handleInspectExtension = this.handleInspectExtension.bind(this);
+        this.handleCloseExtensionInspector = this.handleCloseExtensionInspector.bind(this);
+        this.handleRefreshExtensionInspector = this.handleRefreshExtensionInspector.bind(this);
+        this.handleTogglePreserveScripts = this.handleTogglePreserveScripts.bind(this);
+        this.handleConfirmRemoveExtension = this.handleConfirmRemoveExtension.bind(this);
+        this.handleNavigateToTargetCode = this.handleNavigateToTargetCode.bind(this);
         this.handleNavigateItem = this.handleNavigateItem.bind(this);
     }
 
@@ -52,10 +62,13 @@ class UliResourceOptimizerModal extends React.Component {
         try {
             const analysis = await analyzeProjectResources(this.props.vm, this.isRu());
             if (!this.mounted) return;
-            this.setState({
+            this.setState(prev => ({
                 loading: false,
-                analysis
-            });
+                analysis,
+                extensionInspector: prev.extensionInspector ?
+                    inspectExtensionUsage(this.props.vm, prev.extensionInspector.extId, this.isRu()) :
+                    null
+            }));
         } catch (err) {
             if (!this.mounted) return;
             this.setState({
@@ -83,8 +96,87 @@ class UliResourceOptimizerModal extends React.Component {
         this.setState({selectedCategory: cat});
     }
 
+    handleInspectExtension (extId) {
+        if (!extId) return;
+        const inspection = inspectExtensionUsage(this.props.vm, extId, this.isRu());
+        this.setState({
+            extensionInspector: inspection,
+            statusMessage: '',
+            errorMessage: ''
+        });
+    }
+
+    handleCloseExtensionInspector () {
+        this.setState({
+            extensionInspector: null,
+            errorMessage: ''
+        });
+    }
+
+    handleRefreshExtensionInspector () {
+        this.setState(prev => {
+            if (!prev.extensionInspector) return null;
+            return {
+                extensionInspector: inspectExtensionUsage(
+                    this.props.vm,
+                    prev.extensionInspector.extId,
+                    this.isRu()
+                )
+            };
+        });
+    }
+
+    handleTogglePreserveScripts (preserve) {
+        this.setState({preserveRestOfScripts: Boolean(preserve)});
+    }
+
+    async handleConfirmRemoveExtension (extId) {
+        if (!extId) return;
+        const isRu = this.isRu();
+        this.setState({
+            busyActionId: `remove-ext:${extId}`,
+            statusMessage: '',
+            errorMessage: ''
+        });
+        try {
+            const res = removeExtensionFromProject(this.props.vm, extId, {
+                preserveRestOfScripts: this.state.preserveRestOfScripts
+            });
+            const analysis = await analyzeProjectResources(this.props.vm, isRu);
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                extensionInspector: null,
+                analysis,
+                statusMessage: isRu ?
+                    `Расширение «${extId}» удалено из проекта (убрано блоков: ${res.removedBlocks}).` :
+                    `Extension "${extId}" removed from project (blocks removed: ${res.removedBlocks}).`
+            });
+        } catch (err) {
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                errorMessage: err && err.message ? err.message : String(err)
+            });
+        }
+    }
+
+    handleNavigateToTargetCode (targetId) {
+        const vm = this.props.vm;
+        if (!vm || !targetId) return;
+        if (typeof vm.setEditingTarget === 'function') {
+            vm.setEditingTarget(targetId);
+        }
+        this.props.onActivateTab(0);
+        this.props.onClose();
+    }
+
     async handleApplyRecommendation (rec) {
         if (!rec) return;
+        if (rec.actionType === 'inspect-extension' && rec.payload && rec.payload.extId) {
+            this.handleInspectExtension(rec.payload.extId);
+            return;
+        }
         const isRu = this.isRu();
         this.setState({busyActionId: rec.id, statusMessage: '', errorMessage: ''});
         try {
@@ -146,16 +238,24 @@ class UliResourceOptimizerModal extends React.Component {
                 analysis={this.state.analysis}
                 busyActionId={this.state.busyActionId}
                 errorMessage={this.state.errorMessage}
+                extensionInspector={this.state.extensionInspector}
                 isRu={this.isRu()}
                 loading={this.state.loading}
+                preserveRestOfScripts={this.state.preserveRestOfScripts}
                 selectedCategory={this.state.selectedCategory}
                 statusMessage={this.state.statusMessage}
                 onApplyRecommendation={this.handleApplyRecommendation}
                 onClose={this.props.onClose}
+                onCloseExtensionInspector={this.handleCloseExtensionInspector}
+                onConfirmRemoveExtension={this.handleConfirmRemoveExtension}
+                onInspectExtension={this.handleInspectExtension}
                 onNavigateItem={this.handleNavigateItem}
+                onNavigateToTargetCode={this.handleNavigateToTargetCode}
                 onRefresh={this.handleRefresh}
+                onRefreshExtensionInspector={this.handleRefreshExtensionInspector}
                 onSelectCategory={this.handleSelectCategory}
                 onSelectTab={this.handleSelectTab}
+                onTogglePreserveScripts={this.handleTogglePreserveScripts}
             />
         );
     }
