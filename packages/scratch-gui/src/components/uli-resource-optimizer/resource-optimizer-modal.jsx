@@ -63,6 +63,7 @@ const ResourceOptimizerModalComponent = ({
     onRefreshExtensionInspector,
     onTogglePreserveScripts,
     onConfirmRemoveExtension,
+    onConvertSoundToMp3,
     onNavigateToTargetCode,
     onNavigateItem,
     onClose
@@ -585,7 +586,19 @@ const ResourceOptimizerModalComponent = ({
                                             />
                                         </div>
                                     </div>
-                                    <div>
+                                    <div style={{display: 'flex', gap: '6px', justifyContent: 'flex-end'}}>
+                                        {item.category === 'sounds' && item.format === 'wav' ? (
+                                            <button
+                                                className={styles.actionBtn}
+                                                disabled={Boolean(busyActionId)}
+                                                type="button"
+                                                onClick={() => onConvertSoundToMp3(item)}
+                                            >
+                                                {busyActionId === `mp3:${item.id}` ?
+                                                    (isRu ? 'MP3...' : 'MP3...') :
+                                                    '🎵 → MP3'}
+                                            </button>
+                                        ) : null}
                                         {item.category === 'extensions' ? (
                                             <button
                                                 className={classNames(styles.actionBtn, styles.actionBtnSecondary)}
@@ -643,6 +656,7 @@ ResourceOptimizerModalComponent.propTypes = {
     onClose: PropTypes.func.isRequired,
     onCloseExtensionInspector: PropTypes.func.isRequired,
     onConfirmRemoveExtension: PropTypes.func.isRequired,
+    onConvertSoundToMp3: PropTypes.func.isRequired,
     onInspectExtension: PropTypes.func.isRequired,
     onNavigateItem: PropTypes.func.isRequired,
     onNavigateToTargetCode: PropTypes.func.isRequired,
