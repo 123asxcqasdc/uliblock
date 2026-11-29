@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.7 — Эффект рассыпания удаляемых блоков в пыль (как в Telegram)
+
+- **Анимация рассыпания блоков в цветные частицы (`Thanos / Telegram Dust Snap`)**:
+  - `packages/scratch-gui/src/lib/uli-dust-blocks.js` *(новый файл)*:
+    - Векторно-растровый сэмплер на `<canvas>` считывает геометрию (`Path2D`, `rect`, `circle`, `ellipse`, `polygon`, `text` с учётом `getScreenCTM`) и реальные цвета удаляемого блока или целого стека.
+    - При удалении блока (перетаскиванием в палитру/корзину, клавишей `Delete`/`Backspace`, через контекстное меню «Удалить блок») `ScratchBlocks.BlockAnimations.disposeUiEffect` запускает волну распада с рваной кромкой и роем цветных пылинок с турбулентным дрейфом, затуханием и поддержкой `prefers-reduced-motion` и RTL.
+  - `packages/scratch-gui/src/lib/uli-wobbly-blocks.js`: автоматическая регистрация `installUliDustBlocks(ScratchBlocks)` при инициализации редактора блоков.
+  - `packages/scratch-gui/src/lib/uli-project-cleanup.js`: при удалении осиротевших, бесшапочных и пустых блоков через «Очистка блоков» (`Clean up Plus`) и «Улитку-уборщика» (`cleanCurrentWorkspaceBlocks`) удаляемые блоки также каскадно рассыпаются в пыль.
+
 ## v1.7.6 — Изоляция KDE-анимации блоков от координатного парсера Blockly
 
 - **Сохранение целостности стеков и вложенных блоков при перетаскивании и очистке**:

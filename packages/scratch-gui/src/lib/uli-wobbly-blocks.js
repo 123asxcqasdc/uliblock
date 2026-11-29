@@ -1,3 +1,5 @@
+import {installUliDustBlocks} from './uli-dust-blocks';
+
 const isReducedMotion = () => (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
@@ -321,7 +323,9 @@ export const animateCleanUpWobble = (workspace, beforePositions) => {
 };
 
 export const installUliWobblyBlocks = ScratchBlocks => {
-    if (!ScratchBlocks || ScratchBlocks.__uliWobblyInstalled) return;
+    if (!ScratchBlocks) return;
+    installUliDustBlocks(ScratchBlocks);
+    if (ScratchBlocks.__uliWobblyInstalled) return;
     ScratchBlocks.__uliWobblyInstalled = true;
 
     // 1. Patch BlockDragger for live KDE Wobbly Window feel during script dragging + landing wobble
