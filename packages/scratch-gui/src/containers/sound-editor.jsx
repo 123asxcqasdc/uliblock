@@ -14,10 +14,12 @@ import {
 } from '../lib/audio/audio-util.js';
 import AudioEffects from '../lib/audio/audio-effects.js';
 import SoundEditorComponent from '../components/sound-editor/sound-editor.jsx';
+import SoundModifyModal from '../components/sound-editor/sound-modify-modal.jsx';
+import SoundFormatModal from '../components/sound-editor/sound-format-modal.jsx';
 import AudioBufferPlayer from '../lib/audio/audio-buffer-player.js';
 import log from '../lib/log.js';
 
-const UNDO_STACK_SIZE = 99;
+const UNDO_STACK_SIZE = 250;
 
 const MAX_RMS = 1.2;
 
@@ -45,14 +47,23 @@ class SoundEditor extends React.Component {
             'handleKeyPress',
             'handleContainerClick',
             'setRef',
-            'resampleBufferToRate'
+            'resampleBufferToRate',
+            'getSelectionBuffer',
+            'handleOpenModifyModal',
+            'handleCloseModifyModal',
+            'handleApplyModify',
+            'handleOpenFormatModal',
+            'handleCloseFormatModal',
+            'handleApplyFormat'
         ]);
         this.state = {
             copyBuffer: null,
             chunkLevels: computeChunkedRMS(this.props.samples),
             playhead: null, // null is not playing, [0 -> 1] is playing percent
             trimStart: null,
-            trimEnd: null
+            trimEnd: null,
+            modifyModalOpen: false,
+            formatModalOpen: false
         };
 
         this.redoStack = [];
@@ -82,8 +93,11 @@ class SoundEditor extends React.Component {
         document.removeEventListener('keydown', this.handleKeyPress);
     }
     handleKeyPress (event) {
-        if (event.target instanceof HTMLInputElement) {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
             // Ignore keyboard shortcuts if a text input field is focused
+            return;
+        }
+        if (this.state.modifyModalOpen || this.state.formatModalOpen) {
             return;
         }
         if (this.props.isFullScreen) {
@@ -237,7 +251,7 @@ class SoundEditor extends React.Component {
         this.handleStopPlaying();
     }
     effectFactory (name) {
-        return () => this.handleEffect(name);
+        return () => this.handleEffect({preset: name});
     }
     copyCurrentBuffer () {
         // Cannot reliably use props.samples because it gets detached by Firefox
@@ -246,7 +260,7 @@ class SoundEditor extends React.Component {
             sampleRate: this.audioBufferPlayer.buffer.sampleRate
         };
     }
-    handleEffect (name) {
+    handleEffect (options) {
         const trimStart = this.state.trimStart === null ? 0.0 : this.state.trimStart;
         const trimEnd = this.state.trimEnd === null ? 1.0 : this.state.trimEnd;
 
@@ -255,7 +269,7 @@ class SoundEditor extends React.Component {
             return;
         }
 
-        const effects = new AudioEffects(this.audioBufferPlayer.buffer, name, trimStart, trimEnd);
+        const effects = new AudioEffects(this.audioBufferPlayer.buffer, options, trimStart, trimEnd);
         effects.process((renderedBuffer, adjustedTrimStart, adjustedTrimEnd) => {
             const samples = renderedBuffer.getChannelData(0);
             const sampleRate = renderedBuffer.sampleRate;
@@ -434,45 +448,102 @@ class SoundEditor extends React.Component {
             this.handleUpdateTrim(null, null);
         }
     }
+    getSelectionBuffer () {
+        const trimStart = this.state.trimStart === null ? 0.0 : this.state.trimStart;
+        const trimEnd = this.state.trimEnd === null ? 1.0 : this.state.trimEnd;
+
+        const newCopyBuffer = this.copyCurrentBuffer();
+        const trimStartSamples = Math.floor(trimStart * newCopyBuffer.samples.length);
+        const trimEndSamples = Math.floor(trimEnd * newCopyBuffer.samples.length);
+        newCopyBuffer.samples = newCopyBuffer.samples.slice(trimStartSamples, trimEndSamples);
+
+        return newCopyBuffer;
+    }
+    handleOpenModifyModal () {
+        this.handleStopPlaying();
+        this.setState({modifyModalOpen: true});
+    }
+    handleCloseModifyModal () {
+        this.setState({modifyModalOpen: false});
+    }
+    handleApplyModify (edits) {
+        this.setState({modifyModalOpen: false}, () => {
+            this.handleEffect(edits);
+        });
+    }
+    handleOpenFormatModal () {
+        this.handleStopPlaying();
+        this.setState({formatModalOpen: true});
+    }
+    handleCloseFormatModal () {
+        this.setState({formatModalOpen: false});
+    }
+    handleApplyFormat (edits) {
+        this.setState({formatModalOpen: false}, () => {
+            this.handleEffect(edits);
+        });
+    }
     render () {
         const {effectTypes} = AudioEffects;
         return (
-            <SoundEditorComponent
-                isStereo={this.props.isStereo}
-                duration={this.props.duration}
-                size={this.props.size}
-                canPaste={this.state.copyBuffer !== null}
-                canRedo={this.redoStack.length > 0}
-                canUndo={this.undoStack.length > 0}
-                chunkLevels={this.state.chunkLevels}
-                name={this.props.name}
-                playhead={this.state.playhead}
-                setRef={this.setRef}
-                tooLoud={this.tooLoud()}
-                trimEnd={this.state.trimEnd}
-                trimStart={this.state.trimStart}
-                onChangeName={this.handleChangeName}
-                onContainerClick={this.handleContainerClick}
-                onCopy={this.handleCopy}
-                onCopyToNew={this.handleCopyToNew}
-                onDelete={this.handleDelete}
-                onEcho={this.effectFactory(effectTypes.ECHO)}
-                onFadeIn={this.effectFactory(effectTypes.FADEIN)}
-                onFadeOut={this.effectFactory(effectTypes.FADEOUT)}
-                onFaster={this.effectFactory(effectTypes.FASTER)}
-                onLouder={this.effectFactory(effectTypes.LOUDER)}
-                onMute={this.effectFactory(effectTypes.MUTE)}
-                onPaste={this.handlePaste}
-                onPlay={this.handlePlay}
-                onRedo={this.handleRedo}
-                onReverse={this.effectFactory(effectTypes.REVERSE)}
-                onRobot={this.effectFactory(effectTypes.ROBOT)}
-                onSetTrim={this.handleUpdateTrim}
-                onSlower={this.effectFactory(effectTypes.SLOWER)}
-                onSofter={this.effectFactory(effectTypes.SOFTER)}
-                onStop={this.handleStopPlaying}
-                onUndo={this.handleUndo}
-            />
+            <React.Fragment>
+                <SoundEditorComponent
+                    isStereo={this.props.isStereo}
+                    duration={this.props.duration}
+                    dataFormat={this.props.dataFormat}
+                    size={this.props.size}
+                    sampleRate={this.props.sampleRate}
+                    canPaste={this.state.copyBuffer !== null}
+                    canRedo={this.redoStack.length > 0}
+                    canUndo={this.undoStack.length > 0}
+                    chunkLevels={this.state.chunkLevels}
+                    name={this.props.name}
+                    playhead={this.state.playhead}
+                    setRef={this.setRef}
+                    tooLoud={this.tooLoud()}
+                    trimEnd={this.state.trimEnd}
+                    trimStart={this.state.trimStart}
+                    onChangeName={this.handleChangeName}
+                    onContainerClick={this.handleContainerClick}
+                    onCopy={this.handleCopy}
+                    onCopyToNew={this.handleCopyToNew}
+                    onDelete={this.handleDelete}
+                    onEcho={this.effectFactory(effectTypes.ECHO)}
+                    onFadeIn={this.effectFactory(effectTypes.FADEIN)}
+                    onFadeOut={this.effectFactory(effectTypes.FADEOUT)}
+                    onFaster={this.effectFactory(effectTypes.FASTER)}
+                    onFormatSound={this.handleOpenFormatModal}
+                    onHighPass={this.effectFactory(effectTypes.HIGHPASS)}
+                    onLouder={this.effectFactory(effectTypes.LOUDER)}
+                    onLowPass={this.effectFactory(effectTypes.LOWPASS)}
+                    onModifySound={this.handleOpenModifyModal}
+                    onMute={this.effectFactory(effectTypes.MUTE)}
+                    onPaste={this.handlePaste}
+                    onPlay={this.handlePlay}
+                    onRedo={this.handleRedo}
+                    onReverse={this.effectFactory(effectTypes.REVERSE)}
+                    onRobot={this.effectFactory(effectTypes.ROBOT)}
+                    onSetTrim={this.handleUpdateTrim}
+                    onSlower={this.effectFactory(effectTypes.SLOWER)}
+                    onSofter={this.effectFactory(effectTypes.SOFTER)}
+                    onStop={this.handleStopPlaying}
+                    onUndo={this.handleUndo}
+                />
+                {this.state.modifyModalOpen ? (
+                    <SoundModifyModal
+                        getSelectionBuffer={this.getSelectionBuffer}
+                        onApply={this.handleApplyModify}
+                        onCancel={this.handleCloseModifyModal}
+                    />
+                ) : null}
+                {this.state.formatModalOpen ? (
+                    <SoundFormatModal
+                        sampleRate={this.props.sampleRate}
+                        onApply={this.handleApplyFormat}
+                        onCancel={this.handleCloseFormatModal}
+                    />
+                ) : null}
+            </React.Fragment>
         );
     }
 }
@@ -480,6 +551,7 @@ class SoundEditor extends React.Component {
 SoundEditor.propTypes = {
     isStereo: PropTypes.bool,
     duration: PropTypes.number,
+    dataFormat: PropTypes.string,
     size: PropTypes.number,
     isFullScreen: PropTypes.bool,
     name: PropTypes.string.isRequired,
@@ -493,18 +565,19 @@ SoundEditor.propTypes = {
 const mapStateToProps = (state, {soundIndex}) => {
     const sprite = state.scratchGui.vm.editingTarget.sprite;
     // Make sure the sound index doesn't go out of range.
-    const index = soundIndex < sprite.sounds.length ? soundIndex : sprite.sounds.length - 1;
-    const sound = state.scratchGui.vm.editingTarget.sprite.sounds[index];
+    const index = Math.min(sprite.sounds.length - 1, Math.max(0, soundIndex));
+    const sound = sprite.sounds[index] || {};
     const audioBuffer = state.scratchGui.vm.getSoundBuffer(index);
     return {
-        isStereo: audioBuffer.numberOfChannels !== 1,
-        duration: sound.sampleCount / sound.rate,
+        isStereo: audioBuffer ? audioBuffer.numberOfChannels !== 1 : false,
+        duration: sound.sampleCount && sound.rate ? sound.sampleCount / sound.rate : 0,
+        dataFormat: sound.dataFormat,
         size: sound.asset ? sound.asset.data.byteLength : 0,
         soundId: sound.soundId,
-        sampleRate: audioBuffer.sampleRate,
-        samples: audioBuffer.getChannelData(0),
+        sampleRate: audioBuffer ? audioBuffer.sampleRate : 3000,
+        samples: audioBuffer ? audioBuffer.getChannelData(0) : new Float32Array(1),
         isFullScreen: state.scratchGui.mode.isFullScreen,
-        name: sound.name,
+        name: sound.name || '',
         vm: state.scratchGui.vm
     };
 };

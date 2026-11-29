@@ -19,12 +19,16 @@ import playIcon from './icon--play.svg';
 import stopIcon from './icon--stop.svg';
 import redoIcon from '!../../lib/tw-recolor/build!./icon--redo.svg';
 import undoIcon from '!../../lib/tw-recolor/build!./icon--undo.svg';
+import modifyIcon from './icon--modify.svg';
+import formatIcon from './icon--format.svg';
 import fasterIcon from './icon--faster.svg';
 import slowerIcon from './icon--slower.svg';
 import louderIcon from './icon--louder.svg';
 import softerIcon from './icon--softer.svg';
 import robotIcon from './icon--robot.svg';
 import echoIcon from './icon--echo.svg';
+import highpassIcon from './icon--highpass.svg';
+import lowpassIcon from './icon--lowpass.svg';
 import reverseIcon from './icon--reverse.svg';
 import fadeOutIcon from './icon--fade-out.svg';
 import fadeInIcon from './icon--fade-in.svg';
@@ -137,6 +141,26 @@ const messages = defineMessages({
         id: 'gui.soundEditor.mute',
         description: 'Title of the button to apply the mute effect',
         defaultMessage: 'Mute'
+    },
+    lowPass: {
+        id: 'pm.soundEditor.lowPass',
+        description: 'Title of the button to apply low pass on audio',
+        defaultMessage: 'Low Pass'
+    },
+    highPass: {
+        id: 'pm.soundEditor.highPass',
+        description: 'Title of the button to apply high pass on audio',
+        defaultMessage: 'High Pass'
+    },
+    format: {
+        id: 'pm.soundEditor.format',
+        description: 'Title of the button that opens the audio formatting menu',
+        defaultMessage: 'Format'
+    },
+    modify: {
+        id: 'pm.soundEditor.modify',
+        description: 'Title of the button that opens the modify sound menu',
+        defaultMessage: 'Modify'
     }
 });
 
@@ -295,6 +319,12 @@ const SoundEditor = props => (
             <div className={styles.effects}>
                 <IconButton
                     className={styles.effectButton}
+                    img={modifyIcon}
+                    title={<FormattedMessage {...messages.modify} />}
+                    onClick={props.onModifySound}
+                />
+                <IconButton
+                    className={styles.effectButton}
                     img={fasterIcon}
                     title={<FormattedMessage {...messages.faster} />}
                     onClick={props.onFaster}
@@ -354,6 +384,24 @@ const SoundEditor = props => (
                     title={<FormattedMessage {...messages.echo} />}
                     onClick={props.onEcho}
                 />
+                <IconButton
+                    className={styles.effectButton}
+                    img={lowpassIcon}
+                    title={<FormattedMessage {...messages.lowPass} />}
+                    onClick={props.onLowPass}
+                />
+                <IconButton
+                    className={styles.effectButton}
+                    img={highpassIcon}
+                    title={<FormattedMessage {...messages.highPass} />}
+                    onClick={props.onHighPass}
+                />
+                <IconButton
+                    className={styles.effectButton}
+                    img={formatIcon}
+                    title={<FormattedMessage {...messages.format} />}
+                    onClick={props.onFormatSound}
+                />
             </div>
         </div>
         <div className={styles.infoRow}>
@@ -361,6 +409,9 @@ const SoundEditor = props => (
                 {formatDuration(props.playhead, props.trimStart, props.trimEnd, props.duration)}
             </div>
             <div className={styles.advancedInfo}>
+                {props.sampleRate}
+                {'Hz '}
+                {props.dataFormat ? `${String(props.dataFormat).toUpperCase()} ` : ''}
                 {props.isStereo ? (
                     <FormattedMessage
                         defaultMessage="Stereo"
@@ -387,6 +438,24 @@ const SoundEditor = props => (
                 />
             </div>
         )}
+        {(props.dataFormat === 'mp3' || props.dataFormat === 'ogg' || props.dataFormat === 'flac') && (
+            <div className={classNames(styles.alert, styles.stereo)}>
+                <FormattedMessage
+                    defaultMessage="Editing this sound will irreversibly convert it to a much larger, WAV format sound."
+                    description="Message that appears when editing an mp3, ogg or flac sound."
+                    id="pm.formatAlert"
+                />
+            </div>
+        )}
+        {(props.dataFormat === 'ogg') && (
+            <div className={classNames(styles.alert, styles.tooLarge)}>
+                <FormattedMessage
+                    defaultMessage="Users on iOS and MacOS will need to update their browser or device to hear any OGG sounds."
+                    description="Message that appears when editing an ogg sound."
+                    id="pm.oggSafariAlert"
+                />
+            </div>
+        )}
         {props.isStereo && (
             <div className={classNames(styles.alert, styles.stereo)}>
                 <FormattedMessage
@@ -402,7 +471,9 @@ const SoundEditor = props => (
 SoundEditor.propTypes = {
     isStereo: PropTypes.bool.isRequired,
     duration: PropTypes.number.isRequired,
+    dataFormat: PropTypes.string,
     size: PropTypes.number.isRequired,
+    sampleRate: PropTypes.number.isRequired,
     canPaste: PropTypes.bool.isRequired,
     canRedo: PropTypes.bool.isRequired,
     canUndo: PropTypes.bool.isRequired,
@@ -415,9 +486,13 @@ SoundEditor.propTypes = {
     onCopyToNew: PropTypes.func.isRequired,
     onDelete: PropTypes.func,
     onEcho: PropTypes.func.isRequired,
+    onLowPass: PropTypes.func.isRequired,
+    onHighPass: PropTypes.func.isRequired,
     onFadeIn: PropTypes.func.isRequired,
     onFadeOut: PropTypes.func.isRequired,
     onFaster: PropTypes.func.isRequired,
+    onModifySound: PropTypes.func.isRequired,
+    onFormatSound: PropTypes.func.isRequired,
     onLouder: PropTypes.func.isRequired,
     onMute: PropTypes.func.isRequired,
     onPaste: PropTypes.func.isRequired,

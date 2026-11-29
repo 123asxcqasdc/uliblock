@@ -81,11 +81,13 @@ const addons = [
     'tw-disable-vibration',
     'tw-disable-cloud-variables',
     'tw-disable-compiler',
-    'editor-stepping'
+    'editor-stepping',
+    'editor-animations'
 ];
 
 const newAddons = [
-    'debugger'
+    'debugger',
+    'editor-animations'
 ];
 
 // eslint-disable-next-line import/no-commonjs
