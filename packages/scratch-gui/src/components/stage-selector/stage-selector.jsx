@@ -66,6 +66,7 @@ const StageSelector = props => {
                 [styles.receivedBlocks]: receivedBlocks
             })}
             componentRef={containerRef}
+            data-target-id={props.id}
             onClick={onClick}
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
