@@ -80,7 +80,8 @@ const getFullscreenBackgroundColor = () => {
 const fullscreenBackgroundColor = getFullscreenBackgroundColor();
 
 const LOADER_EXIT_DURATION_MS = 480;
-const RIGHT_PANE_ANIM_SETTLE_MS = 330;
+const RIGHT_PANE_ANIM_DURATION_MS = 300;
+const RIGHT_PANE_ANIM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const isReducedMotion = () => (
     typeof window !== 'undefined' &&
@@ -94,6 +95,23 @@ const emitWindowResize = () => {
     }
 };
 
+const getTranslateX = el => {
+    if (!el || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return 0;
+    const transform = window.getComputedStyle(el).transform;
+    if (!transform || transform === 'none') return 0;
+    const match2d = transform.match(/^matrix\(([^)]+)\)$/);
+    if (match2d) {
+        const parts = match2d[1].split(',').map(Number);
+        return Number.isFinite(parts[4]) ? parts[4] : 0;
+    }
+    const match3d = transform.match(/^matrix3d\(([^)]+)\)$/);
+    if (match3d) {
+        const parts = match3d[1].split(',').map(Number);
+        return Number.isFinite(parts[12]) ? parts[12] : 0;
+    }
+    return 0;
+};
+
 class GUIComponent extends React.Component {
     constructor (props) {
         super(props);
@@ -103,29 +121,23 @@ class GUIComponent extends React.Component {
             loaderExiting: false,
             activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
             rightPanePhase: initiallyCollapsed ? 'collapsed' : 'expanded',
-            rightPaneWidthPx: initiallyCollapsed ? 0 : null,
             rightPaneInnerWidthPx: null
         };
         this.pageWrapperEl = null;
-        this.editorWrapperEl = null;
         this.rightPaneEl = null;
         this.rightPaneInnerEl = null;
         this.loaderExitTimer = null;
         this.introRaf = null;
         this.introAnimations = [];
         this.hasPlayedInitialIntro = isBusy;
-        this.rightPaneRaf = null;
-        this.rightPaneRaf2 = null;
-        this.rightPaneSettleTimer = null;
-        this.editorResizeRaf = null;
-        this.editorResizeObserver = null;
-        this.rightPaneAnimActive = false;
-        this.lastExpandedPadX = 16;
+        this.rightPaneAnims = [];
+        this.rightPaneAnimToken = 0;
+        this.lastExpandedInnerWidth = null;
+        this.lastExpandedPadL = 8;
+        this.lastExpandedPadR = 8;
         this.setPageWrapperRef = this.setPageWrapperRef.bind(this);
-        this.setEditorWrapperRef = this.setEditorWrapperRef.bind(this);
         this.setRightPaneRef = this.setRightPaneRef.bind(this);
         this.setRightPaneInnerRef = this.setRightPaneInnerRef.bind(this);
-        this.handleRightPaneTransitionEnd = this.handleRightPaneTransitionEnd.bind(this);
     }
 
     componentDidMount () {
@@ -133,17 +145,6 @@ class GUIComponent extends React.Component {
         if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
             this.hasPlayedInitialIntro = true;
             this.scheduleEditorIntro();
-        }
-        if (typeof ResizeObserver === 'function' && this.editorWrapperEl) {
-            this.editorResizeObserver = new ResizeObserver(() => {
-                if (!this.rightPaneAnimActive) return;
-                if (this.editorResizeRaf) return;
-                this.editorResizeRaf = requestAnimationFrame(() => {
-                    this.editorResizeRaf = null;
-                    emitWindowResize();
-                });
-            });
-            this.editorResizeObserver.observe(this.editorWrapperEl);
         }
     }
 
@@ -210,153 +211,198 @@ class GUIComponent extends React.Component {
             cancelAnimationFrame(this.introRaf);
             this.introRaf = null;
         }
-        this.clearRightPaneTimers();
-        if (this.editorResizeRaf) {
-            cancelAnimationFrame(this.editorResizeRaf);
-            this.editorResizeRaf = null;
-        }
-        if (this.editorResizeObserver) {
-            this.editorResizeObserver.disconnect();
-            this.editorResizeObserver = null;
-        }
+        this.rightPaneAnimToken++;
+        this.cancelRightPaneAnimations();
         cancelEditorIntro(this.introAnimations);
         this.introAnimations = [];
     }
 
-    clearRightPaneTimers () {
-        if (this.rightPaneRaf) {
-            cancelAnimationFrame(this.rightPaneRaf);
-            this.rightPaneRaf = null;
-        }
-        if (this.rightPaneRaf2) {
-            cancelAnimationFrame(this.rightPaneRaf2);
-            this.rightPaneRaf2 = null;
-        }
-        if (this.rightPaneSettleTimer) {
-            clearTimeout(this.rightPaneSettleTimer);
-            this.rightPaneSettleTimer = null;
-        }
-    }
-
-    finalizeRightPanePhase () {
-        if (this.rightPaneSettleTimer) {
-            clearTimeout(this.rightPaneSettleTimer);
-            this.rightPaneSettleTimer = null;
-        }
-        this.rightPaneAnimActive = false;
-        if (this.state.rightPanePhase === 'collapsing' || this.state.rightPanePhase === 'collapsing-start') {
-            this.setState({
-                rightPanePhase: 'collapsed',
-                rightPaneWidthPx: 0,
-                rightPaneInnerWidthPx: null
-            }, emitWindowResize);
-        } else if (this.state.rightPanePhase === 'expanding' || this.state.rightPanePhase === 'expanding-start') {
-            this.setState({
-                rightPanePhase: 'expanded',
-                rightPaneWidthPx: null,
-                rightPaneInnerWidthPx: null
-            }, emitWindowResize);
+    cancelRightPaneAnimations () {
+        if (this.rightPaneAnims && this.rightPaneAnims.length) {
+            this.rightPaneAnims.forEach(anim => {
+                try {
+                    anim.cancel();
+                } catch {
+                    // Ignore
+                }
+            });
+            this.rightPaneAnims = [];
         }
     }
 
     startRightPaneCollapse () {
-        this.clearRightPaneTimers();
-        if (isReducedMotion() || !this.rightPaneEl || typeof requestAnimationFrame !== 'function') {
-            this.rightPaneAnimActive = false;
+        const token = ++this.rightPaneAnimToken;
+        if (
+            isReducedMotion() ||
+            !this.rightPaneEl ||
+            !this.rightPaneInnerEl ||
+            typeof this.rightPaneEl.animate !== 'function'
+        ) {
+            this.cancelRightPaneAnimations();
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 rightPanePhase: 'collapsed',
-                rightPaneWidthPx: 0,
                 rightPaneInnerWidthPx: null
             }, emitWindowResize);
             return;
         }
 
-        const rect = this.rightPaneEl.getBoundingClientRect();
-        const innerRect = this.rightPaneInnerEl ? this.rightPaneInnerEl.getBoundingClientRect() : rect;
-        const width = Math.max(0, Math.round(rect.width));
-        const innerWidth = Math.max(0, Math.round(innerRect.width));
-        if (width >= innerWidth && width > 0) {
-            this.lastExpandedPadX = width - innerWidth;
+        const paneRect = this.rightPaneEl.getBoundingClientRect();
+        const innerRect = this.rightPaneInnerEl.getBoundingClientRect();
+        const cs = window.getComputedStyle(this.rightPaneEl);
+        const startW = Math.max(0, paneRect.width);
+        const startPadL = parseFloat(cs.paddingLeft) || 0;
+        const startPadR = parseFloat(cs.paddingRight) || 0;
+        const parsedOpacity = parseFloat(cs.opacity);
+        const startOpacity = Number.isFinite(parsedOpacity) ? parsedOpacity : 1;
+        const innerW = Math.max(240, innerRect.width || this.lastExpandedInnerWidth || 408);
+        const startInnerTx = getTranslateX(this.rightPaneInnerEl);
+        const endInnerTx = this.props.isRtl ? -24 : 24;
+
+        if (this.state.rightPanePhase === 'expanded' && startW > 0) {
+            this.lastExpandedInnerWidth = innerW;
+            this.lastExpandedPadL = startPadL;
+            this.lastExpandedPadR = startPadR;
         }
-        this.rightPaneAnimActive = true;
+
+        this.cancelRightPaneAnimations();
         // eslint-disable-next-line react/no-did-update-set-state
         this.setState({
-            rightPanePhase: 'collapsing-start',
-            rightPaneWidthPx: width,
-            rightPaneInnerWidthPx: innerWidth
-        });
-
-        this.rightPaneRaf = requestAnimationFrame(() => {
-            this.rightPaneRaf = null;
-            this.rightPaneRaf2 = requestAnimationFrame(() => {
-                this.rightPaneRaf2 = null;
-                this.setState({
-                    rightPanePhase: 'collapsing',
-                    rightPaneWidthPx: 0,
-                    rightPaneInnerWidthPx: innerWidth
-                });
-                this.rightPaneSettleTimer = setTimeout(() => {
-                    this.finalizeRightPanePhase();
-                }, RIGHT_PANE_ANIM_SETTLE_MS);
+            rightPanePhase: 'animating',
+            rightPaneInnerWidthPx: Math.round(innerW)
+        }, () => {
+            if (token !== this.rightPaneAnimToken || !this.rightPaneEl || !this.rightPaneInnerEl) return;
+            const paneAnim = this.rightPaneEl.animate([
+                {
+                    width: `${startW}px`,
+                    paddingLeft: `${startPadL}px`,
+                    paddingRight: `${startPadR}px`,
+                    opacity: startOpacity
+                },
+                {
+                    width: '0px',
+                    paddingLeft: '0px',
+                    paddingRight: '0px',
+                    opacity: 0
+                }
+            ], {
+                duration: RIGHT_PANE_ANIM_DURATION_MS,
+                easing: RIGHT_PANE_ANIM_EASING,
+                fill: 'forwards'
             });
+            const innerAnim = this.rightPaneInnerEl.animate([
+                {transform: `translateX(${startInnerTx}px)`},
+                {transform: `translateX(${endInnerTx}px)`}
+            ], {
+                duration: RIGHT_PANE_ANIM_DURATION_MS,
+                easing: RIGHT_PANE_ANIM_EASING,
+                fill: 'forwards'
+            });
+            this.rightPaneAnims = [paneAnim, innerAnim];
+
+            Promise.all([paneAnim.finished, innerAnim.finished]).then(() => {
+                if (token !== this.rightPaneAnimToken) return;
+                this.setState({
+                    rightPanePhase: 'collapsed',
+                    rightPaneInnerWidthPx: null
+                }, () => {
+                    this.cancelRightPaneAnimations();
+                    if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
+                    emitWindowResize();
+                });
+            }).catch(() => {});
         });
     }
 
     startRightPaneExpand () {
-        this.clearRightPaneTimers();
-        if (isReducedMotion() || !this.rightPaneEl || typeof requestAnimationFrame !== 'function') {
-            this.rightPaneAnimActive = false;
+        const token = ++this.rightPaneAnimToken;
+        if (
+            isReducedMotion() ||
+            !this.rightPaneEl ||
+            !this.rightPaneInnerEl ||
+            typeof this.rightPaneEl.animate !== 'function'
+        ) {
+            this.cancelRightPaneAnimations();
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 rightPanePhase: 'expanded',
-                rightPaneWidthPx: null,
                 rightPaneInnerWidthPx: null
-            }, emitWindowResize);
+            }, () => {
+                if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
+                emitWindowResize();
+            });
             return;
         }
 
-        const currentWidth = Math.max(0, Math.round(this.rightPaneEl.getBoundingClientRect().width));
-        this.rightPaneAnimActive = true;
+        const wasCollapsed = this.state.rightPanePhase === 'collapsed';
+        const paneRect = this.rightPaneEl.getBoundingClientRect();
+        const cs = window.getComputedStyle(this.rightPaneEl);
+        const startW = wasCollapsed ? 0 : Math.max(0, paneRect.width);
+        const startPadL = wasCollapsed ? 0 : (parseFloat(cs.paddingLeft) || 0);
+        const startPadR = wasCollapsed ? 0 : (parseFloat(cs.paddingRight) || 0);
+        const parsedOpacity = parseFloat(cs.opacity);
+        const startOpacity = wasCollapsed ? 0 : (Number.isFinite(parsedOpacity) ? parsedOpacity : 0);
+        const defaultCollapsedTx = this.props.isRtl ? -24 : 24;
+        const startInnerTx = wasCollapsed ? defaultCollapsedTx : getTranslateX(this.rightPaneInnerEl);
+
+        this.cancelRightPaneAnimations();
         // eslint-disable-next-line react/no-did-update-set-state
         this.setState({
-            rightPanePhase: 'expanding-start',
-            rightPaneWidthPx: currentWidth,
+            rightPanePhase: 'animating',
             rightPaneInnerWidthPx: null
-        });
+        }, () => {
+            if (token !== this.rightPaneAnimToken || !this.rightPaneEl || !this.rightPaneInnerEl) return;
+            const measuredInner = this.rightPaneInnerEl.getBoundingClientRect().width;
+            const targetInnerW = Math.max(240, Math.round(measuredInner) || this.lastExpandedInnerWidth || 408);
+            this.rightPaneInnerEl.style.width = `${targetInnerW}px`;
+            const targetPadL = Number.isFinite(this.lastExpandedPadL) ? this.lastExpandedPadL : 8;
+            const targetPadR = Number.isFinite(this.lastExpandedPadR) ? this.lastExpandedPadR : 8;
+            const targetW = targetInnerW + targetPadL + targetPadR;
 
-        this.rightPaneRaf = requestAnimationFrame(() => {
-            this.rightPaneRaf = null;
-            const innerWidth = this.rightPaneInnerEl ?
-                Math.max(240, Math.round(this.rightPaneInnerEl.getBoundingClientRect().width)) :
-                408;
-            const padX = Number.isFinite(this.lastExpandedPadX) ? this.lastExpandedPadX : 16;
-            const targetWidth = innerWidth + padX;
-            this.setState({
-                rightPanePhase: 'expanding',
-                rightPaneWidthPx: targetWidth,
-                rightPaneInnerWidthPx: innerWidth
+            const paneAnim = this.rightPaneEl.animate([
+                {
+                    width: `${startW}px`,
+                    paddingLeft: `${startPadL}px`,
+                    paddingRight: `${startPadR}px`,
+                    opacity: startOpacity
+                },
+                {
+                    width: `${targetW}px`,
+                    paddingLeft: `${targetPadL}px`,
+                    paddingRight: `${targetPadR}px`,
+                    opacity: 1
+                }
+            ], {
+                duration: RIGHT_PANE_ANIM_DURATION_MS,
+                easing: RIGHT_PANE_ANIM_EASING,
+                fill: 'forwards'
             });
-            this.rightPaneSettleTimer = setTimeout(() => {
-                this.finalizeRightPanePhase();
-            }, RIGHT_PANE_ANIM_SETTLE_MS);
-        });
-    }
+            const innerAnim = this.rightPaneInnerEl.animate([
+                {transform: `translateX(${startInnerTx}px)`},
+                {transform: 'translateX(0px)'}
+            ], {
+                duration: RIGHT_PANE_ANIM_DURATION_MS,
+                easing: RIGHT_PANE_ANIM_EASING,
+                fill: 'forwards'
+            });
+            this.rightPaneAnims = [paneAnim, innerAnim];
 
-    handleRightPaneTransitionEnd (event) {
-        if (event.target === this.rightPaneEl && event.propertyName === 'width') {
-            if (this.state.rightPanePhase === 'collapsing' || this.state.rightPanePhase === 'expanding') {
-                this.finalizeRightPanePhase();
-            }
-        }
+            Promise.all([paneAnim.finished, innerAnim.finished]).then(() => {
+                if (token !== this.rightPaneAnimToken) return;
+                this.setState({
+                    rightPanePhase: 'expanded',
+                    rightPaneInnerWidthPx: null
+                }, () => {
+                    this.cancelRightPaneAnimations();
+                    if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
+                    emitWindowResize();
+                });
+            }).catch(() => {});
+        });
     }
 
     setPageWrapperRef (el) {
         this.pageWrapperEl = el;
-    }
-
-    setEditorWrapperRef (el) {
-        this.editorWrapperEl = el;
     }
 
     setRightPaneRef (el) {
@@ -654,10 +700,7 @@ class GUIComponent extends React.Component {
                 />
                 <Box className={styles.bodyWrapper}>
                     <Box className={styles.flexWrapper}>
-                        <Box
-                            className={styles.editorWrapper}
-                            componentRef={this.setEditorWrapperRef}
-                        >
+                        <Box className={styles.editorWrapper}>
                             {rightPaneCollapsed && !isFullScreen && !isEmbedded ? (
                                 <button
                                     aria-label={
@@ -788,40 +831,26 @@ class GUIComponent extends React.Component {
 
                         {(() => {
                             const phase = this.state.rightPanePhase;
-                            const isAnimating = phase !== 'expanded';
-                            const isCollapsedVisual = (
-                                phase === 'collapsing' ||
-                                phase === 'collapsed' ||
-                                phase === 'expanding-start'
-                            );
-                            const isHiddenVisual = phase === 'collapsed';
-                            const wrapperStyle = this.state.rightPaneWidthPx === null ?
-                                undefined :
-                                {width: `${this.state.rightPaneWidthPx}px`};
+                            const isAnimating = phase === 'animating';
+                            const isCollapsed = phase === 'collapsed';
                             let innerStyle;
-                            if (phase === 'expanding-start') {
-                                innerStyle = {width: 'max-content', flexShrink: 0};
-                            } else if (this.state.rightPaneInnerWidthPx !== null) {
-                                innerStyle = {
-                                    width: `${this.state.rightPaneInnerWidthPx}px`,
-                                    flexShrink: 0
-                                };
+                            if (isAnimating) {
+                                innerStyle = this.state.rightPaneInnerWidthPx !== null ?
+                                    {width: `${this.state.rightPaneInnerWidthPx}px`, flexShrink: 0} :
+                                    {width: 'max-content', flexShrink: 0};
                             }
                             return (
                                 <Box
-                                    aria-hidden={isHiddenVisual || undefined}
+                                    aria-hidden={isCollapsed || undefined}
                                     className={classNames(
                                         styles.stageAndTargetWrapper,
                                         styles[stageSize],
                                         {
                                             [styles.stageAndTargetAnimating]: isAnimating,
-                                            [styles.stageAndTargetCollapsed]: isCollapsedVisual,
-                                            [styles.stageAndTargetHidden]: isHiddenVisual
+                                            [styles.stageAndTargetCollapsed]: isCollapsed
                                         }
                                     )}
                                     componentRef={this.setRightPaneRef}
-                                    style={wrapperStyle}
-                                    onTransitionEnd={this.handleRightPaneTransitionEnd}
                                 >
                                     <Box
                                         className={styles.stageAndTargetInner}
