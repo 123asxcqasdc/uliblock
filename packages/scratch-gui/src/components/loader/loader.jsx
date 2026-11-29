@@ -107,7 +107,8 @@ class LoaderComponent extends React.Component {
         return (
             <div
                 className={classNames(styles.background, {
-                    [styles.fullscreen]: this.props.isFullScreen
+                    [styles.fullscreen]: this.props.isFullScreen,
+                    [styles.exiting]: this.props.isExiting
                 })}
             >
                 <div className={styles.container}>
@@ -153,6 +154,7 @@ class LoaderComponent extends React.Component {
 
 LoaderComponent.propTypes = {
     intl: intlShape,
+    isExiting: PropTypes.bool,
     isFullScreen: PropTypes.bool,
     isRemote: PropTypes.bool,
     messageId: PropTypes.string,
@@ -169,6 +171,7 @@ LoaderComponent.propTypes = {
     })
 };
 LoaderComponent.defaultProps = {
+    isExiting: false,
     isFullScreen: false,
     messageId: 'gui.loader.headline'
 };

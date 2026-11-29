@@ -46,6 +46,7 @@ import UliUlilockModal from '../../containers/uli-ulilock-modal.jsx';
 import {STAGE_SIZE_MODES, FIXED_WIDTH, UNCONSTRAINED_NON_STAGE_WIDTH} from '../../lib/layout-constants';
 import {resolveStageSize} from '../../lib/screen-utils';
 import {Theme} from '../../lib/themes';
+import {playEditorIntro, cancelEditorIntro} from '../../lib/uli-editor-intro';
 
 import {isRendererSupported, isBrowserSupported} from '../../lib/tw-environment-support-prober';
 
@@ -76,199 +77,307 @@ const getFullscreenBackgroundColor = () => {
 
 const fullscreenBackgroundColor = getFullscreenBackgroundColor();
 
-const GUIComponent = props => {
-    const {
-        accountNavOpen,
-        activeTabIndex,
-        alertsVisible,
-        authorId,
-        authorThumbnailUrl,
-        authorUsername,
-        basePath,
-        backdropLibraryVisible,
-        backpackHost,
-        backpackVisible,
-        blocksId,
-        blocksTabVisible,
-        cardsVisible,
-        canChangeLanguage,
-        canChangeTheme,
-        canCreateNew,
-        canEditTitle,
-        canManageFiles,
-        canRemix,
-        canSave,
-        canCreateCopy,
-        canShare,
-        canUseCloud,
-        children,
-        connectionModalVisible,
-        costumeLibraryVisible,
-        costumesTabVisible,
-        customStageSize,
-        enableCommunity,
-        intl,
-        isCreating,
-        isEmbedded,
-        isFullScreen,
-        isPlayerOnly,
-        isRtl,
-        isShared,
-        isWindowFullScreen,
-        isTelemetryEnabled,
-        isTotallyNormal,
-        loading,
-        logo,
-        renderLogin,
-        onClickAbout,
-        onClickAccountNav,
-        onCloseAccountNav,
-        onClickAddonSettings,
-        onClickDesktopSettings,
-        onClickNewWindow,
-        onClickPackager,
-        onLogOut,
-        onOpenRegistration,
-        onToggleLoginOpen,
-        onActivateCostumesTab,
-        onActivateSoundsTab,
-        onActivateTab,
-        onClickLogo,
-        onExtensionButtonClick,
-        onOpenCustomExtensionModal,
-        onProjectTelemetryEvent,
-        onRequestCloseBackdropLibrary,
-        onRequestCloseCostumeLibrary,
-        onRequestCloseTelemetryModal,
-        onSeeCommunity,
-        onShare,
-        onShowPrivacyPolicy,
-        onStartSelectingFileUpload,
-        onTelemetryModalCancel,
-        onTelemetryModalOptIn,
-        onTelemetryModalOptOut,
-        securityManager,
-        showComingSoon,
-        showOpenFilePicker,
-        showSaveFilePicker,
-        soundsTabVisible,
-        stageSizeMode,
-        targetIsStage,
-        telemetryModalVisible,
-        theme,
-        tipsLibraryVisible,
-        usernameModalVisible,
-        settingsModalVisible,
-        customExtensionModalVisible,
-        fontsModalVisible,
-        unknownPlatformModalVisible,
-        invalidProjectModalVisible,
-        themeEditorModalVisible,
-        sb3ExplorerModalVisible,
-        sendScriptModalVisible,
-        cleanupProjectModalVisible,
-        ulilockModalVisible,
-        vm,
-        ...componentProps
-    } = omit(props, 'dispatch');
-    if (children) {
-        return <Box {...componentProps}>{children}</Box>;
+const LOADER_EXIT_DURATION_MS = 480;
+
+class GUIComponent extends React.Component {
+    constructor (props) {
+        super(props);
+        const isBusy = Boolean(props.loading || props.isCreating);
+        this.state = {
+            loaderExiting: false,
+            activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
+        };
+        this.pageWrapperEl = null;
+        this.loaderExitTimer = null;
+        this.introRaf = null;
+        this.introAnimations = [];
+        this.hasPlayedInitialIntro = isBusy;
+        this.setPageWrapperRef = this.setPageWrapperRef.bind(this);
     }
 
-    const tabClassNames = {
-        tabs: styles.tabs,
-        tab: classNames(tabStyles.reactTabsTab, styles.tab),
-        tabList: classNames(tabStyles.reactTabsTabList, styles.tabList),
-        tabPanel: classNames(tabStyles.reactTabsTabPanel, styles.tabPanel),
-        tabPanelSelected: classNames(tabStyles.reactTabsTabPanelSelected, styles.isSelected),
-        tabSelected: classNames(tabStyles.reactTabsTabSelected, styles.isSelected)
-    };
+    componentDidMount () {
+        const isBusy = Boolean(this.props.loading || this.props.isCreating);
+        if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
+            this.hasPlayedInitialIntro = true;
+            this.scheduleEditorIntro();
+        }
+    }
 
-    const unconstrainedWidth = (
-        UNCONSTRAINED_NON_STAGE_WIDTH +
-        FIXED_WIDTH +
-        Math.max(0, customStageSize.width - FIXED_WIDTH)
-    );
-    return (<MediaQuery minWidth={unconstrainedWidth}>{isUnconstrained => {
-        const stageSize = resolveStageSize(stageSizeMode, isUnconstrained);
+    componentDidUpdate (prevProps) {
+        const wasBusy = Boolean(prevProps.loading || prevProps.isCreating);
+        const isBusy = Boolean(this.props.loading || this.props.isCreating);
 
-        const alwaysEnabledModals = (
-            <React.Fragment>
-                <TWSecurityManager securityManager={securityManager} />
-                <TWRestorePointManager />
-                {usernameModalVisible && <TWUsernameModal />}
-                {settingsModalVisible && <TWSettingsModal />}
-                {customExtensionModalVisible && <TWCustomExtensionModal />}
-                {fontsModalVisible && <TWFontsModal />}
-                {unknownPlatformModalVisible && <TWUnknownPlatformModal />}
-                {invalidProjectModalVisible && <TWInvalidProjectModal />}
-                {themeEditorModalVisible && <UliThemeEditorModal />}
-                {sb3ExplorerModalVisible && <UliSb3ExplorerModal />}
-                {sendScriptModalVisible && <UliSendScriptModal />}
-                {cleanupProjectModalVisible && <UliCleanupModal />}
-                {ulilockModalVisible && <UliUlilockModal />}
-            </React.Fragment>
+        if (isBusy && !wasBusy) {
+            if (this.loaderExitTimer) {
+                clearTimeout(this.loaderExitTimer);
+                this.loaderExitTimer = null;
+            }
+            if (this.introRaf) {
+                cancelAnimationFrame(this.introRaf);
+                this.introRaf = null;
+            }
+            cancelEditorIntro(this.introAnimations);
+            this.introAnimations = [];
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                loaderExiting: false,
+                activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
+            });
+        } else if (isBusy && prevProps.isCreating !== this.props.isCreating) {
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
+            });
+        } else if (wasBusy && !isBusy) {
+            const msgId = prevProps.isCreating ? 'gui.loader.creating' : 'gui.loader.headline';
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                loaderExiting: true,
+                activeLoaderMessageId: msgId
+            });
+            if (this.loaderExitTimer) {
+                clearTimeout(this.loaderExitTimer);
+            }
+            this.loaderExitTimer = setTimeout(() => {
+                this.loaderExitTimer = null;
+                this.setState({loaderExiting: false});
+            }, LOADER_EXIT_DURATION_MS);
+
+            if (!this.props.isPlayerOnly && !this.props.children) {
+                this.scheduleEditorIntro();
+            }
+        }
+    }
+
+    componentWillUnmount () {
+        if (this.loaderExitTimer) {
+            clearTimeout(this.loaderExitTimer);
+            this.loaderExitTimer = null;
+        }
+        if (this.introRaf) {
+            cancelAnimationFrame(this.introRaf);
+            this.introRaf = null;
+        }
+        cancelEditorIntro(this.introAnimations);
+        this.introAnimations = [];
+    }
+
+    setPageWrapperRef (el) {
+        this.pageWrapperEl = el;
+    }
+
+    scheduleEditorIntro () {
+        if (this.introRaf) {
+            cancelAnimationFrame(this.introRaf);
+        }
+        this.introRaf = requestAnimationFrame(() => {
+            this.introRaf = null;
+            if (!this.pageWrapperEl) return;
+            cancelEditorIntro(this.introAnimations);
+            this.introAnimations = playEditorIntro(this.pageWrapperEl, {
+                isRtl: this.props.isRtl
+            });
+        });
+    }
+
+    render () {
+        const props = this.props;
+        const {
+            accountNavOpen,
+            activeTabIndex,
+            alertsVisible,
+            authorId,
+            authorThumbnailUrl,
+            authorUsername,
+            basePath,
+            backdropLibraryVisible,
+            backpackHost,
+            backpackVisible,
+            blocksId,
+            blocksTabVisible,
+            cardsVisible,
+            canChangeLanguage,
+            canChangeTheme,
+            canCreateNew,
+            canEditTitle,
+            canManageFiles,
+            canRemix,
+            canSave,
+            canCreateCopy,
+            canShare,
+            canUseCloud,
+            children,
+            connectionModalVisible,
+            costumeLibraryVisible,
+            costumesTabVisible,
+            customStageSize,
+            enableCommunity,
+            intl,
+            isCreating,
+            isEmbedded,
+            isFullScreen,
+            isPlayerOnly,
+            isRtl,
+            isShared,
+            isWindowFullScreen,
+            isTelemetryEnabled,
+            isTotallyNormal,
+            loading,
+            logo,
+            renderLogin,
+            onClickAbout,
+            onClickAccountNav,
+            onCloseAccountNav,
+            onClickAddonSettings,
+            onClickDesktopSettings,
+            onClickNewWindow,
+            onClickPackager,
+            onLogOut,
+            onOpenRegistration,
+            onToggleLoginOpen,
+            onActivateCostumesTab,
+            onActivateSoundsTab,
+            onActivateTab,
+            onClickLogo,
+            onExtensionButtonClick,
+            onOpenCustomExtensionModal,
+            onProjectTelemetryEvent,
+            onRequestCloseBackdropLibrary,
+            onRequestCloseCostumeLibrary,
+            onRequestCloseTelemetryModal,
+            onSeeCommunity,
+            onShare,
+            onShowPrivacyPolicy,
+            onStartSelectingFileUpload,
+            onTelemetryModalCancel,
+            onTelemetryModalOptIn,
+            onTelemetryModalOptOut,
+            securityManager,
+            showComingSoon,
+            showOpenFilePicker,
+            showSaveFilePicker,
+            soundsTabVisible,
+            stageSizeMode,
+            targetIsStage,
+            telemetryModalVisible,
+            theme,
+            tipsLibraryVisible,
+            usernameModalVisible,
+            settingsModalVisible,
+            customExtensionModalVisible,
+            fontsModalVisible,
+            unknownPlatformModalVisible,
+            invalidProjectModalVisible,
+            themeEditorModalVisible,
+            sb3ExplorerModalVisible,
+            sendScriptModalVisible,
+            cleanupProjectModalVisible,
+            ulilockModalVisible,
+            vm,
+            ...componentProps
+        } = omit(props, 'dispatch');
+        if (children) {
+            return <Box {...componentProps}>{children}</Box>;
+        }
+
+        const isLoaderShown = Boolean(loading || isCreating || this.state.loaderExiting);
+        const loaderMessageId = isCreating ?
+            'gui.loader.creating' :
+            (loading ? 'gui.loader.headline' : this.state.activeLoaderMessageId);
+
+        const tabClassNames = {
+            tabs: styles.tabs,
+            tab: classNames(tabStyles.reactTabsTab, styles.tab),
+            tabList: classNames(tabStyles.reactTabsTabList, styles.tabList),
+            tabPanel: classNames(tabStyles.reactTabsTabPanel, styles.tabPanel),
+            tabPanelSelected: classNames(tabStyles.reactTabsTabPanelSelected, styles.isSelected),
+            tabSelected: classNames(tabStyles.reactTabsTabSelected, styles.isSelected)
+        };
+
+        const unconstrainedWidth = (
+            UNCONSTRAINED_NON_STAGE_WIDTH +
+            FIXED_WIDTH +
+            Math.max(0, customStageSize.width - FIXED_WIDTH)
         );
+        return (<MediaQuery minWidth={unconstrainedWidth}>{isUnconstrained => {
+            const stageSize = resolveStageSize(stageSizeMode, isUnconstrained);
 
-        return isPlayerOnly ? (
-            <React.Fragment>
-                {/* TW: When the window is fullscreen, use an element to display the background color */}
-                {/* The default color for transparency is inconsistent between browsers and there isn't an existing */}
-                {/* element for us to style that fills the entire screen. */}
-                {isWindowFullScreen ? (
-                    <div
-                        className={styles.fullscreenBackground}
-                        style={{
-                            backgroundColor: fullscreenBackgroundColor
-                        }}
-                    />
-                ) : null}
-                <StageWrapper
-                    isFullScreen={isFullScreen}
-                    isEmbedded={isEmbedded}
-                    isRendererSupported={isRendererSupported()}
-                    isRtl={isRtl}
-                    loading={loading}
-                    stageSize={STAGE_SIZE_MODES.full}
-                    vm={vm}
-                >
-                    {alertsVisible ? (
-                        <Alerts className={styles.alertsContainer} />
+            const alwaysEnabledModals = (
+                <React.Fragment>
+                    <TWSecurityManager securityManager={securityManager} />
+                    <TWRestorePointManager />
+                    {usernameModalVisible && <TWUsernameModal />}
+                    {settingsModalVisible && <TWSettingsModal />}
+                    {customExtensionModalVisible && <TWCustomExtensionModal />}
+                    {fontsModalVisible && <TWFontsModal />}
+                    {unknownPlatformModalVisible && <TWUnknownPlatformModal />}
+                    {invalidProjectModalVisible && <TWInvalidProjectModal />}
+                    {themeEditorModalVisible && <UliThemeEditorModal />}
+                    {sb3ExplorerModalVisible && <UliSb3ExplorerModal />}
+                    {sendScriptModalVisible && <UliSendScriptModal />}
+                    {cleanupProjectModalVisible && <UliCleanupModal />}
+                    {ulilockModalVisible && <UliUlilockModal />}
+                </React.Fragment>
+            );
+
+            return isPlayerOnly ? (
+                <React.Fragment>
+                    {/* TW: When the window is fullscreen, use an element to display the background color */}
+                    {/* The default color for transparency is inconsistent between browsers and there isn't an existing */}
+                    {/* element for us to style that fills the entire screen. */}
+                    {isWindowFullScreen ? (
+                        <div
+                            className={styles.fullscreenBackground}
+                            style={{
+                                backgroundColor: fullscreenBackgroundColor
+                            }}
+                        />
                     ) : null}
-                </StageWrapper>
-                {alwaysEnabledModals}
-            </React.Fragment>
-        ) : (
-            <Box
-                className={styles.pageWrapper}
-                dir={isRtl ? 'rtl' : 'ltr'}
-                style={{
-                    minWidth: 1024 + Math.max(0, customStageSize.width - 480),
-                    minHeight: 640 + Math.max(0, customStageSize.height - 360)
-                }}
-                {...componentProps}
-            >
-                {alwaysEnabledModals}
-                {telemetryModalVisible ? (
-                    <TelemetryModal
+                    <StageWrapper
+                        isFullScreen={isFullScreen}
+                        isEmbedded={isEmbedded}
+                        isRendererSupported={isRendererSupported()}
                         isRtl={isRtl}
-                        isTelemetryEnabled={isTelemetryEnabled}
-                        onCancel={onTelemetryModalCancel}
-                        onOptIn={onTelemetryModalOptIn}
-                        onOptOut={onTelemetryModalOptOut}
-                        onRequestClose={onRequestCloseTelemetryModal}
-                        onShowPrivacyPolicy={onShowPrivacyPolicy}
-                    />
-                ) : null}
-                {loading ? (
-                    <Loader isFullScreen />
-                ) : null}
-                {isCreating ? (
-                    <Loader
-                        isFullScreen
-                        messageId="gui.loader.creating"
-                    />
-                ) : null}
+                        loading={loading}
+                        stageSize={STAGE_SIZE_MODES.full}
+                        vm={vm}
+                    >
+                        {alertsVisible ? (
+                            <Alerts className={styles.alertsContainer} />
+                        ) : null}
+                    </StageWrapper>
+                    {alwaysEnabledModals}
+                </React.Fragment>
+            ) : (
+                <Box
+                    className={styles.pageWrapper}
+                    componentRef={this.setPageWrapperRef}
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                    style={{
+                        minWidth: 1024 + Math.max(0, customStageSize.width - 480),
+                        minHeight: 640 + Math.max(0, customStageSize.height - 360)
+                    }}
+                    {...componentProps}
+                >
+                    {alwaysEnabledModals}
+                    {telemetryModalVisible ? (
+                        <TelemetryModal
+                            isRtl={isRtl}
+                            isTelemetryEnabled={isTelemetryEnabled}
+                            onCancel={onTelemetryModalCancel}
+                            onOptIn={onTelemetryModalOptIn}
+                            onOptOut={onTelemetryModalOptOut}
+                            onRequestClose={onRequestCloseTelemetryModal}
+                            onShowPrivacyPolicy={onShowPrivacyPolicy}
+                        />
+                    ) : null}
+                    {isLoaderShown ? (
+                        <Loader
+                            isExiting={!loading && !isCreating && this.state.loaderExiting}
+                            isFullScreen
+                            messageId={loaderMessageId}
+                        />
+                    ) : null}
                 {isBrowserSupported() ? null : (
                     <BrowserModal
                         isRtl={isRtl}
@@ -466,9 +575,10 @@ const GUIComponent = props => {
                 </Box>
                 <DragLayer />
             </Box>
-        );
-    }}</MediaQuery>);
-};
+            );
+        }}</MediaQuery>);
+    }
+}
 
 GUIComponent.propTypes = {
     accountNavOpen: PropTypes.bool,

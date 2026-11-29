@@ -17,6 +17,13 @@
     font-family: 'Segoe UI', Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
     text-align: center;
     color: #f0f7da;
+    opacity: 1;
+    transition: opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.46s;
+}
+
+.background.exiting {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .fullscreen {
@@ -36,6 +43,24 @@
     border: 2px solid rgba(155, 188, 123, 0.55);
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
     min-width: 310px;
+    transform: scale(1) translateY(0);
+    transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.background.exiting .container {
+    transform: scale(0.94) translateY(-12px);
+    opacity: 0;
+}
+
+.background.exiting .bar-inner {
+    width: 100% !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .background,
+    .container {
+        transition: none;
+    }
 }
 
 .emblem-wrapper {
