@@ -42,6 +42,7 @@ import UliSb3ExplorerModal from '../../containers/uli-sb3-explorer-modal.jsx';
 import UliSendScriptModal from '../../containers/uli-send-script-modal.jsx';
 import UliCleanupModal from '../../containers/uli-cleanup-modal.jsx';
 import UliUlilockModal from '../../containers/uli-ulilock-modal.jsx';
+import UliResourceOptimizerModal from '../../containers/uli-resource-optimizer-modal.jsx';
 
 import {STAGE_SIZE_MODES, FIXED_WIDTH, UNCONSTRAINED_NON_STAGE_WIDTH} from '../../lib/layout-constants';
 import {resolveStageSize} from '../../lib/screen-utils';
@@ -522,6 +523,7 @@ class GUIComponent extends React.Component {
             sendScriptModalVisible,
             cleanupProjectModalVisible,
             ulilockModalVisible,
+            resourceOptimizerModalVisible,
             vm,
             ...componentProps
         } = omit(props, 'dispatch');
@@ -566,6 +568,7 @@ class GUIComponent extends React.Component {
                     {sendScriptModalVisible && <UliSendScriptModal />}
                     {cleanupProjectModalVisible && <UliCleanupModal />}
                     {ulilockModalVisible && <UliUlilockModal />}
+                    {resourceOptimizerModalVisible && <UliResourceOptimizerModal />}
                 </React.Fragment>
             );
 
@@ -975,6 +978,7 @@ GUIComponent.propTypes = {
     sendScriptModalVisible: PropTypes.bool,
     cleanupProjectModalVisible: PropTypes.bool,
     ulilockModalVisible: PropTypes.bool,
+    resourceOptimizerModalVisible: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired
 };
 GUIComponent.defaultProps = {
