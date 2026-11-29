@@ -1,4 +1,5 @@
 import JSZip from '@turbowarp/jszip';
+import {Mp3Encoder} from '@breezystack/lamejs';
 
 const textEncoder = new TextEncoder();
 
@@ -814,17 +815,17 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
         }
     }
 
-    // 3. Heavy uncompressed WAV sounds (> 120 KB)
+    // 3. Heavy uncompressed WAV sounds (> 40 KB) -> 1-click MP3 conversion
     const seenWavMd5 = new Set();
     for (const s of sounds) {
-        if (s.format !== 'wav' || s.rawBytes < 120 * 1024 || seenWavMd5.has(s.md5ext)) continue;
+        if (s.format !== 'wav' || s.rawBytes < 40 * 1024 || seenWavMd5.has(s.md5ext)) continue;
         seenWavMd5.add(s.md5ext);
-        const estSavings = Math.round(s.compressedBytes * 0.72);
+        const estSavings = Math.round(s.compressedBytes * 0.78);
         const score = computeValueScore({
             savingsBytes: estSavings,
             totalProjectBytes: totalBytes,
-            effort: 'easy',
-            bonus: 4
+            effort: 'auto',
+            bonus: 8
         });
         recs.push({
             id: `rec:heavy-wav:${s.id}`,
@@ -832,21 +833,21 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
             category: 'sounds',
             valueScore: score,
             valueTier: getTierFromScore(score),
-            effort: 'easy',
+            effort: 'auto',
             estimatedSavingsBytes: estSavings,
             title: isRu ?
-                `Тяжёлый WAV-звук «${s.name}» (${formatBytes(s.compressedBytes, true)})` :
-                `Heavy WAV sound "${s.name}" (${formatBytes(s.compressedBytes, false)})`,
+                `Конвертировать тяжёлый WAV-звук «${s.name}» в MP3 (${formatBytes(s.compressedBytes, true)})` :
+                `Convert heavy WAV sound "${s.name}" to MP3 (${formatBytes(s.compressedBytes, false)})`,
             description: isRu ?
-                `Несжатый WAV (${s.rate || 44100} Гц, ${formatDuration(s.durationSec)}) занимает много места в .sb3. Снижение частоты дискретизации в «Формат звука» или конвертация в MP3/OGG сократят размер до ~70–85%.` :
-                `Uncompressed WAV (${s.rate || 44100} Hz, ${formatDuration(s.durationSec)}) takes significant space in .sb3. Lowering sample rate in "Sound Format" or converting to MP3/OGG typically saves 70–85%.`,
+                `Несжатый WAV (${s.rate || 44100} Гц, ${formatDuration(s.durationSec)}) занимает много места в .sb3. Перекодирование в MP3 (128 кбит/с) обычно сжимает такой звук в 5–11 раз без заметной потери качества.` :
+                `Uncompressed WAV (${s.rate || 44100} Hz, ${formatDuration(s.durationSec)}) takes significant space in .sb3. Converting to MP3 (128 kbps) typically shrinks it 5–11x with minimal quality loss.`,
             actionHint: isRu ?
-                'Откройте звук и снизьте частоту (например, до 22050 Гц) через «Формат звука» или замените на MP3.' :
-                'Open the sound and lower its sample rate via "Sound Format" or replace with MP3.',
-            canAutoApply: false,
-            actionType: 'goto-sound',
-            actionLabel: isRu ? 'Открыть в редакторе звуков' : 'Open in Sound Editor',
-            payload: {targetId: s.targetId, soundIndex: s.soundIndex}
+                'Нажмите «Конвертировать в MP3», чтобы сразу сжать звук и заменить его в проекте без изменения имени и блоков.' :
+                'Click "Convert to MP3" to compress the sound in place without breaking any blocks.',
+            canAutoApply: true,
+            actionType: 'convert-sound-to-mp3',
+            actionLabel: isRu ? '🎵 Конвертировать в MP3' : '🎵 Convert to MP3',
+            payload: {targetId: s.targetId, soundIndex: s.soundIndex, soundName: s.name, md5ext: s.md5ext}
         });
     }
 
@@ -1781,6 +1782,291 @@ const removeExtensionFromProject = (vm, extId, options = {}) => {
     };
 };
 
+const LAME_SUPPORTED_RATES = [48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
+
+const pickSupportedMp3SampleRate = rate => {
+    const r = Number(rate) || 44100;
+    if (LAME_SUPPORTED_RATES.includes(r)) return r;
+    let best = 44100;
+    let bestDiff = Infinity;
+    for (const candidate of LAME_SUPPORTED_RATES) {
+        const diff = Math.abs(candidate - r);
+        if (diff < bestDiff) {
+            bestDiff = diff;
+            best = candidate;
+        }
+    }
+    return best;
+};
+
+const resampleFloat32 = (samples, srcRate, dstRate) => {
+    if (!samples || srcRate === dstRate || srcRate <= 0 || dstRate <= 0) return samples;
+    const ratio = srcRate / dstRate;
+    const newLen = Math.max(1, Math.round(samples.length / ratio));
+    const out = new Float32Array(newLen);
+    for (let i = 0; i < newLen; i++) {
+        const srcPos = i * ratio;
+        const idx0 = Math.floor(srcPos);
+        const idx1 = Math.min(samples.length - 1, idx0 + 1);
+        const frac = srcPos - idx0;
+        out[i] = (samples[idx0] * (1 - frac)) + (samples[idx1] * frac);
+    }
+    return out;
+};
+
+const float32ToInt16 = samples => {
+    const out = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+        const clamped = Math.max(-1, Math.min(1, samples[i]));
+        out[i] = clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+    }
+    return out;
+};
+
+const parseWavPcm = bytes => {
+    if (!bytes || bytes.length < 44) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const str4 = off => String.fromCharCode(
+        bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]
+    );
+    if (str4(0) !== 'RIFF' || str4(8) !== 'WAVE') return null;
+
+    let offset = 12;
+    let audioFormat = 1;
+    let numChannels = 1;
+    let sampleRate = 44100;
+    let bitsPerSample = 16;
+    let dataOffset = -1;
+    let dataSize = 0;
+
+    while (offset + 8 <= bytes.length) {
+        const chunkId = str4(offset);
+        const chunkSize = view.getUint32(offset + 4, true);
+        const chunkDataStart = offset + 8;
+        if (chunkId === 'fmt ' && chunkSize >= 16 && chunkDataStart + 16 <= bytes.length) {
+            audioFormat = view.getUint16(chunkDataStart, true);
+            numChannels = view.getUint16(chunkDataStart + 2, true);
+            sampleRate = view.getUint32(chunkDataStart + 4, true);
+            bitsPerSample = view.getUint16(chunkDataStart + 14, true);
+        } else if (chunkId === 'data') {
+            dataOffset = chunkDataStart;
+            dataSize = Math.min(chunkSize, bytes.length - chunkDataStart);
+            break;
+        }
+        offset = chunkDataStart + chunkSize + (chunkSize % 2);
+    }
+
+    if (dataOffset < 0 || dataSize <= 0 || (audioFormat !== 1 && audioFormat !== 3)) {
+        return null;
+    }
+
+    const bytesPerSample = Math.max(1, Math.floor(bitsPerSample / 8));
+    const frameSize = bytesPerSample * numChannels;
+    const frameCount = Math.floor(dataSize / frameSize);
+    const outChannels = Math.min(2, Math.max(1, numChannels));
+    const channels = Array.from({length: outChannels}, () => new Float32Array(frameCount));
+
+    for (let i = 0; i < frameCount; i++) {
+        const framePos = dataOffset + (i * frameSize);
+        for (let ch = 0; ch < outChannels; ch++) {
+            const p = framePos + (ch * bytesPerSample);
+            let sample = 0;
+            if (audioFormat === 3 && bitsPerSample === 32) {
+                sample = view.getFloat32(p, true);
+            } else if (bitsPerSample === 8) {
+                sample = (bytes[p] - 128) / 128;
+            } else if (bitsPerSample === 16) {
+                sample = view.getInt16(p, true) / 32768;
+            } else if (bitsPerSample === 24) {
+                const b0 = bytes[p];
+                const b1 = bytes[p + 1];
+                const b2 = bytes[p + 2];
+                let val = b0 | (b1 << 8) | (b2 << 16);
+                if (val & 0x800000) val |= ~0xffffff;
+                sample = val / 8388608;
+            } else if (bitsPerSample === 32) {
+                sample = view.getInt32(p, true) / 2147483648;
+            }
+            channels[ch][i] = sample;
+        }
+    }
+
+    return {
+        channels,
+        sampleRate,
+        sampleCount: frameCount,
+        audioBuffer: null
+    };
+};
+
+const decodeSoundToChannels = async soundBytes => {
+    const AudioCtx = typeof window !== 'undefined' ?
+        (window.AudioContext || window.webkitAudioContext) :
+        null;
+
+    if (AudioCtx) {
+        const ctx = new AudioCtx();
+        try {
+            const copy = soundBytes.buffer.slice(
+                soundBytes.byteOffset,
+                soundBytes.byteOffset + soundBytes.byteLength
+            );
+            const audioBuffer = await ctx.decodeAudioData(copy);
+            const chCount = Math.min(2, Math.max(1, audioBuffer.numberOfChannels || 1));
+            const channels = [];
+            for (let ch = 0; ch < chCount; ch++) {
+                channels.push(new Float32Array(audioBuffer.getChannelData(ch)));
+            }
+            return {
+                channels,
+                sampleRate: audioBuffer.sampleRate,
+                sampleCount: audioBuffer.length,
+                audioBuffer
+            };
+        } catch (err) {
+            const wavFallback = parseWavPcm(soundBytes);
+            if (wavFallback) return wavFallback;
+            throw err;
+        } finally {
+            if (typeof ctx.close === 'function') {
+                ctx.close().catch(() => {});
+            }
+        }
+    }
+
+    const wavParsed = parseWavPcm(soundBytes);
+    if (wavParsed) return wavParsed;
+    throw new Error('Audio decoding is unavailable in this environment');
+};
+
+const encodeChannelsToMp3 = ({channels, sampleRate}, kbps = 128) => {
+    const chCount = Math.min(2, Math.max(1, channels.length));
+    const targetRate = pickSupportedMp3SampleRate(sampleRate);
+    const leftFloat = resampleFloat32(channels[0], sampleRate, targetRate);
+    const rightFloat = chCount > 1 ? resampleFloat32(channels[1], sampleRate, targetRate) : null;
+
+    const leftInt16 = float32ToInt16(leftFloat);
+    const rightInt16 = rightFloat ? float32ToInt16(rightFloat) : null;
+
+    const encoder = new Mp3Encoder(chCount, targetRate, kbps);
+    const chunks = [];
+    const blockSize = 1152;
+
+    for (let i = 0; i < leftInt16.length; i += blockSize) {
+        const leftChunk = leftInt16.subarray(i, i + blockSize);
+        const mp3buf = rightInt16 ?
+            encoder.encodeBuffer(leftChunk, rightInt16.subarray(i, i + blockSize)) :
+            encoder.encodeBuffer(leftChunk);
+        if (mp3buf && mp3buf.length > 0) {
+            chunks.push(new Uint8Array(mp3buf));
+        }
+    }
+    const flushBuf = encoder.flush();
+    if (flushBuf && flushBuf.length > 0) {
+        chunks.push(new Uint8Array(flushBuf));
+    }
+
+    let totalLen = 0;
+    for (const c of chunks) totalLen += c.length;
+    const mp3Bytes = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+        mp3Bytes.set(c, offset);
+        offset += c.length;
+    }
+
+    return {
+        mp3Bytes,
+        sampleRate: targetRate,
+        sampleCount: leftInt16.length
+    };
+};
+
+const convertSoundToMp3 = async (vm, targetId, soundIndex, options = {}) => {
+    if (!vm || !vm.runtime) {
+        throw new Error('Runtime is unavailable');
+    }
+    const target = vm.runtime.getTargetById(targetId);
+    const sounds = (target && target.sprite && target.sprite.sounds) || [];
+    const sound = sounds[soundIndex];
+    if (!sound) {
+        throw new Error('Sound not found');
+    }
+
+    const rawBytes = toUint8Array(sound.asset && sound.asset.data);
+    if (!rawBytes || rawBytes.length === 0) {
+        throw new Error('Sound audio data is empty');
+    }
+
+    const originalMd5ext = sound.md5 || `${sound.assetId}.${sound.dataFormat || 'wav'}`;
+    const decoded = await decodeSoundToChannels(rawBytes);
+    const kbps = options.kbps || 128;
+    const encoded = encodeChannelsToMp3(decoded, kbps);
+
+    const storage = vm.runtime.storage;
+    const newAsset = storage && typeof storage.createAsset === 'function' ?
+        storage.createAsset(
+            storage.AssetType.Sound,
+            (storage.DataFormat && storage.DataFormat.MP3) || 'mp3',
+            encoded.mp3Bytes,
+            null,
+            true
+        ) :
+        {
+            assetId: `mp3_${Date.now().toString(36)}`,
+            dataFormat: 'mp3',
+            data: encoded.mp3Bytes
+        };
+
+    const newAssetId = newAsset.assetId;
+    const newMd5 = `${newAssetId}.mp3`;
+
+    // Update this sound (and any other target sounds sharing the exact same original md5ext)
+    const targets = Array.isArray(vm.runtime.targets) ? vm.runtime.targets : [target];
+    let updatedCount = 0;
+    for (const t of targets) {
+        const list = (t && t.sprite && t.sprite.sounds) || [];
+        for (const s of list) {
+            if (!s) continue;
+            const sMd5ext = s.md5 || `${s.assetId}.${s.dataFormat || 'wav'}`;
+            if (s === sound || sMd5ext === originalMd5ext) {
+                if (s.broken) delete s.broken;
+                s.format = '';
+                s.dataFormat = 'mp3';
+                s.asset = newAsset;
+                s.assetId = newAssetId;
+                s.md5 = newMd5;
+                s.rate = encoded.sampleRate;
+                s.sampleCount = encoded.sampleCount;
+                if (
+                    s.soundId &&
+                    decoded.audioBuffer &&
+                    t.sprite &&
+                    t.sprite.soundBank &&
+                    typeof t.sprite.soundBank.getSoundPlayer === 'function'
+                ) {
+                    const player = t.sprite.soundBank.getSoundPlayer(s.soundId);
+                    if (player) player.buffer = decoded.audioBuffer;
+                }
+                updatedCount++;
+            }
+        }
+    }
+
+    if (typeof vm.runtime.emitProjectChanged === 'function') vm.runtime.emitProjectChanged();
+    if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
+    if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+
+    return {
+        converted: updatedCount > 0,
+        updatedCount,
+        beforeBytes: rawBytes.length,
+        afterBytes: encoded.mp3Bytes.length,
+        savedBytes: Math.max(0, rawBytes.length - encoded.mp3Bytes.length),
+        newMd5
+    };
+};
+
 const applyRecommendationAction = async ({
     vm,
     recommendation,
@@ -1838,6 +2124,11 @@ const applyRecommendationAction = async ({
         return {applied: Boolean(res.removedExtension), navigated: false};
     }
 
+    if (actionType === 'convert-sound-to-mp3') {
+        const res = await convertSoundToMp3(vm, payload.targetId, payload.soundIndex);
+        return {applied: Boolean(res.converted), navigated: false, result: res};
+    }
+
     if (actionType === 'goto-costume') {
         const target = vm.runtime.getTargetById(payload.targetId);
         if (target && typeof vm.setEditingTarget === 'function') {
@@ -1876,6 +2167,7 @@ export {
     getExtensionIdForOpcode,
     inspectExtensionUsage,
     removeExtensionFromProject,
+    convertSoundToMp3,
     analyzeProjectResources,
     buildOptimizationRecommendations,
     applyRecommendationAction

@@ -10,6 +10,8 @@ import {activateTab} from '../reducers/editor-tab';
 import {
     analyzeProjectResources,
     applyRecommendationAction,
+    convertSoundToMp3,
+    formatBytes,
     inspectExtensionUsage,
     removeExtensionFromProject
 } from '../lib/uli-resource-optimizer';
@@ -39,6 +41,7 @@ class UliResourceOptimizerModal extends React.Component {
         this.handleRefreshExtensionInspector = this.handleRefreshExtensionInspector.bind(this);
         this.handleTogglePreserveScripts = this.handleTogglePreserveScripts.bind(this);
         this.handleConfirmRemoveExtension = this.handleConfirmRemoveExtension.bind(this);
+        this.handleConvertSoundToMp3 = this.handleConvertSoundToMp3.bind(this);
         this.handleNavigateToTargetCode = this.handleNavigateToTargetCode.bind(this);
         this.handleNavigateItem = this.handleNavigateItem.bind(this);
     }
@@ -161,6 +164,34 @@ class UliResourceOptimizerModal extends React.Component {
         }
     }
 
+    async handleConvertSoundToMp3 (item) {
+        if (!item) return;
+        const isRu = this.isRu();
+        this.setState({
+            busyActionId: `mp3:${item.id}`,
+            statusMessage: '',
+            errorMessage: ''
+        });
+        try {
+            const res = await convertSoundToMp3(this.props.vm, item.targetId, item.soundIndex);
+            const analysis = await analyzeProjectResources(this.props.vm, isRu);
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                analysis,
+                statusMessage: isRu ?
+                    `Звук «${item.name}» переконвертирован в MP3: ${formatBytes(res.beforeBytes, true)} → ${formatBytes(res.afterBytes, true)} (сэкономлено ${formatBytes(res.savedBytes, true)}).` :
+                    `Converted "${item.name}" to MP3: ${formatBytes(res.beforeBytes, false)} → ${formatBytes(res.afterBytes, false)} (saved ${formatBytes(res.savedBytes, false)}).`
+            });
+        } catch (err) {
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                errorMessage: err && err.message ? err.message : String(err)
+            });
+        }
+    }
+
     handleNavigateToTargetCode (targetId) {
         const vm = this.props.vm;
         if (!vm || !targetId) return;
@@ -191,12 +222,17 @@ class UliResourceOptimizerModal extends React.Component {
             if (res.applied) {
                 const analysis = await analyzeProjectResources(this.props.vm, isRu);
                 if (!this.mounted) return;
+                const mp3Res = rec.actionType === 'convert-sound-to-mp3' ? res.result : null;
                 this.setState({
                     busyActionId: '',
                     analysis,
-                    statusMessage: isRu ?
-                        `Готово! Применена оптимизация: ${rec.title}` :
-                        `Done! Applied optimization: ${rec.title}`
+                    statusMessage: mp3Res ?
+                        (isRu ?
+                            `Звук переконвертирован в MP3: ${formatBytes(mp3Res.beforeBytes, true)} → ${formatBytes(mp3Res.afterBytes, true)} (экономия ${formatBytes(mp3Res.savedBytes, true)}).` :
+                            `Converted to MP3: ${formatBytes(mp3Res.beforeBytes, false)} → ${formatBytes(mp3Res.afterBytes, false)} (saved ${formatBytes(mp3Res.savedBytes, false)}).`) :
+                        (isRu ?
+                            `Готово! Применена оптимизация: ${rec.title}` :
+                            `Done! Applied optimization: ${rec.title}`)
                 });
             } else {
                 if (!this.mounted) return;
@@ -248,6 +284,7 @@ class UliResourceOptimizerModal extends React.Component {
                 onClose={this.props.onClose}
                 onCloseExtensionInspector={this.handleCloseExtensionInspector}
                 onConfirmRemoveExtension={this.handleConfirmRemoveExtension}
+                onConvertSoundToMp3={this.handleConvertSoundToMp3}
                 onInspectExtension={this.handleInspectExtension}
                 onNavigateItem={this.handleNavigateItem}
                 onNavigateToTargetCode={this.handleNavigateToTargetCode}

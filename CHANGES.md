@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.2 — Конвертация тяжёлых WAV-звуков в MP3 в 1 клик
+
+- **Ресурс-оптимизатор (`Файл → 📊 Ресурс-оптимизатор...`)**:
+  - `packages/scratch-gui/src/lib/uli-resource-optimizer.js`, `components/uli-resource-optimizer/resource-optimizer-modal.jsx`, `containers/uli-resource-optimizer-modal.jsx`, `package.json` (`@breezystack/lamejs`):
+    - Для тяжёлых несжатых WAV-звуков (> 40 КБ) оптимизатор предлагает переконвертировать звук в **MP3 (128 кбит/с)** в 1 клик прямо из рекомендаций и из списка всех звуков (`🎵 → MP3`).
+    - Сохраняет имя звука, все ссылки в блоках и привязанный аудиоплеер, показывая точную экономию веса до и после конвертации.
+
 ## v1.9.1 — Удаление расширений с инспектором использований и обходными путями
 
 - **Инспектор удаления расширений в Ресурс-оптимизаторе (`Файл → 📊 Ресурс-оптимизатор...`)**:
