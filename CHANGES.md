@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.5 — Исправление макета при открытии/закрытии рюкзака и масштаба при перетаскивании скриптов
+
+- **Синхронизация размеров редактора при анимации рюкзака**:
+  - `packages/scratch-gui/src/components/backpack/backpack.jsx`: добавлен `ResizeObserver` на `.backpackContainer` с `requestAnimationFrame`-троттлингом, обработчик `onTransitionEnd` на `.backpackDrawer`, вызов `window.dispatchEvent(new Event('resize'))` после завершения закрытия и таймер стабилизации (`340ms`). Устранены пустая полоса под рабочей областью Blockly после закрытия рюкзака и вертикальное сжатие холста в редакторе костюмов (`PaperCanvas`) при открытии рюкзака.
+- **Сохранение масштаба и позиции при перетаскивании «колышущихся» скриптов**:
+  - `packages/scratch-gui/src/lib/uli-wobbly-blocks.js`: во время перетаскивания (`startDragSurfaceLoop` / `clearDragSurfaceWobble`) пружинная деформация теперь применяется через локальный SVG-атрибут `transform` на `svgRoot` (`dragSurface.getCurrentBlock()`) с учётом RTL, не затрагивая `dragGroup_`, на котором Blockly хранит `translate(a, b) scale(workspaceScale)`. Скрипты больше не смещаются и не увеличиваются в размерах при перетаскивании.
+
 ## v1.7.4 — Анимация рюкзака, переключения спрайтов (morph) и «колышущихся окон» KDE для блоков
 
 - **Анимация открытия и закрытия рюкзака**:
