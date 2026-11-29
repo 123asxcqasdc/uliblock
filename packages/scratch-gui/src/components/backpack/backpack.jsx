@@ -55,8 +55,28 @@ class Backpack extends React.Component {
             shouldRenderList: Boolean(props.expanded),
             drawerPhase: props.expanded ? 'open' : 'closed'
         };
+        this.rootEl = null;
+        this.resizeObserver = null;
+        this.resizeRaf = null;
         this.closeTimer = null;
+        this.settleTimer = null;
         this.openRaf = null;
+        this.setRootRef = this.setRootRef.bind(this);
+        this.emitWindowResize = this.emitWindowResize.bind(this);
+        this.handleTransitionEnd = this.handleTransitionEnd.bind(this);
+    }
+
+    componentDidMount () {
+        if (typeof ResizeObserver === 'function' && this.rootEl) {
+            this.resizeObserver = new ResizeObserver(() => {
+                if (this.resizeRaf) return;
+                this.resizeRaf = requestAnimationFrame(() => {
+                    this.resizeRaf = null;
+                    this.emitWindowResize();
+                });
+            });
+            this.resizeObserver.observe(this.rootEl);
+        }
     }
 
     componentDidUpdate (prevProps) {
@@ -65,6 +85,10 @@ class Backpack extends React.Component {
         if (this.closeTimer) {
             clearTimeout(this.closeTimer);
             this.closeTimer = null;
+        }
+        if (this.settleTimer) {
+            clearTimeout(this.settleTimer);
+            this.settleTimer = null;
         }
         if (this.openRaf) {
             cancelAnimationFrame(this.openRaf);
@@ -77,7 +101,7 @@ class Backpack extends React.Component {
                 this.setState({
                     shouldRenderList: true,
                     drawerPhase: 'open'
-                });
+                }, this.emitWindowResize);
                 return;
             }
             if (!this.state.shouldRenderList) {
@@ -101,12 +125,16 @@ class Backpack extends React.Component {
                 // eslint-disable-next-line react/no-did-update-set-state
                 this.setState({drawerPhase: 'open'});
             }
+            this.settleTimer = setTimeout(() => {
+                this.settleTimer = null;
+                this.emitWindowResize();
+            }, BACKPACK_CLOSE_DURATION_MS + 40);
         } else if (isReducedMotion()) {
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 shouldRenderList: false,
                 drawerPhase: 'closed'
-            });
+            }, this.emitWindowResize);
         } else {
             // Slide back down before unmounting
             // eslint-disable-next-line react/no-did-update-set-state
@@ -119,19 +147,51 @@ class Backpack extends React.Component {
                 this.setState({
                     shouldRenderList: false,
                     drawerPhase: 'closed'
-                });
+                }, this.emitWindowResize);
             }, BACKPACK_CLOSE_DURATION_MS);
+            this.settleTimer = setTimeout(() => {
+                this.settleTimer = null;
+                this.emitWindowResize();
+            }, BACKPACK_CLOSE_DURATION_MS + 40);
         }
     }
 
     componentWillUnmount () {
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect();
+            this.resizeObserver = null;
+        }
+        if (this.resizeRaf) {
+            cancelAnimationFrame(this.resizeRaf);
+            this.resizeRaf = null;
+        }
         if (this.closeTimer) {
             clearTimeout(this.closeTimer);
             this.closeTimer = null;
         }
+        if (this.settleTimer) {
+            clearTimeout(this.settleTimer);
+            this.settleTimer = null;
+        }
         if (this.openRaf) {
             cancelAnimationFrame(this.openRaf);
             this.openRaf = null;
+        }
+    }
+
+    setRootRef (el) {
+        this.rootEl = el;
+    }
+
+    emitWindowResize () {
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('resize'));
+        }
+    }
+
+    handleTransitionEnd (e) {
+        if (e.propertyName === 'height') {
+            this.emitWindowResize();
         }
     }
 
@@ -156,7 +216,10 @@ class Backpack extends React.Component {
         const {shouldRenderList, drawerPhase} = this.state;
 
         return (
-            <div className={styles.backpackContainer}>
+            <div
+                className={styles.backpackContainer}
+                ref={this.setRootRef}
+            >
                 <div
                     className={classNames(styles.backpackHeader, {
                         [styles.expanded]: expanded
@@ -188,6 +251,7 @@ class Backpack extends React.Component {
                             [styles.isCollapsed]: drawerPhase === 'collapsed',
                             [styles.isClosing]: drawerPhase === 'closing'
                         })}
+                        onTransitionEnd={this.handleTransitionEnd}
                     >
                         <div
                             className={classNames(styles.backpackList, {

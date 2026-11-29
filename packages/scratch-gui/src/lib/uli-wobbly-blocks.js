@@ -23,7 +23,7 @@ const getBlockPivot = block => {
             const hw = block.getHeightWidth();
             if (hw && Number.isFinite(hw.width) && hw.width > 0) {
                 return {
-                    cx: hw.width * 0.5,
+                    cx: (block.RTL ? -hw.width : hw.width) * 0.5,
                     cy: Math.min(20, Math.max(12, hw.height * 0.25))
                 };
             }
@@ -32,6 +32,20 @@ const getBlockPivot = block => {
         // Ignore
     }
     return {cx: 48, cy: 18};
+};
+
+const applyLocalSvgWobbleTransform = (svgRoot, pivot, lagX, lagY) => {
+    const {skewX, skewY, rotate, scaleX, scaleY} = computeWobbleAngles(lagX, lagY);
+    const {cx, cy} = pivot;
+    svgRoot.setAttribute(
+        'transform',
+        `translate(${cx.toFixed(1)},${cy.toFixed(1)}) ` +
+        `rotate(${rotate.toFixed(2)}) ` +
+        `skewX(${skewX.toFixed(2)}) ` +
+        `skewY(${skewY.toFixed(2)}) ` +
+        `scale(${scaleX.toFixed(4)},${scaleY.toFixed(4)}) ` +
+        `translate(${(-cx).toFixed(1)},${(-cy).toFixed(1)})`
+    );
 };
 
 const applySvgWobbleTransform = (svgRoot, posX, posY, pivot, lagX, lagY) => {
@@ -195,18 +209,19 @@ const clearDragSurfaceWobble = dragger => {
         cancelAnimationFrame(state.rafId);
         state.rafId = 0;
     }
-    if (state.dragGroup) {
-        state.dragGroup.style.transform = '';
-        state.dragGroup.style.transformOrigin = '';
+    if (state.svgRoot) {
+        state.svgRoot.removeAttribute('transform');
     }
     draggerStates.delete(dragger);
     return state;
 };
 
-const startDragSurfaceLoop = (dragger, workspace, dragGroup) => {
+const startDragSurfaceLoop = (dragger, workspace, svgRoot, block) => {
+    const pivot = getBlockPivot(block);
     const state = {
         workspace,
-        dragGroup,
+        svgRoot,
+        pivot,
         targetVx: 0,
         targetVy: 0,
         lagX: 0,
@@ -224,13 +239,16 @@ const startDragSurfaceLoop = (dragger, workspace, dragGroup) => {
     if (dragSurface && dragSurface.SVG_) {
         dragSurface.SVG_.style.overflow = 'visible';
     }
-    dragGroup.style.transformOrigin = '50% 18px';
 
     const stiffness = 210;
     const damping = 13.5;
 
     const tick = now => {
         if (draggerStates.get(dragger) !== state) return;
+        if (!svgRoot.isConnected || (block && block.disposed)) {
+            clearDragSurfaceWobble(dragger);
+            return;
+        }
         const dt = Math.min(0.032, Math.max(0.001, (now - state.lastFrameTime) / 1000));
         state.lastFrameTime = now;
 
@@ -252,12 +270,9 @@ const startDragSurfaceLoop = (dragger, workspace, dragGroup) => {
         state.lagX += state.lagVx * dt;
         state.lagY += state.lagVy * dt;
 
-        const {skewX, skewY, rotate, scaleX, scaleY} = computeWobbleAngles(state.lagX, state.lagY);
-        dragGroup.style.transform =
-            `rotate(${rotate.toFixed(2)}deg) ` +
-            `skewX(${skewX.toFixed(2)}deg) ` +
-            `skewY(${skewY.toFixed(2)}deg) ` +
-            `scale(${scaleX.toFixed(4)},${scaleY.toFixed(4)})`;
+        // Transform the dragged block's own <g> inside dragGroup_ so dragGroup_'s
+        // translate(...) scale(workspaceScale) SVG transform remains untouched.
+        applyLocalSvgWobbleTransform(svgRoot, state.pivot, state.lagX, state.lagY);
 
         state.rafId = requestAnimationFrame(tick);
     };
@@ -325,10 +340,15 @@ export const installUliWobblyBlocks = ScratchBlocks => {
                 const result = origStart.apply(this, args);
                 if (!isReducedMotion()) {
                     const dragSurface = this.workspace_ && this.workspace_.blockDragSurface_;
-                    const dragGroup = dragSurface && dragSurface.dragGroup_;
-                    if (dragGroup) {
+                    const svgRoot = (
+                        dragSurface &&
+                        typeof dragSurface.getCurrentBlock === 'function' ?
+                            dragSurface.getCurrentBlock() :
+                            null
+                    ) || (dragSurface && dragSurface.dragGroup_ && dragSurface.dragGroup_.firstChild);
+                    if (svgRoot) {
                         clearDragSurfaceWobble(this);
-                        startDragSurfaceLoop(this, this.workspace_, dragGroup);
+                        startDragSurfaceLoop(this, this.workspace_, svgRoot, this.draggingBlock_);
                     }
                 }
                 return result;
