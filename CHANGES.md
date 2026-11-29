@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.0 — Ресурс-оптимизатор проекта (анализ веса и рекомендации по ценности оптимизации)
+
+- **Ресурс-оптимизатор (`Файл → 📊 Ресурс-оптимизатор...`)**:
+  - `packages/scratch-gui/src/lib/uli-resource-optimizer.js` *(новый файл)*, `containers/uli-resource-optimizer-modal.jsx`, `components/uli-resource-optimizer/resource-optimizer-modal.{jsx,css}`, `reducers/modals.js`, `containers/gui.jsx`, `components/gui/gui.jsx`, `components/menu-bar/menu-bar.jsx`:
+    - Разбирает реальный `.sb3`-пакет проекта и раскладывает размер (сжатый в `.sb3` и несжатый) точно по 5 категориям: **Костюмы**, **Звуки**, **Код**, **Расширения**, **Изначальные значения переменных и списков**.
+    - Вычисляет **ценность оптимизации** (`0..100`, высокая/средняя/низкая) с учётом экономии, доли от проекта и трудоёмкости:
+      - Объединение копий тяжёлого звука через единственную копию на Сцене и сообщения (`event_broadcast` / `event_broadcastandwait` → `event_whenbroadcastreceived`) в 1 клик.
+      - Поиск неиспользуемых звуков, тяжёлых несжатых `WAV`, тяжёлых растровых костюмов (с предложением перерисовать в вектор `SVG`), зашитого растра внутри `SVG`, раздутых начальных значений переменных и списков, неиспользуемых расширений и мёртвого кода — с быстрой очисткой в 1 клик или переходом прямо к нужному ресурсу.
+
 ## v1.8.0 — Плавное сворачивание правой панели и анимация переключателя видимости спрайта
 
 - **Исправление плавности сворачивания/разворачивания правой панели (сцены и спрайтов)**:

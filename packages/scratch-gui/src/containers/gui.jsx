@@ -207,6 +207,7 @@ const mapStateToProps = state => {
         sendScriptModalVisible: state.scratchGui.modals.sendScriptModal,
         cleanupProjectModalVisible: state.scratchGui.modals.cleanupProjectModal,
         ulilockModalVisible: state.scratchGui.modals.ulilockModal,
+        resourceOptimizerModalVisible: state.scratchGui.modals.resourceOptimizerModal,
         vm: state.scratchGui.vm
     };
 };

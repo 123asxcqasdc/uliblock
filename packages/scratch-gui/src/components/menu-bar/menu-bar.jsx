@@ -40,7 +40,8 @@ import {
     openRestorePointModal,
     openSb3ExplorerModal,
     openCleanupProjectModal,
-    openUlilockModal
+    openUlilockModal,
+    openResourceOptimizerModal
 } from '../../reducers/modals';
 import {isDesktopUliLockAvailable} from '../../lib/uli-ulilock';
 import {setPlayer} from '../../reducers/mode';
@@ -231,6 +232,7 @@ class MenuBar extends React.Component {
             'handleClickDevTools',
             'handleClickRestorePoints',
             'handleClickSb3Explorer',
+            'handleClickResourceOptimizer',
             'handleClickUlilock',
             'handleClickSeeCommunity',
             'handleClickShare',
@@ -298,6 +300,10 @@ class MenuBar extends React.Component {
     }
     handleClickSb3Explorer () {
         this.props.onClickSb3Explorer();
+        this.props.onRequestCloseFile();
+    }
+    handleClickResourceOptimizer () {
+        this.props.onClickResourceOptimizer();
         this.props.onRequestCloseFile();
     }
     handleClickUlilock () {
@@ -741,6 +747,13 @@ class MenuBar extends React.Component {
                                         <MenuItem onClick={this.handleClickSb3Explorer}>
                                             <span>SB3 Explorer...</span>
                                         </MenuItem>
+                                        <MenuItem onClick={this.handleClickResourceOptimizer}>
+                                            <span>
+                                                {this.props.locale && this.props.locale.toLowerCase().startsWith('ru') ?
+                                                    '📊 Ресурс-оптимизатор...' :
+                                                    '📊 Resource Optimizer...'}
+                                            </span>
+                                        </MenuItem>
                                         {isDesktopUliLockAvailable() && (
                                             <MenuItem onClick={this.handleClickUlilock}>
                                                 <span>
@@ -1173,6 +1186,7 @@ MenuBar.propTypes = {
     onClickPackager: PropTypes.func,
     onClickRestorePoints: PropTypes.func,
     onClickSb3Explorer: PropTypes.func,
+    onClickResourceOptimizer: PropTypes.func,
     onClickUlilock: PropTypes.func,
     onClickCleanupProject: PropTypes.func,
     onClickEdit: PropTypes.func,
@@ -1276,6 +1290,7 @@ const mapDispatchToProps = dispatch => ({
     onRequestCloseAbout: () => dispatch(closeAboutMenu()),
     onClickRestorePoints: () => dispatch(openRestorePointModal()),
     onClickSb3Explorer: () => dispatch(openSb3ExplorerModal()),
+    onClickResourceOptimizer: () => dispatch(openResourceOptimizerModal()),
     onClickUlilock: () => dispatch(openUlilockModal()),
     onClickCleanupProject: () => {
         dispatch(closeEditMenu());
