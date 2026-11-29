@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.6 — Изоляция KDE-анимации блоков от координатного парсера Blockly
+
+- **Сохранение целостности стеков и вложенных блоков при перетаскивании и очистке**:
+  - `packages/scratch-gui/src/lib/uli-wobbly-blocks.js`:
+    - Причиной распада стеков и смещения вложенных блоков (`renderMoveConnections_` / `tighten_`) было изменение SVG-атрибута `transform` на `svgRoot`, из-за чего `Blockly.utils.getRelativeXY()` и `Blockly.utils.getScale_()` считывали анимационный `translate(cx, cy)` и `scale(...)` вместо реальных координат.
+    - Анимация колыхания при перетаскивании, приземлении и «Очистке блоков» теперь полностью переведена на CSS `matrix(a, b, c, d, e, f)` (`transform-box: view-box`, `transform-origin: 0px 0px`) без слова `translate` в `style` и без единого изменения SVG-атрибута `transform` — `Blockly` всегда видит точные нативные координаты и масштаб всех блоков и коннекторов.
+
 ## v1.7.5 — Исправление макета при открытии/закрытии рюкзака и масштаба при перетаскивании скриптов
 
 - **Синхронизация размеров редактора при анимации рюкзака**:
