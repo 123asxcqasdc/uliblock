@@ -34,33 +34,46 @@ const getBlockPivot = block => {
     return {cx: 48, cy: 18};
 };
 
-const applyLocalSvgWobbleTransform = (svgRoot, pivot, lagX, lagY) => {
+const DEG_TO_RAD = Math.PI / 180;
+
+const computeWobbleMatrix = (posX, posY, pivot, lagX, lagY) => {
     const {skewX, skewY, rotate, scaleX, scaleY} = computeWobbleAngles(lagX, lagY);
     const {cx, cy} = pivot;
-    svgRoot.setAttribute(
-        'transform',
-        `translate(${cx.toFixed(1)},${cy.toFixed(1)}) ` +
-        `rotate(${rotate.toFixed(2)}) ` +
-        `skewX(${skewX.toFixed(2)}) ` +
-        `skewY(${skewY.toFixed(2)}) ` +
-        `scale(${scaleX.toFixed(4)},${scaleY.toFixed(4)}) ` +
-        `translate(${(-cx).toFixed(1)},${(-cy).toFixed(1)})`
-    );
+    const rad = rotate * DEG_TO_RAD;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const tx = Math.tan(skewX * DEG_TO_RAD);
+    const ty = Math.tan(skewY * DEG_TO_RAD);
+
+    // M = T(posX + cx, posY + cy) * R(rotate) * SkewX(skewX) * SkewY(skewY) * Scale(scaleX, scaleY) * T(-cx, -cy)
+    const m00 = scaleX + (tx * scaleX * ty);
+    const m01 = tx * scaleY;
+    const m10 = scaleX * ty;
+    const m11 = scaleY;
+
+    const a = (cos * m00) - (sin * m10);
+    const b = (sin * m00) + (cos * m10);
+    const c = (cos * m01) - (sin * m11);
+    const d = (sin * m01) + (cos * m11);
+    const e = (posX + cx) - ((a * cx) + (c * cy));
+    const f = (posY + cy) - ((b * cx) + (d * cy));
+
+    // Uses CSS matrix(...) with no "translate" token and leaves SVG transform attributes untouched,
+    // so Blockly.utils.getRelativeXY / getScale_ always read exact native block coordinates.
+    return `matrix(${a.toFixed(5)},${b.toFixed(5)},${c.toFixed(5)},${d.toFixed(5)},${e.toFixed(2)},${f.toFixed(2)})`;
 };
 
-const applySvgWobbleTransform = (svgRoot, posX, posY, pivot, lagX, lagY) => {
-    const {skewX, skewY, rotate, scaleX, scaleY} = computeWobbleAngles(lagX, lagY);
-    const {cx, cy} = pivot;
-    svgRoot.setAttribute(
-        'transform',
-        `translate(${posX.toFixed(2)},${posY.toFixed(2)}) ` +
-        `translate(${cx.toFixed(1)},${cy.toFixed(1)}) ` +
-        `rotate(${rotate.toFixed(2)}) ` +
-        `skewX(${skewX.toFixed(2)}) ` +
-        `skewY(${skewY.toFixed(2)}) ` +
-        `scale(${scaleX.toFixed(4)},${scaleY.toFixed(4)}) ` +
-        `translate(${(-cx).toFixed(1)},${(-cy).toFixed(1)})`
-    );
+const applyCssWobbleMatrix = (svgRoot, posX, posY, pivot, lagX, lagY) => {
+    svgRoot.style.transformBox = 'view-box';
+    svgRoot.style.transformOrigin = '0px 0px';
+    svgRoot.style.transform = computeWobbleMatrix(posX, posY, pivot, lagX, lagY);
+};
+
+const clearCssWobbleMatrix = svgRoot => {
+    if (!svgRoot || !svgRoot.style) return;
+    svgRoot.style.transform = '';
+    svgRoot.style.transformOrigin = '';
+    svgRoot.style.transformBox = '';
 };
 
 export const stopBlockWobble = block => {
@@ -71,19 +84,7 @@ export const stopBlockWobble = block => {
         cancelAnimationFrame(entry.rafId);
     }
     activeBlockAnimations.delete(block);
-    try {
-        if (!block.disposed && block.workspace && typeof block.getSvgRoot === 'function') {
-            const svgRoot = block.getSvgRoot();
-            const xy = typeof block.getRelativeToSurfaceXY === 'function' ?
-                block.getRelativeToSurfaceXY() :
-                entry.targetXY;
-            if (svgRoot && xy) {
-                svgRoot.setAttribute('transform', `translate(${xy.x},${xy.y})`);
-            }
-        }
-    } catch {
-        // Ignore cleanup errors on disposed blocks
-    }
+    clearCssWobbleMatrix(entry.svgRoot);
 };
 
 /**
@@ -106,12 +107,14 @@ export const startBlockWobble = (block, {
 
     stopBlockWobble(block);
 
-    const endXY = targetXY || (
+    const fixedTarget = Boolean(targetXY);
+    const getLiveEndXY = () => (
         typeof block.getRelativeToSurfaceXY === 'function' ?
             block.getRelativeToSurfaceXY() :
             {x: 0, y: 0}
     );
-    const beginXY = startXY || endXY;
+    const initialEndXY = targetXY || getLiveEndXY();
+    const beginXY = startXY || initialEndXY;
     const pivot = getBlockPivot(block);
 
     let posX = beginXY.x;
@@ -134,12 +137,12 @@ export const startBlockWobble = (block, {
     let started = delayMs <= 0;
 
     if (!started) {
-        svgRoot.setAttribute('transform', `translate(${beginXY.x.toFixed(2)},${beginXY.y.toFixed(2)})`);
+        applyCssWobbleMatrix(svgRoot, beginXY.x, beginXY.y, pivot, 0, 0);
     }
 
     const entry = {
         rafId: 0,
-        targetXY: endXY
+        svgRoot
     };
     activeBlockAnimations.set(block, entry);
 
@@ -147,6 +150,7 @@ export const startBlockWobble = (block, {
         if (activeBlockAnimations.get(block) !== entry) return;
         if (block.disposed || !block.workspace || !svgRoot.isConnected) {
             activeBlockAnimations.delete(block);
+            clearCssWobbleMatrix(svgRoot);
             return;
         }
 
@@ -162,7 +166,9 @@ export const startBlockWobble = (block, {
         const dt = Math.min(0.032, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
 
-        // Position spring (slides block from old position to new clean-up position)
+        const endXY = fixedTarget ? initialEndXY : getLiveEndXY();
+
+        // Position spring (slides block from old position to new clean-up / bumped position)
         const dx = endXY.x - posX;
         const dy = endXY.y - posY;
         const posAx = (posStiffness * dx) - (posDamping * posVx);
@@ -182,7 +188,7 @@ export const startBlockWobble = (block, {
         lagX += lagVx * dt;
         lagY += lagVy * dt;
 
-        applySvgWobbleTransform(svgRoot, posX, posY, pivot, lagX, lagY);
+        applyCssWobbleMatrix(svgRoot, posX, posY, pivot, lagX, lagY);
 
         const settledPos = Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25 &&
             Math.abs(posVx) < 1 && Math.abs(posVy) < 1;
@@ -192,7 +198,7 @@ export const startBlockWobble = (block, {
 
         if ((settledPos && settledWobble) || timedOut) {
             activeBlockAnimations.delete(block);
-            svgRoot.setAttribute('transform', `translate(${endXY.x},${endXY.y})`);
+            clearCssWobbleMatrix(svgRoot);
             return;
         }
 
@@ -209,9 +215,7 @@ const clearDragSurfaceWobble = dragger => {
         cancelAnimationFrame(state.rafId);
         state.rafId = 0;
     }
-    if (state.svgRoot) {
-        state.svgRoot.removeAttribute('transform');
-    }
+    clearCssWobbleMatrix(state.svgRoot);
     draggerStates.delete(dragger);
     return state;
 };
@@ -270,9 +274,9 @@ const startDragSurfaceLoop = (dragger, workspace, svgRoot, block) => {
         state.lagX += state.lagVx * dt;
         state.lagY += state.lagVy * dt;
 
-        // Transform the dragged block's own <g> inside dragGroup_ so dragGroup_'s
-        // translate(...) scale(workspaceScale) SVG transform remains untouched.
-        applyLocalSvgWobbleTransform(svgRoot, state.pivot, state.lagX, state.lagY);
+        // Visual-only CSS matrix(...) on svgRoot inside dragGroup_: preserves dragGroup_'s
+        // translate(...) scale(workspaceScale) and keeps Blockly's getRelativeXY() at (0,0).
+        applyCssWobbleMatrix(svgRoot, 0, 0, state.pivot, state.lagX, state.lagY);
 
         state.rafId = requestAnimationFrame(tick);
     };
