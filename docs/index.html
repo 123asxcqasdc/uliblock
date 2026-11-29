@@ -554,6 +554,46 @@
       display: block;
       background: #0f1411;
     }
+    .before-after-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px;
+      width: 100%;
+    }
+    @media (max-width: 600px) {
+      .before-after-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .before-after-card {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+    }
+    .before-after-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .before-after-badge {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+    }
+    .before-after-badge.after {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-top-color: var(--accent-border);
+    }
     .showcase-info h3 {
       margin: 0 0 10px;
       font-size: 21px;
@@ -1010,10 +1050,10 @@
 
         <div class="screenshot-frame">
           <img
-            src="screenshot.png"
+            src="workplace.png"
             alt="Интерфейс редактора UliBlock: зелёная панель инструментов, блоки скриптов, сцена и спрайты"
-            width="1412"
-            height="959"
+            width="1920"
+            height="1080"
           >
         </div>
       </div>
@@ -1139,6 +1179,7 @@
 
         <div class="showcase-tabs" role="tablist" aria-label="Демонстрация функций UliBlock">
           <button type="button" class="showcase-tab active" role="tab" aria-selected="true" data-demo="lottie" data-i18n="demoTabLottie">Рабочее место с Lottie</button>
+          <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="themes" data-i18n="demoTabThemes">Кастомизация тем</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="optimizer" data-i18n="demoTabOptimizer">Ресурс-оптимизатор</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="editor" data-i18n="demoTabEditor">Рабочая среда</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="cleanup" data-i18n="demoTabCleanup">Улитка-уборщик 5×N</button>
@@ -1172,24 +1213,40 @@
           </div>
         </div>
 
-        <!-- Demo 1b: Resource Optimizer -->
+        <!-- Demo 1b: Theme customization (5 themes in 1) -->
+        <div class="showcase-panel hidden" id="demo-themes" role="tabpanel">
+          <div class="showcase-visual">
+            <img
+              class="real-shot"
+              src="themes-5-in-1.png"
+              alt="Пять разных тем оформления и живых фонов UliBlock в одном срезе"
+              width="1920"
+              height="1080"
+              loading="lazy"
+            >
+          </div>
+          <div class="showcase-info">
+            <h3 data-i18n="demoThemesTitle">Гибкая кастомизация тем (5 стилей на одном экране)</h3>
+            <p data-i18n="demoThemesDesc">Встроенный Редактор тем позволяет менять внешний вид UliBlock до неузнаваемости: от светлых пастельных и тёмных космических сцен до собственных фонов, акцентов и CSS.</p>
+            <ul class="showcase-list">
+              <li data-i18n="demoThemesB1">Отдельные настройки цвета верхней панели, палитры блоков, сцены и акцентов.</li>
+              <li data-i18n="demoThemesB2">Статичные изображения и живые векторные обои <code>.json</code> / <code>.lottie</code> на фоне скриптов.</li>
+              <li data-i18n="demoThemesB3">Экспорт и импорт готовых тем, замена иконок и поддержка пользовательского CSS.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Demo 1c: Resource Optimizer -->
         <div class="showcase-panel hidden" id="demo-optimizer" role="tabpanel">
           <div class="showcase-visual">
-            <div class="demo-tree">
-              <div class="demo-tree-card">
-                <div><strong>📊 project.sb3</strong> <span class="demo-tree-badge">Оптимизатор</span></div>
-                <div style="margin: 8px 0;" class="opt-bar">
-                  <div style="width: 48%; background: #cf63cf;"></div>
-                  <div style="width: 28%; background: #7c5dfa;"></div>
-                  <div style="width: 12%; background: #4c97ff;"></div>
-                  <div style="width: 8%; background: #ff8c1a;"></div>
-                  <div style="width: 4%; background: #0fbd8c;"></div>
-                </div>
-                <div>🔥 <code>theme.wav (12.4 МБ)</code> → <strong>🎵 MP3 (1.1 МБ)</strong></div>
-                <div>⚡ <code>hit.wav × 4 спрайта</code> → <strong>🔊 Сцена + сообщения</strong></div>
-                <div>💡 <code>pen (6 блоков)</code> → <strong>🗑️ Список мест + обход</strong></div>
-              </div>
-            </div>
+            <img
+              class="real-shot"
+              src="optimiser.png"
+              alt="Окно Ресурс-оптимизатора проекта UliBlock с разбором веса .sb3 по 5 категориям и оценкой оптимизации"
+              width="1000"
+              height="636"
+              loading="lazy"
+            >
           </div>
           <div class="showcase-info">
             <h3 data-i18n="demoOptTitle">Ресурс-оптимизатор с рейтингом ценности</h3>
@@ -1207,10 +1264,10 @@
           <div class="showcase-visual">
             <img
               class="real-shot"
-              src="screenshot.png"
-              alt="Скриншот редактора UliBlock с панелью блоков, сценой, координатами мыши и спрайтами"
-              width="1412"
-              height="959"
+              src="workplace.png"
+              alt="Основное рабочее окно UliBlock с панелью блоков, сценой, координатами мыши и спрайтами"
+              width="1920"
+              height="1080"
               loading="lazy"
             >
           </div>
@@ -1225,43 +1282,29 @@
           </div>
         </div>
 
-        <!-- Demo 3: Cleaner Snail & 5-per-column -->
+        <!-- Demo 3: Cleaner Snail & Before/After -->
         <div class="showcase-panel hidden" id="demo-cleanup" role="tabpanel">
           <div class="showcase-visual">
-            <div class="demo-cleanup-box">
-              <div class="demo-cleanup-snail">
+            <div class="before-after-grid">
+              <div class="before-after-card">
                 <img
-                  src="cleaner-snail.svg"
-                  alt="Улитка-уборщик проекта UliBlock с метлой"
-                  width="135"
-                  height="110"
+                  src="cleanup-before.png"
+                  alt="Скрипты проекта до очистки: разбросанные блоки и лишний висящий блок"
+                  width="950"
+                  height="924"
                   loading="lazy"
                 >
-                <span data-i18n="demoSnailLabel">Улитка-уборщик</span>
+                <span class="before-after-badge" data-i18n="demoBeforeLabel">До очистки</span>
               </div>
-              <div class="demo-columns" aria-label="Схема раскладки 5 скриптов в колонку">
-                <div class="demo-col">
-                  <span class="demo-col-label" data-i18n="demoCol1">Кол. 1 (5)</span>
-                  <div class="demo-pill" style="width: 65%"></div>
-                  <div class="demo-pill" style="width: 72%"></div>
-                  <div class="demo-pill" style="width: 75%"></div>
-                  <div class="demo-pill" style="width: 80%"></div>
-                  <div class="demo-pill" style="width: 84%"></div>
-                </div>
-                <div class="demo-col">
-                  <span class="demo-col-label" data-i18n="demoCol2">Кол. 2 (5)</span>
-                  <div class="demo-pill" style="width: 86%"></div>
-                  <div class="demo-pill" style="width: 90%"></div>
-                  <div class="demo-pill" style="width: 92%"></div>
-                  <div class="demo-pill" style="width: 94%"></div>
-                  <div class="demo-pill" style="width: 96%"></div>
-                </div>
-                <div class="demo-col">
-                  <span class="demo-col-label" data-i18n="demoColFinal">Финал (широкие)</span>
-                  <div class="demo-pill wide" style="width: 100%"></div>
-                  <div class="demo-pill wide" style="width: 100%"></div>
-                  <div class="demo-pill wide" style="width: 100%"></div>
-                </div>
+              <div class="before-after-card">
+                <img
+                  src="cleanup-after.png"
+                  alt="Скрипты проекта после очистки Улиткой-уборщиком: ровные колонки по ширине и удалённый мусор"
+                  width="952"
+                  height="927"
+                  loading="lazy"
+                >
+                <span class="before-after-badge after" data-i18n="demoAfterLabel">После (Улитка-уборщик)</span>
               </div>
             </div>
           </div>
@@ -1860,6 +1903,7 @@
         showcaseSub: 'Switch tabs to preview UliBlock’s workspace, live Lottie wallpapers, script cleanup, and SB3 Explorer.',
         ctaGoDownload: 'Go to download ↓',
         demoTabEditor: 'Workspace',
+        demoTabThemes: 'Theme customization',
         demoTabOptimizer: 'Resource Optimizer',
         demoTabLottie: 'Lottie workspace',
         demoTabCleanup: 'Cleaner Snail 5×N',
@@ -1874,6 +1918,13 @@
         demoLottieB1: 'Live animated preview inside the Theme Editor modal.',
         demoLottieB2: 'Controls for speed (0.25x–2.5x), opacity, blur, and sizing mode.',
         demoLottieB3: 'Custom accent palettes, control icons, and user CSS.',
+        demoThemesTitle: 'Deep theme customization (5 styles in one view)',
+        demoThemesDesc: 'The built-in Theme Editor lets you transform UliBlock’s look: from bright pastel themes and dark space backdrops to custom accents, icons, and CSS.',
+        demoThemesB1: 'Independent controls for the top bar, block palette, stage, and accent colors.',
+        demoThemesB2: 'Static artwork or animated .json / .lottie wallpapers behind your blocks.',
+        demoThemesB3: 'Import and export custom themes, icon packs, and user CSS.',
+        demoBeforeLabel: 'Before cleanup',
+        demoAfterLabel: 'After (Cleaner Snail)',
         demoOptTitle: 'Value-ranked Resource Optimizer',
         demoOptDesc: 'Open File → Resource Optimizer... to see exact .sb3 sizes for costumes, sounds, code, extensions, and initial variable/list values.',
         demoOptB1: 'Compresses heavy WAV sounds to MP3 in place with 1 click.',
