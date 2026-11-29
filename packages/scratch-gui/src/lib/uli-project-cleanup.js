@@ -1,6 +1,7 @@
 import AddonHooks from '../addons/hooks';
 import LazyScratchBlocks from './tw-lazy-scratch-blocks';
 import UndoGroup from '../addons/addons/editor-devtools/UndoGroup';
+import {playBlockDustEffect} from './uli-dust-blocks';
 
 const nextTick = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
@@ -396,7 +397,8 @@ const layoutColumnsCleanUpPlus = ({
     makeSpaceForBlock = null,
     removeOrphans = true,
     removeUnusedVarsAndLists = true,
-    longestRight = true
+    longestRight = true,
+    animateDust = true
 }) => {
     const result = getOrderedTopBlockColumns(workspace, {separateOrphans: true, longestRight});
     const columns = result.cols;
@@ -404,8 +406,16 @@ const layoutColumnsCleanUpPlus = ({
 
     if (result.orphans.blocks.length > 0 && !makeSpaceForBlock) {
         if (removeOrphans) {
+            let dustIndex = 0;
             for (const orphanBlock of result.orphans.blocks) {
                 if (!isBlockDisposed(orphanBlock)) {
+                    if (animateDust && workspace && workspace.rendered) {
+                        playBlockDustEffect(orphanBlock, {
+                            playSound: dustIndex === 0,
+                            cascadeDelayMs: Math.min(dustIndex, 10) * 26
+                        });
+                        dustIndex++;
+                    }
                     orphanBlock.dispose(false);
                     orphansRemoved++;
                 }
@@ -467,7 +477,8 @@ const cleanCurrentWorkspaceBlocks = ({
     removeEmptyHats = true,
     removeUnusedLocals = true,
     runCleanUpPlus = true,
-    longestRight = true
+    longestRight = true,
+    animateDust = true
 }) => {
     const stats = {
         hatlessRemoved: 0,
@@ -524,8 +535,16 @@ const cleanCurrentWorkspaceBlocks = ({
             }
         }
 
+        let dustIndex = 0;
         for (const item of blocksToDelete) {
             if (!isBlockDisposed(item.block)) {
+                if (animateDust && workspace.rendered) {
+                    playBlockDustEffect(item.block, {
+                        playSound: dustIndex === 0,
+                        cascadeDelayMs: Math.min(dustIndex, 10) * 26
+                    });
+                    dustIndex++;
+                }
                 item.block.dispose(false);
                 if (item.kind === 'emptyHat') {
                     stats.emptyHatsRemoved++;
@@ -541,7 +560,8 @@ const cleanCurrentWorkspaceBlocks = ({
                 makeSpaceForBlock: null,
                 removeOrphans: true,
                 removeUnusedVarsAndLists: removeUnusedLocals,
-                longestRight
+                longestRight,
+                animateDust
             });
             stats.orphansRemoved += cleanRes.orphansRemoved;
             stats.varsRemoved += cleanRes.varsRemoved;
@@ -650,7 +670,11 @@ const cleanAllProjectTargets = async ({
                 await nextTick(10);
             }
 
-            const res = cleanCurrentWorkspaceBlocks(Object.assign({workspace, vm}, cleanupOpts));
+            const res = cleanCurrentWorkspaceBlocks(Object.assign({
+                workspace,
+                vm,
+                animateDust: target.id === originalTargetId
+            }, cleanupOpts));
             flushBlocklyEvents(ScratchBlocks);
             await nextTick(15);
 
