@@ -193,6 +193,17 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.4 — Анимация рюкзака, переключения спрайтов (morph) и «колышущихся окон» KDE для блоков
+
+- **Анимация открытия и закрытия рюкзака**:
+  - `packages/scratch-gui/src/components/backpack/backpack.{jsx,css}`: меню рюкзака плавно выезжает снизу при открытии (`height: 0 -> 5.5rem`, `translateY(100%) -> 0`) и плавно заезжает обратно вниз перед размонтированием при закрытии (`300ms`), с корректной обработкой быстрых повторных нажатий и `prefers-reduced-motion`.
+- **Плавный переход выделения спрайтов и morph при переключении между спрайтом и сценой**:
+  - `packages/scratch-gui/src/lib/uli-target-morph.js` *(новый файл)*, `packages/scratch-gui/src/components/target-pane/target-pane.{jsx,css}`, `sprite-selector-item.{jsx,css}`, `stage-selector.{jsx,css}`: при выборе другого спрайта рамка выделения плавно перелетает к новой карточке; при переключении между спрайтом и сценой выполняется плавный геометрический morph (размер, положение, скругление углов, ширина рамки и свечение), адаптирующийся к цветам активной темы и поддерживающий перехват «на лету» при быстрой смене выбора.
+- **Эффект «колышущихся окон» KDE (Wobbly Windows) для скриптов и очистки блоков**:
+  - `packages/scratch-gui/src/lib/uli-wobbly-blocks.js` *(новый файл)*, `packages/scratch-gui/src/containers/blocks.jsx`:
+    - При перетаскивании скриптов (`BlockDragger`) в рабочей области Blockly применяется двумерная пружинная деформация (`skewX`, `skewY`, `rotate`, `scaleX/scaleY`) по скорости курсора с затухающим колыханием после отпускания или пристыковки к стеку.
+    - При нажатии «Очистка блоков» (`WorkspaceSvg.prototype.cleanUp`, включая режим Clean up Plus из `editor-devtools`) скрипты каскадно перелетают на новые места с упругим KDE-колыханием через безопасный SVG-атрибут `transform` и полным восстановлением координат.
+
 ## v1.7.3 — Плавный переход с экрана загрузки и каскадная анимация входа в редактор
 
 - **Плавное скрытие экрана загрузки (`Loader`)**:

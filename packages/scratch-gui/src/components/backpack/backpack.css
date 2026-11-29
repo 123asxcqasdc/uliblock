@@ -14,9 +14,15 @@
     text-align: center;
     font-size: 0.85rem;
     color: $text-primary;
-    transition: 0.2s;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     cursor: pointer;
     user-select: none;
+    position: relative;
+    z-index: 2;
+}
+
+.backpack-header.expanded {
+    border-bottom-color: $ui-black-transparent;
 }
 
 [dir="ltr"] .backpack-header {
@@ -27,13 +33,53 @@
     border-top-left-radius: $space;
 }
 
+.backpack-drawer {
+    overflow: hidden;
+    height: 5.5rem;
+    transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: height;
+}
+
+.backpack-drawer.is-collapsed,
+.backpack-drawer.is-closing {
+    height: 0;
+}
+
+.backpack-drawer.is-closing {
+    pointer-events: none;
+    transition: height 0.28s cubic-bezier(0.4, 0, 0.7, 0.2);
+}
+
 .backpack-list {
     position: relative;
     display: flex;
     flex-direction: row;
     align-items: center;
     border-right: 1px solid $ui-black-transparent;
+    height: 5.5rem;
     min-height: 5.5rem;
+    transform: translateY(0);
+    opacity: 1;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+    will-change: transform, opacity;
+}
+
+.backpack-drawer.is-collapsed .backpack-list {
+    transform: translateY(100%);
+    opacity: 0;
+}
+
+.backpack-drawer.is-closing .backpack-list {
+    transform: translateY(100%);
+    opacity: 0;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.7, 0.2), opacity 0.22s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backpack-drawer,
+    .backpack-list {
+        transition: none;
+    }
 }
 
 /* Absolute position the inner list to allow scrolling inside flex sized container */

@@ -1,10 +1,28 @@
 @import "../../css/units.css";
+@import "../../css/colors.css";
 
 .target-pane {
     /* Makes columns for the sprite library selector + and the stage selector */
     display: flex;
     flex-direction: row;
     flex-grow: 1;
+    position: relative;
+}
+
+.selection-morph {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 6;
+    border-style: solid;
+    border-color: $looks-secondary;
+    box-shadow: 0 0 0 4px $looks-transparent;
+    background: transparent;
+    transform-origin: center center;
+    opacity: 0;
+    will-change: transform, width, height, border-radius, border-width, opacity, box-shadow;
 }
 
 .stage-selector-wrapper {

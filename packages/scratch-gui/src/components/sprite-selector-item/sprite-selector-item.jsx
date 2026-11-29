@@ -17,6 +17,7 @@ const SpriteSelectorItem = props => (
             className: classNames(props.className, styles.spriteSelectorItem, {
                 [styles.isSelected]: props.selected
             }),
+            'data-target-id': props.id,
             onClick: props.onClick,
             onMouseEnter: props.onMouseEnter,
             onMouseLeave: props.onMouseLeave,
@@ -102,6 +103,8 @@ SpriteSelectorItem.propTypes = {
     componentRef: PropTypes.func,
     costumeURL: PropTypes.string,
     details: PropTypes.string,
+    // eslint-disable-next-line react/forbid-prop-types
+    id: PropTypes.any,
     // eslint-disable-next-line react/forbid-prop-types
     name: PropTypes.any,
     number: PropTypes.number,
