@@ -18,6 +18,7 @@ import largeStageIcon from '!../../lib/tw-recolor/build!./icon--large-stage.svg'
 import smallStageIcon from '!../../lib/tw-recolor/build!./icon--small-stage.svg';
 import fullStageIcon from '!../../lib/tw-recolor/build!./icon--full-stage.svg';
 import settingsIcon from './icon--settings.svg';
+import collapsePaneIcon from './icon--collapse-pane.svg';
 
 import styles from './stage-header.css';
 
@@ -75,6 +76,7 @@ const StageHeaderComponent = function (props) {
         onSetStageLarge,
         onSetStageSmall,
         onSetStageFull,
+        onCollapseRightPane,
         onOpenSettings,
         isEmbedded,
         stageSize,
@@ -209,6 +211,32 @@ const StageHeaderComponent = function (props) {
                         key="editor" // addons require the HTML element to be not be re-used by in-editor buttons
                     >
                         {stageControls}
+                        {!isPlayerOnly && onCollapseRightPane ? (
+                            <div className={styles.collapsePaneWrapper}>
+                                <Button
+                                    className={styles.stageButton}
+                                    onClick={onCollapseRightPane}
+                                >
+                                    <img
+                                        alt={
+                                            props.intl && props.intl.locale &&
+                                            props.intl.locale.toLowerCase().startsWith('ru') ?
+                                                'Свернуть правую панель' :
+                                                'Collapse right panel'
+                                        }
+                                        className={styles.stageButtonIcon}
+                                        draggable={false}
+                                        src={collapsePaneIcon}
+                                        title={
+                                            props.intl && props.intl.locale &&
+                                            props.intl.locale.toLowerCase().startsWith('ru') ?
+                                                'Свернуть правую панель' :
+                                                'Collapse right panel'
+                                        }
+                                    />
+                                </Button>
+                            </div>
+                        ) : null}
                         <div>
                             <Button
                                 className={styles.stageButton}
@@ -253,7 +281,9 @@ StageHeaderComponent.propTypes = {
     onSetStageLarge: PropTypes.func.isRequired,
     onSetStageSmall: PropTypes.func.isRequired,
     onSetStageFull: PropTypes.func.isRequired,
+    onCollapseRightPane: PropTypes.func,
     onOpenSettings: PropTypes.func.isRequired,
+    rightPaneCollapsed: PropTypes.bool,
     isEmbedded: PropTypes.bool.isRequired,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)),
     stageSizeMode: PropTypes.oneOf(Object.keys(STAGE_SIZE_MODES)),

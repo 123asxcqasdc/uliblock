@@ -193,6 +193,17 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.8 — Плавный зум в пространстве блоков и сворачиваемая правая панель
+
+- **Плавная анимация увеличения и уменьшения в рабочей области Blockly**:
+  - `packages/scratch-gui/src/lib/uli-smooth-zoom.js` *(новый файл)*, `packages/scratch-gui/src/lib/uli-wobbly-blocks.js`:
+    - Плавная экспоненциальная интерполяция масштаба (`WorkspaceSvg.prototype.zoom`) в логарифмическом пространстве для кнопок `+`/`−`, прокрутки с `Ctrl` / жестов тачпада и быстрых последовательных кликов с сохранением опорной точки под курсором и синхронным обновлением скроллбаров.
+    - Плавный возврат масштаба и центрирование при нажатии кнопки сброса (`=`) в `ZoomControls`, автоматическая отмена при внешнем `setScale` или перетаскивании, а также поддержка `prefers-reduced-motion`.
+- **Сворачиваемая правая панель (сцена и спрайты) с анимацией**:
+  - `packages/scratch-gui/src/reducers/stage-size.js`, `containers/stage-header.jsx`, `components/stage-header/{stage-header.jsx,stage-header.css,icon--collapse-pane.svg}`, `components/gui/{gui.jsx,gui.css,icon--expand-pane.svg}`:
+    - В заголовке сцены добавлена кнопка «Свернуть правую панель», которая плавно убирает панель сцены и спрайтов, расширяя редактор блоков/костюмов/звуков на всю ширину окна с `ResizeObserver`-синхронизацией холста и рабочей области в реальном времени.
+    - В свёрнутом состоянии в правом верхнем углу редактора появляется кнопка «Развернуть правую панель» для возврата панели в один клик (с поддержкой тем оформления, RTL и `prefers-reduced-motion`).
+
 ## v1.7.7 — Эффект рассыпания удаляемых блоков в пыль (как в Telegram)
 
 - **Анимация рассыпания блоков в цветные частицы (`Thanos / Telegram Dust Snap`)**:
