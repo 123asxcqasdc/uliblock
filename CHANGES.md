@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.1 — Удаление расширений с инспектором использований и обходными путями
+
+- **Инспектор удаления расширений в Ресурс-оптимизаторе (`Файл → 📊 Ресурс-оптимизатор...`)**:
+  - `packages/scratch-gui/src/lib/uli-resource-optimizer.js`, `containers/uli-resource-optimizer-modal.jsx`, `components/uli-resource-optimizer/resource-optimizer-modal.{jsx,css}`:
+    - Для любого подключённого (даже активно используемого) расширения доступна кнопка **«Удалить расширение...»**.
+    - Перед удалением отображает **все места использования блоков расширения** во всех спрайтах и на Сцене (спрайт, роль блока, шапка/контекст скрипта, читаемый текст блока с параметрами и кнопка «Открыть код»).
+    - Предлагает **подсказки по обходному пути** без расширения (для встроенных расширений вроде `pen`, `music`, `text2speech`, `translate`, `makeymakey`, а также общие рекомендации для шапок, команд и выражений).
+    - Аккуратно вырезает блоки расширения из скриптов (переподшивая цепочки `parent → next` и восстанавливая shadow-поля в инпутах, чтобы не ломать остальной код пользователя) и полностью выгружает расширение из проекта.
+
 ## v1.9.0 — Ресурс-оптимизатор проекта (анализ веса и рекомендации по ценности оптимизации)
 
 - **Ресурс-оптимизатор (`Файл → 📊 Ресурс-оптимизатор...`)**:
