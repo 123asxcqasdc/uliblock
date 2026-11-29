@@ -193,6 +193,18 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.2 — Звуковой редактор PenguinMod и анимации интерфейса
+
+- **Расширенный редактор звуков из PenguinMod**:
+  - `packages/scratch-gui/src/lib/audio/effects/{lowpass-effect,highpass-effect}.js`, `packages/scratch-gui/src/lib/audio/audio-effects.js`: добавлены фильтры `Low Pass` (ФНЧ) и `High Pass` (ФВЧ), а также изменение высоты тона (`pitch` в центах), громкости (`volume`) и частоты дискретизации (`sampleRate`, `sampleRateEnforced`).
+  - `packages/scratch-gui/src/components/sound-editor/{sound-editor.jsx,sound-editor.css,sound-modify-modal.jsx,sound-format-modal.jsx,icon--modify.svg,icon--format.svg,icon--lowpass.svg,icon--highpass.svg}` и `packages/scratch-gui/src/containers/sound-editor.jsx`:
+    - Окно **«Изменить звук»** (высота тона `-360..360`, громкость `0..200%`, числовой ввод и предпрослушивание Play/Stop в реальном времени).
+    - Окно **«Формат звука»** (переключение частоты дискретизации от `3000` до `384000 Hz` для выделения или всего звука).
+    - Отображение частоты дискретизации и формата (`WAV`/`MP3`/`OGG`/`FLAC`), предупреждения о конвертации `MP3`/`OGG`/`FLAC` и OGG в iOS/macOS, история отмены увеличена до `250` шагов, острая отрисовка волны (`waveform.jsx`).
+- **Анимации при действиях как в PenguinMod (`editor-animations`)**:
+  - `packages/scratch-gui/src/addons/addons/editor-animations/{_manifest_entry.js,_runtime_entry.js,userscript.js}`, `addons.js`, `generated/{addon-entries,addon-manifests}.js`, `addons-l10n-settings/ru.json`:
+    - Добавлен и включён по умолчанию (`enabledByDefault: true`) аддон `editor-animations` с плавными анимациями наведения/нажатия кнопок, панелей, элементов библиотек, категорий блоков, открывания/закрывания меню, контекстных меню, библиотек и модальных окон, а также настройкой скорости и 13 кривых анимации (`Default`, `Elastic`, `Bounce`, `Emphasis` и др.).
+
 ## v1.7.1 — Исправление целостности атомарной записи при сохранении `.ulilk`
 
 - `src-main/windows/editor.js` (`ulilock:encrypt-and-save` и `start-write-stream`), `src-main/atomic-write-stream.js`:

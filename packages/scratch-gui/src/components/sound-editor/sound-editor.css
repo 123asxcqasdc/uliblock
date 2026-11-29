@@ -280,3 +280,184 @@ $border-radius: 0.25rem;
     background-color: rgba(255, 119, 0, 0.3);
     border-color: rgb(255, 119, 0);
 }
+
+/* PenguinMod Modify & Format Sound modals */
+.sound-modal-content {
+    width: 320px;
+    max-width: calc(100vw - 28px);
+}
+
+.format-modal-content {
+    width: 390px;
+    max-width: calc(100vw - 28px);
+}
+
+.sound-modal-body {
+    background: var(--ui-modal-background);
+    color: var(--ui-modal-foreground);
+    padding: 16px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.modify-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+}
+
+.modify-slider-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+}
+
+.modify-slider-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.modify-range-wrap {
+    width: 40px;
+    height: 128px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modify-range {
+    width: 120px;
+    height: 36px;
+    transform: rotate(270deg);
+    cursor: pointer;
+    accent-color: var(--looks-secondary);
+}
+
+.modify-number-input {
+    width: 62px;
+    padding: 4px 6px;
+    text-align: center;
+    border: 1px solid var(--ui-black-transparent);
+    border-radius: 8px;
+    background: var(--input-background);
+    color: var(--ui-modal-foreground);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.modify-preview-button {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    border: none;
+    background: var(--looks-secondary);
+    padding: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+}
+
+.modify-preview-button:hover {
+    transform: scale(1.06);
+}
+
+.modify-preview-button:active {
+    transform: scale(0.94);
+}
+
+.modify-preview-button > img {
+    width: 100%;
+    height: 100%;
+}
+
+.format-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.format-label {
+    font-weight: 600;
+    font-size: 13.5px;
+}
+
+.format-select {
+    flex: 1;
+    max-width: 190px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ui-black-transparent);
+    background: var(--input-background);
+    color: var(--ui-modal-foreground);
+    font: inherit;
+    font-size: 13px;
+}
+
+.format-scope {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.format-radio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.format-radio input {
+    accent-color: var(--looks-secondary);
+}
+
+.format-hint {
+    font-size: 12px;
+    font-style: italic;
+    opacity: 0.72;
+    line-height: 1.4;
+}
+
+.sound-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 2px;
+}
+
+.sound-modal-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sound-modal-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--ui-black-transparent);
+    background: var(--ui-secondary);
+    color: var(--ui-modal-foreground);
+}
+
+.sound-modal-btn-primary {
+    background: var(--looks-secondary);
+    border-color: var(--looks-secondary);
+    color: #ffffff;
+}
+
