@@ -193,6 +193,17 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.7.3 — Плавный переход с экрана загрузки и каскадная анимация входа в редактор
+
+- **Плавное скрытие экрана загрузки (`Loader`)**:
+  - `packages/scratch-gui/src/components/loader/loader.{jsx,css}`, `packages/scratch-gui/src/components/gui/gui.jsx`, `packages/scratch-gui/src/components/stage-wrapper/stage-wrapper.jsx`: добавлен проп `isExiting` и CSS-переход (`opacity: 1 -> 0`, `scale(0.94) translateY(-12px)`), благодаря чему экран загрузки плавно растворяется вместо резкого исчезновения, а шкала прогресса доходит до 100%.
+- **Поочерёдная хореография появления панелей и падения элементов интерфейса**:
+  - `packages/scratch-gui/src/lib/uli-editor-intro.js` *(новый файл)* и `packages/scratch-gui/src/components/gui/gui.jsx`: при переходе от загрузки к редактору запускается 4-этапная WAAPI-анимация (с поддержкой `prefers-reduced-motion` и RTL):
+    1. Сверху выезжает верхняя панель меню (`MenuBar`).
+    2. Слева выезжает палитра блоков (`blocklyToolboxDiv`, `blocklyFlyout`), вкладки и кнопка расширений (или активная вкладка костюмов/звуков).
+    3. Справа выезжает меню сцены, сцена, панель спрайтов/фонов и рюкзак снизу.
+    4. Все элементы интерфейса каскадно падают на свои места с постепенным ускорением (`cubic-bezier(0.62, 0.04, 0.96, 0.34)`, `fill: 'backwards'`).
+
 ## v1.7.2 — Звуковой редактор PenguinMod и анимации интерфейса
 
 - **Расширенный редактор звуков из PenguinMod**:
