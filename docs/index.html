@@ -397,6 +397,100 @@
       color: var(--text-muted);
     }
 
+    .feature-spotlight {
+      margin-top: 22px;
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--card) 65%);
+      border: 1.5px solid var(--accent-border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .feature-spotlight {
+        grid-template-columns: 1fr;
+      }
+    }
+    .spotlight-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .feature-spotlight h3 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+    .feature-spotlight p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--text-muted);
+    }
+    .spotlight-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 14.5px;
+      color: var(--text-muted);
+    }
+    .spotlight-list li {
+      margin-bottom: 6px;
+    }
+    .spotlight-stats {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stat-compare {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .stat-arrow {
+      color: var(--accent);
+      font-size: 18px;
+    }
+    .opt-bar {
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--bg-alt);
+    }
+    .opt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .opt-chip {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+    }
+
     /* Interactive Demo / Showcase */
     .showcase-tabs {
       display: flex;
@@ -992,6 +1086,43 @@
             <p data-i18n="feat9Desc">Подключайте micro:bit, LEGO WeDo 2.0, BOOST, EV3 и Go Direct на Linux без сторонних демонов — через локальный мост BlueZ D-Bus и RFCOMM.</p>
           </article>
         </div>
+
+        <article class="feature-spotlight" id="cleanup-optimization">
+          <div>
+            <span class="spotlight-badge" data-i18n="optBadge">✨ Отдельное преимущество · Очистка и оптимизация</span>
+            <h3 data-i18n="optTitle">Очистка и оптимизация проекта без потери качества</h3>
+            <p data-i18n="optDesc">Встроенный <strong>Ресурс-оптимизатор</strong> и <strong>Улитка-уборщик</strong> анализируют реальный файл <code>.sb3</code>, показывают, что именно раздувает проект, и сжимают его в несколько раз в пару кликов.</p>
+            <ul class="spotlight-list">
+              <li data-i18n="optB1"><strong>Точный разбор .sb3 по 5 категориям:</strong> костюмы, звуки, код, расширения и изначальные значения переменных/списков — с оценкой ценности каждого совета.</li>
+              <li data-i18n="optB2"><strong>Сжатие тяжёлых WAV в MP3 в 1 клик:</strong> локальное перекодирование прямо в редакторе (128 кбит/с) без поломки имён и блоков.</li>
+              <li data-i18n="optB3"><strong>Объединение дублей звука через сообщения:</strong> оставляет одну копию на Сцене и автоматически заменяет вызовы в спрайтах на <code>передать</code>.</li>
+              <li data-i18n="optB4"><strong>Инспектор удаления расширений:</strong> находит все использования блоков расширения в проекте, подсказывает обходные пути и бережно вырезает их, сохраняя остальной код.</li>
+              <li data-i18n="optB5"><strong>Улитка-уборщик + очистка данных:</strong> убирает висячие блоки, раскладывает скрипты 5×N и сбрасывает раздутые начальные списки/переменные.</li>
+            </ul>
+          </div>
+
+          <div class="spotlight-stats" aria-label="Пример экономии веса проекта в Ресурс-оптимизаторе">
+            <div class="stat-compare">
+              <span data-i18n="optStatBefore">До: 18.0 МБ (.sb3)</span>
+              <span class="stat-arrow" aria-hidden="true">→</span>
+              <span style="color: var(--accent);" data-i18n="optStatAfter">После: ~3.0 МБ</span>
+            </div>
+            <div class="opt-bar" aria-hidden="true">
+              <div style="width: 44%; background: #cf63cf;" title="Звуки"></div>
+              <div style="width: 31%; background: #7c5dfa;" title="Костюмы"></div>
+              <div style="width: 13%; background: #4c97ff;" title="Код"></div>
+              <div style="width: 8%; background: #ff8c1a;" title="Переменные и списки"></div>
+              <div style="width: 4%; background: #0fbd8c;" title="Расширения"></div>
+            </div>
+            <div class="opt-chips">
+              <span class="opt-chip" data-i18n="optChip1">🔊 Звуки → MP3</span>
+              <span class="opt-chip" data-i18n="optChip2">🖼️ Костюмы → SVG</span>
+              <span class="opt-chip" data-i18n="optChip3">🧩 Код 5×N</span>
+              <span class="opt-chip" data-i18n="optChip4">📦 Списки/переменные</span>
+              <span class="opt-chip" data-i18n="optChip5">🔌 Удаление расширений</span>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -1008,6 +1139,7 @@
 
         <div class="showcase-tabs" role="tablist" aria-label="Демонстрация функций UliBlock">
           <button type="button" class="showcase-tab active" role="tab" aria-selected="true" data-demo="lottie" data-i18n="demoTabLottie">Рабочее место с Lottie</button>
+          <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="optimizer" data-i18n="demoTabOptimizer">Ресурс-оптимизатор</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="editor" data-i18n="demoTabEditor">Рабочая среда</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="cleanup" data-i18n="demoTabCleanup">Улитка-уборщик 5×N</button>
           <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-demo="explorer" data-i18n="demoTabExplorer">SB3 Explorer</button>
@@ -1036,6 +1168,36 @@
               <li data-i18n="demoLottieB1">Живой анимированный предпросмотр прямо в Редакторе тем.</li>
               <li data-i18n="demoLottieB2">Регулировка скорости (<code>0.25x</code>–<code>2.5x</code>), прозрачности, размытия и режима подгонки.</li>
               <li data-i18n="demoLottieB3">Собственные цветовые акценты, иконки управления и пользовательский CSS.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Demo 1b: Resource Optimizer -->
+        <div class="showcase-panel hidden" id="demo-optimizer" role="tabpanel">
+          <div class="showcase-visual">
+            <div class="demo-tree">
+              <div class="demo-tree-card">
+                <div><strong>📊 project.sb3</strong> <span class="demo-tree-badge">Оптимизатор</span></div>
+                <div style="margin: 8px 0;" class="opt-bar">
+                  <div style="width: 48%; background: #cf63cf;"></div>
+                  <div style="width: 28%; background: #7c5dfa;"></div>
+                  <div style="width: 12%; background: #4c97ff;"></div>
+                  <div style="width: 8%; background: #ff8c1a;"></div>
+                  <div style="width: 4%; background: #0fbd8c;"></div>
+                </div>
+                <div>🔥 <code>theme.wav (12.4 МБ)</code> → <strong>🎵 MP3 (1.1 МБ)</strong></div>
+                <div>⚡ <code>hit.wav × 4 спрайта</code> → <strong>🔊 Сцена + сообщения</strong></div>
+                <div>💡 <code>pen (6 блоков)</code> → <strong>🗑️ Список мест + обход</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="showcase-info">
+            <h3 data-i18n="demoOptTitle">Ресурс-оптимизатор с рейтингом ценности</h3>
+            <p data-i18n="demoOptDesc">Открывается через «Файл → 📊 Ресурс-оптимизатор...»: сразу показывает, сколько в <code>.sb3</code> весят костюмы, звуки, код, расширения и начальные данные переменных/списков.</p>
+            <ul class="showcase-list">
+              <li data-i18n="demoOptB1">Сжимает тяжёлые WAV в MP3 прямо внутри проекта в один клик.</li>
+              <li data-i18n="demoOptB2">Выносит копии тяжёлых звуков на Сцену и заменяет вызовы на сообщения.</li>
+              <li data-i18n="demoOptB3">Показывает все блоки расширения с подсказками обходных путей и аккуратно удаляет расширение.</li>
             </ul>
           </div>
         </div>
@@ -1229,6 +1391,36 @@
                 <td class="no">—</td>
                 <td class="uli-col yes" data-i18n="cmpPmAudioAnim">✓ ФНЧ/ФВЧ, тон/формат + анимации</td>
               </tr>
+              <tr>
+                <td data-i18n="cmpR12">Ресурс-оптимизатор .sb3 (анализ веса по 5 категориям)</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="uli-col yes" data-i18n="cmpResOpt">✓ Вес + ценность оптимизации</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR13">Сжатие тяжёлых WAV-звуков в MP3 в 1 клик</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="uli-col yes" data-i18n="cmpWavToMp3">✓ Встроенный кодек MP3 (128 кбит/с)</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR14">Объединение копий звука на Сцену через сообщения</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="uli-col yes" data-i18n="cmpSoundDedupe">✓ Автозамена в 1 клик</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR15">Удаление расширений со списком использований и обходом</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="uli-col yes" data-i18n="cmpExtRemove">✓ Инспектор + бережное вырезание</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmpR16">Плавный зум блоков и сворачиваемая правая панель</td>
+                <td class="no">—</td>
+                <td class="no" data-i18n="cmpStageHideAddon">Только скрытие сцены</td>
+                <td class="uli-col yes" data-i18n="cmpSmoothUi">✓ Плавный зум + сворачивание панели</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1397,111 +1589,111 @@
           </ul>
         </div>
 
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.8</span> Плавный зум блоков и сворачивание правой панели</h3>
-          <ul>
-            <li><strong>Плавное масштабирование в пространстве блоков:</strong> кнопки <code>+</code>, <code>−</code>, сброс <code>=</code> и масштабирование с <code>Ctrl + колёсико</code> теперь плавно изменяют масштаб без резких скачков с сохранением точки под курсором.</li>
-            <li><strong>Сворачиваемая правая панель:</strong> кнопку в заголовке сцены можно нажать, чтобы плавно свернуть сцену и панель спрайтов и освободить всю ширину экрана для программирования (и развернуть обратно в один клик).</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.7</span> Рассыпание удаляемых блоков как в Telegram</h3>
-          <ul>
-            <li><strong>Эффект пыли при удалении:</strong> при удалении блока или стека (вручную, клавишей Delete, перетаскиванием в палитру или при очистке кода/«Улиткой-уборщиком») блоки рассыпаются волной на сотни цветных частиц, как сообщения в Telegram.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.6</span> Исправление распада стеков при перетаскивании блоков</h3>
-          <ul>
-            <li><strong>Целостность скриптов и вложенных блоков:</strong> KDE-анимация колыхания при перетаскивании и очистке теперь использует CSS <code>matrix(...)</code> без изменения SVG-атрибутов <code>transform</code> в Blockly — вложенные блоки и аргументы больше не смещаются и не выпадают из стеков.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.5</span> Исправление рюкзака, холста костюмов и перетаскивания блоков</h3>
-          <ul>
-            <li><strong>Рюкзак и размеры редактора:</strong> исправлена пустая полоса под рабочей областью Blockly после закрытия рюкзака, а также устранено вертикальное сжатие холста в редакторе костюмов при открытии рюкзака.</li>
-            <li><strong>Перетаскивание скриптов KDE:</strong> устранены смещение и увеличение размера перетаскиваемых скриптов за счёт сохранения нативного масштаба <code>dragGroup_</code> в Blockly.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.4</span> Анимация рюкзака, morph спрайтов и «колышущиеся» блоки KDE</h3>
-          <ul>
-            <li><strong>Рюкзак:</strong> при открытии и закрытии меню рюкзака плавно выезжает и заезжает снизу.</li>
-            <li><strong>Переключение спрайтов и сцены:</strong> рамка выделения плавно переезжает между спрайтами и выполняет геометрический morph при переходе между спрайтом и сценой.</li>
-            <li><strong>Эффект «колышущихся окон» из KDE:</strong> упругое колыхание скриптов при перетаскивании в редакторе блоков и каскадный упругий перелёт при нажатии «Очистка блоков».</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.3</span> Плавный переход с экрана загрузки и анимация входа</h3>
-          <ul>
-            <li><strong>Плавный уход экрана загрузки:</strong> экран загрузки мягко растворяется при готовности проекта вместо мгновенного исчезновения.</li>
-            <li><strong>Каскадное появление редактора:</strong> сначала выезжает верхняя панель, затем палитра блоков, после — сцена и спрайты, и в завершение все элементы интерфейса падают на свои места с ускорением.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.2</span> Звуковой редактор PenguinMod и анимации действий</h3>
-          <ul>
-            <li><strong>Звуковой редактор из PenguinMod:</strong> окна «Изменить звук» (высота тона, громкость, живое предпрослушивание) и «Формат звука» (выбор частоты дискретизации от 3000 до 384000 Гц), фильтры Low Pass / High Pass, острая волна, 250 шагов отмены и информация о частоте/формате.</li>
-            <li><strong>Анимации при действиях (как в PenguinMod):</strong> встроенный аддон <code>editor-animations</code> с плавными анимациями кнопок, панелей, библиотек, меню и модальных окон (13 кривых и настройка скорости).</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.1</span> Исправление сохранения зашифрованных файлов .ulilk</h3>
-          <ul>
-            <li>Исправлена ошибка проверки целостности атомарной записи при шифровании и сохранении проектов <code>.ulilk</code> через UliLock.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.7.0</span> UliLock (.ulilk), мост Scratch Link для Linux и Chrome DevTools</h3>
-          <ul>
-            <li><strong>UliLock (.ulilk):</strong> шифрование проектов паролем (<code>scrypt</code> + <code>AES-256-GCM</code>) с подсказкой к паролю, прозрачным перешифрованием по <code>Ctrl+S</code> и системной ассоциацией файлов <code>.ulilk</code>.</li>
-            <li><strong>Мост Scratch Link для Linux (BLE / BT):</strong> встроенный локальный мост <code>127.0.0.1:20111</code> через BlueZ D-Bus и RFCOMM для micro:bit, LEGO WeDo 2.0, LEGO BOOST, LEGO EV3 и Go Direct.</li>
-            <li><strong>Отдельный Chrome DevTools:</strong> <code>F12</code>, <code>Ctrl+Shift+I</code>, <code>Ctrl+Shift+J</code>, пункт в Настройках и «Просмотреть код» открывают DevTools в отдельном окне.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.6.1</span> Полная поддержка английского языка</h3>
-          <ul>
-            <li><strong>Английский интерфейс всех инструментов UliBlock:</strong> Галерея расширений сообщества, Редактор тем, SB3 Explorer, Улитка-уборщик, отправка скриптов, меню и окно автообновления автоматически переводятся на английский при выборе нерусской локали.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.6.0</span> Живые Lottie-обои, «Обновить после работы», Улитка-уборщик и костюм Улитки</h3>
-          <ul>
-            <li><strong>Живые обои Lottie:</strong> поддержка анимированных <code>.json</code> и <code>.lottie</code> обоев в Редакторе тем с настройкой скорости, прозрачности и размытия.</li>
-            <li><strong>«Обновить после работы»:</strong> фоновое скачивание установщика и автоматический запуск после закрытия всех окон UliBlock.</li>
-            <li><strong>Улитка-уборщик:</strong> галочки параметров очистки вынесены в кнопку «⚙ Настройки», а на главном экране отображается улитка-уборщик.</li>
-            <li><strong>Пункт «Улитка» в меню костюма:</strong> добавляет стандартный костюм улитки UliBlock в один клик.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.5.1</span> Раскладка скриптов по горизонтальной ширине (5 в колонке, широкие в конце)</h3>
-          <ul>
-            <li>Скрипты при очистке сортируются по ширине и выстраиваются по 5 в колонку, а широкие переносятся в последнюю колонку справа.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.5.0</span> Стабильность очистки больших проектов</h3>
-          <ul>
-            <li>Исправлена ошибка <code>t.isDisposed is not a function</code> при очистке кода во всех спрайтах и комментариях.</li>
-          </ul>
-        </div>
-
         <details class="older-releases">
-          <summary data-i18n="olderReleases">Предыдущие релизы (v1.4.1 — v1.0.0)</summary>
+          <summary data-i18n="olderReleases">Предыдущие релизы (v1.7.8 — v1.0.0)</summary>
           <div style="margin-top: 14px;">
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.8</span> Плавный зум блоков и сворачивание правой панели</h3>
+              <ul>
+                <li><strong>Плавное масштабирование в пространстве блоков:</strong> кнопки <code>+</code>, <code>−</code>, сброс <code>=</code> и масштабирование с <code>Ctrl + колёсико</code> теперь плавно изменяют масштаб без резких скачков с сохранением точки под курсором.</li>
+                <li><strong>Сворачиваемая правая панель:</strong> кнопку в заголовке сцены можно нажать, чтобы плавно свернуть сцену и панель спрайтов и освободить всю ширину экрана для программирования (и развернуть обратно в один клик).</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.7</span> Рассыпание удаляемых блоков как в Telegram</h3>
+              <ul>
+                <li><strong>Эффект пыли при удалении:</strong> при удалении блока или стека (вручную, клавишей Delete, перетаскиванием в палитру или при очистке кода/«Улиткой-уборщиком») блоки рассыпаются волной на сотни цветных частиц, как сообщения в Telegram.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.6</span> Исправление распада стеков при перетаскивании блоков</h3>
+              <ul>
+                <li><strong>Целостность скриптов и вложенных блоков:</strong> KDE-анимация колыхания при перетаскивании и очистке теперь использует CSS <code>matrix(...)</code> без изменения SVG-атрибутов <code>transform</code> в Blockly — вложенные блоки и аргументы больше не смещаются и не выпадают из стеков.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.5</span> Исправление рюкзака, холста костюмов и перетаскивания блоков</h3>
+              <ul>
+                <li><strong>Рюкзак и размеры редактора:</strong> исправлена пустая полоса под рабочей областью Blockly после закрытия рюкзака, а также устранено вертикальное сжатие холста в редакторе костюмов при открытии рюкзака.</li>
+                <li><strong>Перетаскивание скриптов KDE:</strong> устранены смещение и увеличение размера перетаскиваемых скриптов за счёт сохранения нативного масштаба <code>dragGroup_</code> в Blockly.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.4</span> Анимация рюкзака, morph спрайтов и «колышущиеся» блоки KDE</h3>
+              <ul>
+                <li><strong>Рюкзак:</strong> при открытии и закрытии меню рюкзака плавно выезжает и заезжает снизу.</li>
+                <li><strong>Переключение спрайтов и сцены:</strong> рамка выделения плавно переезжает между спрайтами и выполняет геометрический morph при переходе между спрайтом и сценой.</li>
+                <li><strong>Эффект «колышущихся окон» из KDE:</strong> упругое колыхание скриптов при перетаскивании в редакторе блоков и каскадный упругий перелёт при нажатии «Очистка блоков».</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.3</span> Плавный переход с экрана загрузки и анимация входа</h3>
+              <ul>
+                <li><strong>Плавный уход экрана загрузки:</strong> экран загрузки мягко растворяется при готовности проекта вместо мгновенного исчезновения.</li>
+                <li><strong>Каскадное появление редактора:</strong> сначала выезжает верхняя панель, затем палитра блоков, после — сцена и спрайты, и в завершение все элементы интерфейса падают на свои места с ускорением.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.2</span> Звуковой редактор PenguinMod и анимации действий</h3>
+              <ul>
+                <li><strong>Звуковой редактор из PenguinMod:</strong> окна «Изменить звук» (высота тона, громкость, живое предпрослушивание) и «Формат звука» (выбор частоты дискретизации от 3000 до 384000 Гц), фильтры Low Pass / High Pass, острая волна, 250 шагов отмены и информация о частоте/формате.</li>
+                <li><strong>Анимации при действиях (как в PenguinMod):</strong> встроенный аддон <code>editor-animations</code> с плавными анимациями кнопок, панелей, библиотек, меню и модальных окон (13 кривых и настройка скорости).</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.1</span> Исправление сохранения зашифрованных файлов .ulilk</h3>
+              <ul>
+                <li>Исправлена ошибка проверки целостности атомарной записи при шифровании и сохранении проектов <code>.ulilk</code> через UliLock.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.7.0</span> UliLock (.ulilk), мост Scratch Link для Linux и Chrome DevTools</h3>
+              <ul>
+                <li><strong>UliLock (.ulilk):</strong> шифрование проектов паролем (<code>scrypt</code> + <code>AES-256-GCM</code>) с подсказкой к паролю, прозрачным перешифрованием по <code>Ctrl+S</code> и системной ассоциацией файлов <code>.ulilk</code>.</li>
+                <li><strong>Мост Scratch Link для Linux (BLE / BT):</strong> встроенный локальный мост <code>127.0.0.1:20111</code> через BlueZ D-Bus и RFCOMM для micro:bit, LEGO WeDo 2.0, LEGO BOOST, LEGO EV3 и Go Direct.</li>
+                <li><strong>Отдельный Chrome DevTools:</strong> <code>F12</code>, <code>Ctrl+Shift+I</code>, <code>Ctrl+Shift+J</code>, пункт в Настройках и «Просмотреть код» открывают DevTools в отдельном окне.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.6.1</span> Полная поддержка английского языка</h3>
+              <ul>
+                <li><strong>Английский интерфейс всех инструментов UliBlock:</strong> Галерея расширений сообщества, Редактор тем, SB3 Explorer, Улитка-уборщик, отправка скриптов, меню и окно автообновления автоматически переводятся на английский при выборе нерусской локали.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.6.0</span> Живые Lottie-обои, «Обновить после работы», Улитка-уборщик и костюм Улитки</h3>
+              <ul>
+                <li><strong>Живые обои Lottie:</strong> поддержка анимированных <code>.json</code> и <code>.lottie</code> обоев в Редакторе тем с настройкой скорости, прозрачности и размытия.</li>
+                <li><strong>«Обновить после работы»:</strong> фоновое скачивание установщика и автоматический запуск после закрытия всех окон UliBlock.</li>
+                <li><strong>Улитка-уборщик:</strong> галочки параметров очистки вынесены в кнопку «⚙ Настройки», а на главном экране отображается улитка-уборщик.</li>
+                <li><strong>Пункт «Улитка» в меню костюма:</strong> добавляет стандартный костюм улитки UliBlock в один клик.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.5.1</span> Раскладка скриптов по горизонтальной ширине (5 в колонке, широкие в конце)</h3>
+              <ul>
+                <li>Скрипты при очистке сортируются по ширине и выстраиваются по 5 в колонку, а широкие переносятся в последнюю колонку справа.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.5.0</span> Стабильность очистки больших проектов</h3>
+              <ul>
+                <li>Исправлена ошибка <code>t.isDisposed is not a function</code> при очистке кода во всех спрайтах и комментариях.</li>
+              </ul>
+            </div>
+
             <div class="changelog-item">
               <h3><span class="ver-pill">v1.4.1</span> Новые источники в Галерее расширений</h3>
               <ul>
@@ -1649,10 +1841,26 @@
         feat8Desc: 'Open Console, Inspector, and Network in a separate window via F12, Ctrl+Shift+I, the Settings menu, or “Inspect Element” — just like in a browser.',
         feat9Title: 'Built-in Linux Scratch Link bridge',
         feat9Desc: 'Connect micro:bit, LEGO WeDo 2.0, BOOST, EV3, and Go Direct on Linux out of the box via a local BlueZ D-Bus & RFCOMM bridge.',
+        optBadge: '✨ Key Advantage · Cleanup & Optimization',
+        optTitle: 'Project cleanup & size optimization without losing quality',
+        optDesc: 'Built-in Resource Optimizer and Cleaner Snail inspect the real .sb3 archive, pinpoint what inflates your project, and shrink it dramatically in a couple of clicks.',
+        optB1: 'Exact .sb3 breakdown across 5 categories: costumes, sounds, code, extensions, and initial variable/list data — ranked by optimization value.',
+        optB2: '1-click WAV to MP3 compression: re-encodes heavy sounds locally (128 kbps) without breaking sound names or blocks.',
+        optB3: 'Sound deduplication via broadcasts: moves one copy to Stage and rewires sprite play blocks to broadcasts.',
+        optB4: 'Extension removal inspector: lists every block usage in your project, suggests workarounds, and splices blocks out safely.',
+        optB5: 'Cleaner Snail + data reset: removes hatless blocks, arranges scripts 5×N, and clears bloated initial lists/variables.',
+        optStatBefore: 'Before: 18.0 MB (.sb3)',
+        optStatAfter: 'After: ~3.0 MB',
+        optChip1: '🔊 Sounds → MP3',
+        optChip2: '🖼️ Costumes → SVG',
+        optChip3: '🧩 Code 5×N',
+        optChip4: '📦 Lists & vars',
+        optChip5: '🔌 Remove extensions',
         showcaseTitle: 'Key features in action',
         showcaseSub: 'Switch tabs to preview UliBlock’s workspace, live Lottie wallpapers, script cleanup, and SB3 Explorer.',
         ctaGoDownload: 'Go to download ↓',
         demoTabEditor: 'Workspace',
+        demoTabOptimizer: 'Resource Optimizer',
         demoTabLottie: 'Lottie workspace',
         demoTabCleanup: 'Cleaner Snail 5×N',
         demoTabExplorer: 'SB3 Explorer',
@@ -1666,6 +1874,11 @@
         demoLottieB1: 'Live animated preview inside the Theme Editor modal.',
         demoLottieB2: 'Controls for speed (0.25x–2.5x), opacity, blur, and sizing mode.',
         demoLottieB3: 'Custom accent palettes, control icons, and user CSS.',
+        demoOptTitle: 'Value-ranked Resource Optimizer',
+        demoOptDesc: 'Open File → Resource Optimizer... to see exact .sb3 sizes for costumes, sounds, code, extensions, and initial variable/list values.',
+        demoOptB1: 'Compresses heavy WAV sounds to MP3 in place with 1 click.',
+        demoOptB2: 'Moves duplicate heavy sounds to Stage and replaces calls with broadcasts.',
+        demoOptB3: 'Lists all blocks of any extension with workaround tips and safely removes the extension.',
         demoSnailLabel: 'Cleaner Snail',
         demoCol1: 'Col. 1 (5)',
         demoCol2: 'Col. 2 (5)',
@@ -1711,6 +1924,17 @@
         cmpDetachedDevtools: '✓ Detached window + menu',
         cmpR11: 'PenguinMod Sound Editor & UI action animations',
         cmpPmAudioAnim: '✓ Low/High Pass, Pitch/Format + animations',
+        cmpR12: '.sb3 Resource Optimizer (5-category size breakdown)',
+        cmpResOpt: '✓ Weight + optimization value score',
+        cmpR13: '1-click heavy WAV → MP3 compression',
+        cmpWavToMp3: '✓ Built-in MP3 codec (128 kbps)',
+        cmpR14: 'Deduplicate heavy sounds to Stage via broadcasts',
+        cmpSoundDedupe: '✓ 1-click auto-rewrite',
+        cmpR15: 'Extension removal with all usages & workarounds',
+        cmpExtRemove: '✓ Usage inspector + safe splicing',
+        cmpR16: 'Smooth block zoom & collapsible right pane',
+        cmpStageHideAddon: 'Hide stage only',
+        cmpSmoothUi: '✓ Smooth zoom + collapsible pane',
         dlTitle: 'Download UliBlock v1.9.2',
         dlSub: 'Pick your OS to get the right installer or portable build.',
         dlAllAssets: 'All v1.9.2 release assets ↗',
@@ -1734,7 +1958,7 @@
         secText: 'custom extensions in UliBlock run unsandboxed without confirmation dialogs. Only open .sb3 files and load extensions from trusted authors.',
         changelogTitle: 'Changelog',
         changelogSub: 'Latest releases and link to the full technical changelog.',
-        olderReleases: 'Earlier releases (v1.4.1 — v1.0.0)',
+        olderReleases: 'Earlier releases (v1.7.8 — v1.0.0)',
         faqTitle: 'Frequently Asked Questions',
         faqSub: 'Short answers on compatibility, extension safety, and updates.',
         faq1Q: 'Are UliBlock projects compatible with Scratch and TurboWarp?',
