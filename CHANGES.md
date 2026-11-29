@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.8.0 — Плавное сворачивание правой панели и анимация переключателя видимости спрайта
+
+- **Исправление плавности сворачивания/разворачивания правой панели (сцены и спрайтов)**:
+  - `packages/scratch-gui/src/components/gui/gui.{jsx,css}`:
+    - Переведено на Web Animations API (`element.animate`) без покадрового спама `Blockly.svgResize` во время движения; добавлены `flex-basis: auto !important` на `.stage-and-target-animating` (устранён конфликт с `flex-basis: 0`) и `min-width: 0; overflow: hidden;` на `.editor-wrapper`, благодаря чему панель сцены плавно уезжает вправо и возвращается на 60 FPS, с поддержкой прерывания анимации «на лету».
+- **Плавная анимация переключателя «Показаться / Спрятаться» в свойствах спрайта**:
+  - `packages/scratch-gui/src/components/sprite-info/sprite-info.{jsx,css}`:
+    - Добавлены плавно скользящий индикатор выделения между кнопками «Показаться» и «Спрятаться» (`240ms`), плавная смена прозрачности и цвета иконок и упругая анимация открытия/закрытия глаза при клике. Видимость самого спрайта на сцене в проекте по-прежнему меняется мгновенно.
+
 ## v1.7.8 — Плавный зум в пространстве блоков и сворачиваемая правая панель
 
 - **Плавная анимация увеличения и уменьшения в рабочей области Blockly**:

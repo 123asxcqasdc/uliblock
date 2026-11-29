@@ -19,7 +19,7 @@ import xIcon from './icon--x.svg';
 import yIcon from './icon--y.svg';
 import showIcon from '!../../lib/tw-recolor/build!./icon--show.svg';
 import hideIcon from '!../../lib/tw-recolor/build!./icon--hide.svg';
-import ToggleButtons from '../toggle-buttons/toggle-buttons.jsx';
+import TWRenderRecoloredImage from '../../lib/tw-recolor/render.jsx';
 
 const BufferedInput = BufferedInputHOC(Input);
 
@@ -42,19 +42,62 @@ const messages = defineMessages({
 });
 
 class SpriteInfo extends React.Component {
-    shouldComponentUpdate (nextProps) {
+    constructor (props) {
+        super(props);
+        this.state = {
+            visibilityPulse: null,
+            visibilityPulseKey: 0
+        };
+        this.pulseTimer = null;
+        this.handleClickShow = this.handleClickShow.bind(this);
+        this.handleClickHide = this.handleClickHide.bind(this);
+    }
+    componentWillUnmount () {
+        if (this.pulseTimer) {
+            clearTimeout(this.pulseTimer);
+            this.pulseTimer = null;
+        }
+    }
+    shouldComponentUpdate (nextProps, nextState) {
         return (
             this.props.rotationStyle !== nextProps.rotationStyle ||
             this.props.disabled !== nextProps.disabled ||
             this.props.name !== nextProps.name ||
             this.props.stageSize !== nextProps.stageSize ||
             this.props.visible !== nextProps.visible ||
+            this.state.visibilityPulse !== nextState.visibilityPulse ||
+            this.state.visibilityPulseKey !== nextState.visibilityPulseKey ||
             // Only update these if rounded value has changed
             Math.round(this.props.direction) !== Math.round(nextProps.direction) ||
             Math.round(this.props.size) !== Math.round(nextProps.size) ||
             Math.round(this.props.x) !== Math.round(nextProps.x) ||
             Math.round(this.props.y) !== Math.round(nextProps.y)
         );
+    }
+    triggerVisibilityPulse (kind) {
+        if (this.pulseTimer) {
+            clearTimeout(this.pulseTimer);
+        }
+        this.setState(prev => ({
+            visibilityPulse: kind,
+            visibilityPulseKey: prev.visibilityPulseKey + 1
+        }));
+        this.pulseTimer = setTimeout(() => {
+            this.pulseTimer = null;
+            this.setState({visibilityPulse: null});
+        }, 300);
+    }
+    handleClickShow (e) {
+        this.triggerVisibilityPulse('show');
+        if (this.props.onClickVisible) {
+            this.props.onClickVisible(e);
+        }
+    }
+    handleClickHide (e) {
+        this.triggerVisibilityPulse('hide');
+        if (this.props.onClickNotVisible) {
+            this.props.onClickNotVisible(e);
+        }
     }
     render () {
         const {
@@ -198,23 +241,74 @@ class SpriteInfo extends React.Component {
                                 /> :
                                 null
                         }
-                        <ToggleButtons
-                            buttons={[
+                        <div
+                            className={classNames(
+                                styles.visibilityToggle,
                                 {
-                                    handleClick: this.props.onClickVisible,
-                                    icon: showIcon,
-                                    isSelected: this.props.visible && !this.props.disabled,
-                                    title: this.props.intl.formatMessage(messages.showSpriteAction)
-                                },
-                                {
-                                    handleClick: this.props.onClickNotVisible,
-                                    icon: hideIcon,
-                                    isSelected: !this.props.visible && !this.props.disabled,
-                                    title: this.props.intl.formatMessage(messages.hideSpriteAction)
+                                    [styles.visibilityDisabled]: this.props.disabled,
+                                    [styles.visibilityHiddenSelected]: !this.props.visible && !this.props.disabled
                                 }
-                            ]}
-                            disabled={this.props.disabled}
-                        />
+                            )}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={styles.visibilitySlider}
+                            />
+                            <button
+                                aria-label={this.props.intl.formatMessage(messages.showSpriteAction)}
+                                aria-pressed={this.props.visible && !this.props.disabled}
+                                className={styles.visibilityButton}
+                                disabled={this.props.disabled}
+                                title={this.props.intl.formatMessage(messages.showSpriteAction)}
+                                type="button"
+                                onClick={this.handleClickShow}
+                            >
+                                <span
+                                    key={this.state.visibilityPulse === 'show' ?
+                                        `show-${this.state.visibilityPulseKey}` :
+                                        'show-idle'}
+                                    className={classNames(
+                                        styles.visibilityIconWrap,
+                                        {
+                                            [styles.visibilityIconShowPulse]: this.state.visibilityPulse === 'show'
+                                        }
+                                    )}
+                                >
+                                    <TWRenderRecoloredImage
+                                        aria-hidden="true"
+                                        draggable={false}
+                                        src={showIcon}
+                                    />
+                                </span>
+                            </button>
+                            <button
+                                aria-label={this.props.intl.formatMessage(messages.hideSpriteAction)}
+                                aria-pressed={!this.props.visible && !this.props.disabled}
+                                className={styles.visibilityButton}
+                                disabled={this.props.disabled}
+                                title={this.props.intl.formatMessage(messages.hideSpriteAction)}
+                                type="button"
+                                onClick={this.handleClickHide}
+                            >
+                                <span
+                                    key={this.state.visibilityPulse === 'hide' ?
+                                        `hide-${this.state.visibilityPulseKey}` :
+                                        'hide-idle'}
+                                    className={classNames(
+                                        styles.visibilityIconWrap,
+                                        {
+                                            [styles.visibilityIconHidePulse]: this.state.visibilityPulse === 'hide'
+                                        }
+                                    )}
+                                >
+                                    <TWRenderRecoloredImage
+                                        aria-hidden="true"
+                                        draggable={false}
+                                        src={hideIcon}
+                                    />
+                                </span>
+                            </button>
+                        </div>
                     </div>
                     <div className={classNames(styles.group, styles.largerInput)}>
                         <Label
