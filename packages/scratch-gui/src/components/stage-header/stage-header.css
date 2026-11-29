@@ -52,11 +52,13 @@
 }
 
 [dir="ltr"] .stage-size-toggle-group,
+[dir="ltr"] .collapse-pane-wrapper,
 [dir="ltr"] .settings-button {
     margin-right: .2rem;
 }
 
 [dir="rtl"] .stage-size-toggle-group,
+[dir="rtl"] .collapse-pane-wrapper,
 [dir="rtl"] .settings-button {
     margin-left: .2rem;
 }

@@ -47,11 +47,13 @@ import {STAGE_SIZE_MODES, FIXED_WIDTH, UNCONSTRAINED_NON_STAGE_WIDTH} from '../.
 import {resolveStageSize} from '../../lib/screen-utils';
 import {Theme} from '../../lib/themes';
 import {playEditorIntro, cancelEditorIntro} from '../../lib/uli-editor-intro';
+import {setRightPaneCollapsed} from '../../reducers/stage-size';
 
 import {isRendererSupported, isBrowserSupported} from '../../lib/tw-environment-support-prober';
 
 import styles from './gui.css';
 import addExtensionIcon from './icon--extensions.svg';
+import expandPaneIcon from './icon--expand-pane.svg';
 import codeIcon from '!../../lib/tw-recolor/build!./icon--code.svg';
 import costumesIcon from '!../../lib/tw-recolor/build!./icon--costumes.svg';
 import soundsIcon from '!../../lib/tw-recolor/build!./icon--sounds.svg';
@@ -78,21 +80,52 @@ const getFullscreenBackgroundColor = () => {
 const fullscreenBackgroundColor = getFullscreenBackgroundColor();
 
 const LOADER_EXIT_DURATION_MS = 480;
+const RIGHT_PANE_ANIM_SETTLE_MS = 330;
+
+const isReducedMotion = () => (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+);
+
+const emitWindowResize = () => {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('resize'));
+    }
+};
 
 class GUIComponent extends React.Component {
     constructor (props) {
         super(props);
         const isBusy = Boolean(props.loading || props.isCreating);
+        const initiallyCollapsed = Boolean(props.rightPaneCollapsed);
         this.state = {
             loaderExiting: false,
-            activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
+            activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
+            rightPanePhase: initiallyCollapsed ? 'collapsed' : 'expanded',
+            rightPaneWidthPx: initiallyCollapsed ? 0 : null,
+            rightPaneInnerWidthPx: null
         };
         this.pageWrapperEl = null;
+        this.editorWrapperEl = null;
+        this.rightPaneEl = null;
+        this.rightPaneInnerEl = null;
         this.loaderExitTimer = null;
         this.introRaf = null;
         this.introAnimations = [];
         this.hasPlayedInitialIntro = isBusy;
+        this.rightPaneRaf = null;
+        this.rightPaneRaf2 = null;
+        this.rightPaneSettleTimer = null;
+        this.editorResizeRaf = null;
+        this.editorResizeObserver = null;
+        this.rightPaneAnimActive = false;
+        this.lastExpandedPadX = 16;
         this.setPageWrapperRef = this.setPageWrapperRef.bind(this);
+        this.setEditorWrapperRef = this.setEditorWrapperRef.bind(this);
+        this.setRightPaneRef = this.setRightPaneRef.bind(this);
+        this.setRightPaneInnerRef = this.setRightPaneInnerRef.bind(this);
+        this.handleRightPaneTransitionEnd = this.handleRightPaneTransitionEnd.bind(this);
     }
 
     componentDidMount () {
@@ -100,6 +133,17 @@ class GUIComponent extends React.Component {
         if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
             this.hasPlayedInitialIntro = true;
             this.scheduleEditorIntro();
+        }
+        if (typeof ResizeObserver === 'function' && this.editorWrapperEl) {
+            this.editorResizeObserver = new ResizeObserver(() => {
+                if (!this.rightPaneAnimActive) return;
+                if (this.editorResizeRaf) return;
+                this.editorResizeRaf = requestAnimationFrame(() => {
+                    this.editorResizeRaf = null;
+                    emitWindowResize();
+                });
+            });
+            this.editorResizeObserver.observe(this.editorWrapperEl);
         }
     }
 
@@ -147,6 +191,14 @@ class GUIComponent extends React.Component {
                 this.scheduleEditorIntro();
             }
         }
+
+        if (Boolean(this.props.rightPaneCollapsed) !== Boolean(prevProps.rightPaneCollapsed)) {
+            if (this.props.rightPaneCollapsed) {
+                this.startRightPaneCollapse();
+            } else {
+                this.startRightPaneExpand();
+            }
+        }
     }
 
     componentWillUnmount () {
@@ -158,12 +210,161 @@ class GUIComponent extends React.Component {
             cancelAnimationFrame(this.introRaf);
             this.introRaf = null;
         }
+        this.clearRightPaneTimers();
+        if (this.editorResizeRaf) {
+            cancelAnimationFrame(this.editorResizeRaf);
+            this.editorResizeRaf = null;
+        }
+        if (this.editorResizeObserver) {
+            this.editorResizeObserver.disconnect();
+            this.editorResizeObserver = null;
+        }
         cancelEditorIntro(this.introAnimations);
         this.introAnimations = [];
     }
 
+    clearRightPaneTimers () {
+        if (this.rightPaneRaf) {
+            cancelAnimationFrame(this.rightPaneRaf);
+            this.rightPaneRaf = null;
+        }
+        if (this.rightPaneRaf2) {
+            cancelAnimationFrame(this.rightPaneRaf2);
+            this.rightPaneRaf2 = null;
+        }
+        if (this.rightPaneSettleTimer) {
+            clearTimeout(this.rightPaneSettleTimer);
+            this.rightPaneSettleTimer = null;
+        }
+    }
+
+    finalizeRightPanePhase () {
+        if (this.rightPaneSettleTimer) {
+            clearTimeout(this.rightPaneSettleTimer);
+            this.rightPaneSettleTimer = null;
+        }
+        this.rightPaneAnimActive = false;
+        if (this.state.rightPanePhase === 'collapsing' || this.state.rightPanePhase === 'collapsing-start') {
+            this.setState({
+                rightPanePhase: 'collapsed',
+                rightPaneWidthPx: 0,
+                rightPaneInnerWidthPx: null
+            }, emitWindowResize);
+        } else if (this.state.rightPanePhase === 'expanding' || this.state.rightPanePhase === 'expanding-start') {
+            this.setState({
+                rightPanePhase: 'expanded',
+                rightPaneWidthPx: null,
+                rightPaneInnerWidthPx: null
+            }, emitWindowResize);
+        }
+    }
+
+    startRightPaneCollapse () {
+        this.clearRightPaneTimers();
+        if (isReducedMotion() || !this.rightPaneEl || typeof requestAnimationFrame !== 'function') {
+            this.rightPaneAnimActive = false;
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                rightPanePhase: 'collapsed',
+                rightPaneWidthPx: 0,
+                rightPaneInnerWidthPx: null
+            }, emitWindowResize);
+            return;
+        }
+
+        const rect = this.rightPaneEl.getBoundingClientRect();
+        const innerRect = this.rightPaneInnerEl ? this.rightPaneInnerEl.getBoundingClientRect() : rect;
+        const width = Math.max(0, Math.round(rect.width));
+        const innerWidth = Math.max(0, Math.round(innerRect.width));
+        if (width >= innerWidth && width > 0) {
+            this.lastExpandedPadX = width - innerWidth;
+        }
+        this.rightPaneAnimActive = true;
+        // eslint-disable-next-line react/no-did-update-set-state
+        this.setState({
+            rightPanePhase: 'collapsing-start',
+            rightPaneWidthPx: width,
+            rightPaneInnerWidthPx: innerWidth
+        });
+
+        this.rightPaneRaf = requestAnimationFrame(() => {
+            this.rightPaneRaf = null;
+            this.rightPaneRaf2 = requestAnimationFrame(() => {
+                this.rightPaneRaf2 = null;
+                this.setState({
+                    rightPanePhase: 'collapsing',
+                    rightPaneWidthPx: 0,
+                    rightPaneInnerWidthPx: innerWidth
+                });
+                this.rightPaneSettleTimer = setTimeout(() => {
+                    this.finalizeRightPanePhase();
+                }, RIGHT_PANE_ANIM_SETTLE_MS);
+            });
+        });
+    }
+
+    startRightPaneExpand () {
+        this.clearRightPaneTimers();
+        if (isReducedMotion() || !this.rightPaneEl || typeof requestAnimationFrame !== 'function') {
+            this.rightPaneAnimActive = false;
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                rightPanePhase: 'expanded',
+                rightPaneWidthPx: null,
+                rightPaneInnerWidthPx: null
+            }, emitWindowResize);
+            return;
+        }
+
+        const currentWidth = Math.max(0, Math.round(this.rightPaneEl.getBoundingClientRect().width));
+        this.rightPaneAnimActive = true;
+        // eslint-disable-next-line react/no-did-update-set-state
+        this.setState({
+            rightPanePhase: 'expanding-start',
+            rightPaneWidthPx: currentWidth,
+            rightPaneInnerWidthPx: null
+        });
+
+        this.rightPaneRaf = requestAnimationFrame(() => {
+            this.rightPaneRaf = null;
+            const innerWidth = this.rightPaneInnerEl ?
+                Math.max(240, Math.round(this.rightPaneInnerEl.getBoundingClientRect().width)) :
+                408;
+            const padX = Number.isFinite(this.lastExpandedPadX) ? this.lastExpandedPadX : 16;
+            const targetWidth = innerWidth + padX;
+            this.setState({
+                rightPanePhase: 'expanding',
+                rightPaneWidthPx: targetWidth,
+                rightPaneInnerWidthPx: innerWidth
+            });
+            this.rightPaneSettleTimer = setTimeout(() => {
+                this.finalizeRightPanePhase();
+            }, RIGHT_PANE_ANIM_SETTLE_MS);
+        });
+    }
+
+    handleRightPaneTransitionEnd (event) {
+        if (event.target === this.rightPaneEl && event.propertyName === 'width') {
+            if (this.state.rightPanePhase === 'collapsing' || this.state.rightPanePhase === 'expanding') {
+                this.finalizeRightPanePhase();
+            }
+        }
+    }
+
     setPageWrapperRef (el) {
         this.pageWrapperEl = el;
+    }
+
+    setEditorWrapperRef (el) {
+        this.editorWrapperEl = el;
+    }
+
+    setRightPaneRef (el) {
+        this.rightPaneEl = el;
+    }
+
+    setRightPaneInnerRef (el) {
+        this.rightPaneInnerEl = el;
     }
 
     scheduleEditorIntro () {
@@ -225,6 +426,7 @@ class GUIComponent extends React.Component {
             loading,
             logo,
             renderLogin,
+            rightPaneCollapsed,
             onClickAbout,
             onClickAccountNav,
             onCloseAccountNav,
@@ -232,6 +434,7 @@ class GUIComponent extends React.Component {
             onClickDesktopSettings,
             onClickNewWindow,
             onClickPackager,
+            onExpandRightPane,
             onLogOut,
             onOpenRegistration,
             onToggleLoginOpen,
@@ -451,7 +654,34 @@ class GUIComponent extends React.Component {
                 />
                 <Box className={styles.bodyWrapper}>
                     <Box className={styles.flexWrapper}>
-                        <Box className={styles.editorWrapper}>
+                        <Box
+                            className={styles.editorWrapper}
+                            componentRef={this.setEditorWrapperRef}
+                        >
+                            {rightPaneCollapsed && !isFullScreen && !isEmbedded ? (
+                                <button
+                                    aria-label={
+                                        intl && intl.locale && intl.locale.toLowerCase().startsWith('ru') ?
+                                            'Развернуть правую панель' :
+                                            'Expand right panel'
+                                    }
+                                    className={styles.expandRightPaneButton}
+                                    title={
+                                        intl && intl.locale && intl.locale.toLowerCase().startsWith('ru') ?
+                                            'Развернуть правую панель' :
+                                            'Expand right panel'
+                                    }
+                                    type="button"
+                                    onClick={onExpandRightPane}
+                                >
+                                    <img
+                                        alt=""
+                                        className={styles.expandRightPaneIcon}
+                                        draggable={false}
+                                        src={expandPaneIcon}
+                                    />
+                                </button>
+                            ) : null}
                             <Tabs
                                 forceRenderTabPanel
                                 className={tabClassNames.tabs}
@@ -556,21 +786,65 @@ class GUIComponent extends React.Component {
                             ) : null}
                         </Box>
 
-                        <Box className={classNames(styles.stageAndTargetWrapper, styles[stageSize])}>
-                            <StageWrapper
-                                isFullScreen={isFullScreen}
-                                isRendererSupported={isRendererSupported()}
-                                isRtl={isRtl}
-                                stageSize={stageSize}
-                                vm={vm}
-                            />
-                            <Box className={styles.targetWrapper}>
-                                <TargetPane
-                                    stageSize={stageSize}
-                                    vm={vm}
-                                />
-                            </Box>
-                        </Box>
+                        {(() => {
+                            const phase = this.state.rightPanePhase;
+                            const isAnimating = phase !== 'expanded';
+                            const isCollapsedVisual = (
+                                phase === 'collapsing' ||
+                                phase === 'collapsed' ||
+                                phase === 'expanding-start'
+                            );
+                            const isHiddenVisual = phase === 'collapsed';
+                            const wrapperStyle = this.state.rightPaneWidthPx === null ?
+                                undefined :
+                                {width: `${this.state.rightPaneWidthPx}px`};
+                            let innerStyle;
+                            if (phase === 'expanding-start') {
+                                innerStyle = {width: 'max-content', flexShrink: 0};
+                            } else if (this.state.rightPaneInnerWidthPx !== null) {
+                                innerStyle = {
+                                    width: `${this.state.rightPaneInnerWidthPx}px`,
+                                    flexShrink: 0
+                                };
+                            }
+                            return (
+                                <Box
+                                    aria-hidden={isHiddenVisual || undefined}
+                                    className={classNames(
+                                        styles.stageAndTargetWrapper,
+                                        styles[stageSize],
+                                        {
+                                            [styles.stageAndTargetAnimating]: isAnimating,
+                                            [styles.stageAndTargetCollapsed]: isCollapsedVisual,
+                                            [styles.stageAndTargetHidden]: isHiddenVisual
+                                        }
+                                    )}
+                                    componentRef={this.setRightPaneRef}
+                                    style={wrapperStyle}
+                                    onTransitionEnd={this.handleRightPaneTransitionEnd}
+                                >
+                                    <Box
+                                        className={styles.stageAndTargetInner}
+                                        componentRef={this.setRightPaneInnerRef}
+                                        style={innerStyle}
+                                    >
+                                        <StageWrapper
+                                            isFullScreen={isFullScreen}
+                                            isRendererSupported={isRendererSupported()}
+                                            isRtl={isRtl}
+                                            stageSize={stageSize}
+                                            vm={vm}
+                                        />
+                                        <Box className={styles.targetWrapper}>
+                                            <TargetPane
+                                                stageSize={stageSize}
+                                                vm={vm}
+                                            />
+                                        </Box>
+                                    </Box>
+                                </Box>
+                            );
+                        })()}
                     </Box>
                 </Box>
                 <DragLayer />
@@ -633,6 +907,7 @@ GUIComponent.propTypes = {
     onClickLogo: PropTypes.func,
     onCloseAccountNav: PropTypes.func,
     onExtensionButtonClick: PropTypes.func,
+    onExpandRightPane: PropTypes.func,
     onOpenCustomExtensionModal: PropTypes.func,
     onLogOut: PropTypes.func,
     onOpenRegistration: PropTypes.func,
@@ -649,6 +924,7 @@ GUIComponent.propTypes = {
     onTelemetryModalOptOut: PropTypes.func,
     onToggleLoginOpen: PropTypes.func,
     renderLogin: PropTypes.func,
+    rightPaneCollapsed: PropTypes.bool,
     securityManager: PropTypes.shape({}),
     showComingSoon: PropTypes.bool,
     showOpenFilePicker: PropTypes.func,
@@ -701,10 +977,16 @@ const mapStateToProps = state => ({
     isWindowFullScreen: state.scratchGui.tw.isWindowFullScreen,
     // This is the button's mode, as opposed to the actual current state
     blocksId: state.scratchGui.timeTravel.year.toString(),
+    rightPaneCollapsed: Boolean(state.scratchGui.stageSize.rightPaneCollapsed),
     stageSizeMode: state.scratchGui.stageSize.stageSize,
     theme: state.scratchGui.theme.theme
 });
 
+const mapDispatchToProps = dispatch => ({
+    onExpandRightPane: () => dispatch(setRightPaneCollapsed(false))
+});
+
 export default injectIntl(connect(
-    mapStateToProps
+    mapStateToProps,
+    mapDispatchToProps
 )(GUIComponent));

@@ -1,4 +1,5 @@
 import {installUliDustBlocks} from './uli-dust-blocks';
+import {installUliSmoothZoom} from './uli-smooth-zoom';
 
 const isReducedMotion = () => (
     typeof window !== 'undefined' &&
@@ -325,6 +326,7 @@ export const animateCleanUpWobble = (workspace, beforePositions) => {
 export const installUliWobblyBlocks = ScratchBlocks => {
     if (!ScratchBlocks) return;
     installUliDustBlocks(ScratchBlocks);
+    installUliSmoothZoom(ScratchBlocks);
     if (ScratchBlocks.__uliWobblyInstalled) return;
     ScratchBlocks.__uliWobblyInstalled = true;
 
