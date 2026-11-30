@@ -2,6 +2,8 @@
 // By: SharkPool
 // By: reflow <https://github.com/mgikdev>
 
+import {areUliAnimationsDisabled, subscribeUliAnimationsChanged} from '../../../lib/uli-animations';
+
 export default async function ({addon}) {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const addonKey = 'addonAnimations-';
@@ -48,7 +50,7 @@ export default async function ({addon}) {
     let sbPatchPending = false;
     let sbEverPatched = false;
     let listenerAttached = false;
-    let animationEnabled = !mediaQuery.matches;
+    let animationEnabled = !mediaQuery.matches && !areUliAnimationsDisabled();
 
     function getEasing () {
         if (hasNoVariation.includes(animationType)) {
@@ -145,11 +147,19 @@ export default async function ({addon}) {
     const styleElement = document.createElement('style');
     styleElement.classList.add('addon-editorAnimations');
     styleElement.textContent = genStyles();
+    styleElement.disabled = !animationEnabled || addon.self.disabled;
     document.head.appendChild(styleElement);
 
-    mediaQuery.addEventListener('change', e => {
-        animationEnabled = !e.matches;
-    });
+    const syncUliAnimationState = () => {
+        animationEnabled = !mediaQuery.matches && !areUliAnimationsDisabled();
+        styleElement.disabled = !animationEnabled || addon.self.disabled;
+        if (animationEnabled && animateButtons && !addon.self.disabled) {
+            compileClasses();
+        }
+    };
+
+    mediaQuery.addEventListener('change', syncUliAnimationState);
+    subscribeUliAnimationsChanged(syncUliAnimationState);
 
     function requestAddonState () {
         animateModals = addon.settings.get('animateModals');
@@ -615,8 +625,7 @@ export default async function ({addon}) {
         animateButtons = false;
     });
     addon.self.addEventListener('reenabled', () => {
-        styleElement.disabled = false;
         requestAddonState();
-        compileClasses();
+        syncUliAnimationState();
     });
 }

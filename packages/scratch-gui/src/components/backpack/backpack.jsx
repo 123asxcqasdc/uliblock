@@ -5,6 +5,7 @@ import {FormattedMessage, defineMessages, injectIntl, intlShape} from 'react-int
 import DragConstants from '../../lib/drag-constants';
 import {ComingSoonTooltip} from '../coming-soon/coming-soon.jsx';
 import SpriteSelectorItem from '../../containers/sprite-selector-item.jsx';
+import {isUliReducedMotion} from '../../lib/uli-animations';
 import styles from './backpack.css';
 
 // TODO make sprite selector item not require onClick
@@ -42,11 +43,7 @@ const labelMap = defineMessages({
 
 const BACKPACK_CLOSE_DURATION_MS = 300;
 
-const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+const isReducedMotion = isUliReducedMotion;
 
 class Backpack extends React.Component {
     constructor (props) {

@@ -1,8 +1,6 @@
-export const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+import {isUliReducedMotion} from './uli-animations';
+
+export const isReducedMotion = isUliReducedMotion;
 
 const num = (value, fallback = 0) => {
     const parsed = parseFloat(value);

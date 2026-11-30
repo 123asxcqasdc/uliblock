@@ -193,6 +193,16 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.5 — Отключение анимаций UliBlock и очистка рекомендаций Ресурс-оптимизатора
+
+- **Настройка отключения всех анимаций UliBlock (`Настройки → Отключить анимации UliBlock`)**:
+  - `packages/scratch-gui/src/lib/uli-animations.js`, `components/menu-bar/uli-animations-menu-item.jsx`, `components/menu-bar/settings-menu.jsx`:
+    - Добавлен переключатель **«Отключить анимации UliBlock» / «Disable UliBlock animations»** в меню «Настройки» с сохранением в `localStorage` и мгновенным переключением на лету без перезапуска.
+    - При включении отключает все анимации и переходы, добавленные в UliBlock: экран загрузки (`loader.css`, выход без задержки в `gui.jsx`), вступительную анимацию редактора (`uli-editor-intro.js`), пружинную физику и разлёт блоков при очистке (`uli-wobbly-blocks.js`), плавный зум (`uli-smooth-zoom.js`), распад блоков на частицы (`uli-dust-blocks.js`), морфинг выделения спрайта/сцены (`uli-target-morph.js`, `sprite-selector-item.css`, `stage-selector.css`), плавное сворачивание правой панели (`gui.{jsx,css}`), выезжающий рюкзак (`backpack.{jsx,css}`), переключатель видимости спрайта (`sprite-info.{jsx,css}`) и аддон реактивных анимаций (`editor-animations/userscript.js`).
+- **Ресурс-оптимизатор (`packages/scratch-gui/src/lib/uli-resource-optimizer.js`)**:
+  - Убраны автоматические рекомендации по очистке/удалению переменных и списков (`heavy-initial-var`, `heavy-initial-list`) и рекомендации по удалению расширений (`unused-extension`, `used-extension`), так как они могут использоваться косвенно и являются важной частью проекта.
+  - Во вкладке **«Все ресурсы по категориям → 🔌 Расширения»** полностью сохранена кнопка **«Удалить...»** и инспектор использований для осознанного ручного удаления расширений.
+
 ## v1.9.4 — Синхронизация с upstream TurboWarp (Electron 45, scratch-blocks, scratch-vm, кэш кода)
 
 - **Синхронизация `TurboWarp/desktop` (`ab95d0363d` → `49ea82164f`)**:

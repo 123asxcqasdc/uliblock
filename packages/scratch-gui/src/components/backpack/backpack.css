@@ -82,6 +82,15 @@
     }
 }
 
+:global(.uli-no-animations) .backpack-header,
+:global(.uli-no-animations) .backpack-drawer,
+:global(.uli-no-animations) .backpack-drawer.is-closing,
+:global(.uli-no-animations) .backpack-list,
+:global(.uli-no-animations) .backpack-drawer.is-closing .backpack-list,
+:global(.uli-no-animations) .drag-over:after {
+    transition: none;
+}
+
 /* Absolute position the inner list to allow scrolling inside flex sized container */
 .backpack-list-inner {
     position: absolute;

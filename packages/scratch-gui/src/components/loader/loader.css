@@ -63,6 +63,19 @@
     }
 }
 
+:global(.uli-no-animations) .background,
+:global(.uli-no-animations) .container,
+:global(.uli-no-animations) .bar-inner {
+    transition: none;
+}
+
+:global(.uli-no-animations) .ring-outer,
+:global(.uli-no-animations) .ring-inner,
+:global(.uli-no-animations) .logo,
+:global(.uli-no-animations) .dot {
+    animation: none;
+}
+
 .emblem-wrapper {
     position: relative;
     width: 132px;

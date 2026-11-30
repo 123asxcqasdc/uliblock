@@ -1,11 +1,9 @@
+import {isUliReducedMotion} from './uli-animations';
+
 const PANEL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const GRAVITY_DROP_EASE = 'cubic-bezier(0.62, 0.04, 0.96, 0.34)';
 
-const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+const isReducedMotion = isUliReducedMotion;
 
 const animateElement = (animations, el, keyframes, options) => {
     if (!el || typeof el.animate !== 'function') return;

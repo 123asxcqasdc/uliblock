@@ -23,6 +23,10 @@
     transition: border-color 0.24s ease, box-shadow 0.24s ease, background-color 0.24s ease;
 }
 
+:global(.uli-no-animations) .sprite-selector-item {
+    transition: none;
+}
+
 .sprite-selector-item.is-selected {
     box-shadow: 0px 0px 0px 4px $looks-transparent;
     border: 2px solid $looks-secondary;

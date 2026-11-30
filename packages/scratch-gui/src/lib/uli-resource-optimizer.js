@@ -701,7 +701,7 @@ const analyzeProjectResources = async (vm, isRu = false) => {
 const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
     const recs = [];
     const totalBytes = Math.max(1, analysis.sb3TotalBytes || analysis.totalRawBytes);
-    const {costumes, sounds, code, extensions, variables} = analysis.itemsByCategory;
+    const {costumes, sounds, code} = analysis.itemsByCategory;
 
     // 1. Duplicate / multi-sprite heavy sounds -> move single copy to Stage & trigger via broadcasts
     const soundsByKey = new Map();
@@ -1067,116 +1067,7 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
         }
     }
 
-    // 5. Heavy initial variables & lists (> 4 KB raw)
-    for (const v of variables) {
-        if (v.rawBytes < 4 * 1024) continue;
-        const estSavings = Math.round(v.compressedBytes * (v.isUsed ? 0.85 : 0.98));
-        const score = computeValueScore({
-            savingsBytes: estSavings,
-            totalProjectBytes: totalBytes,
-            effort: v.isUsed ? 'easy' : 'auto',
-            bonus: v.isUsed ? 4 : 14
-        });
-        const kindLabel = v.kind === 'list' ?
-            (isRu ? `список (${v.itemCount} элем.)` : `list (${v.itemCount} items)`) :
-            (isRu ? `переменная (${v.charLength} симв.)` : `variable (${v.charLength} chars)`);
-        recs.push({
-            id: `rec:heavy-var:${v.id}`,
-            kind: v.kind === 'list' ? 'heavy-initial-list' : 'heavy-initial-var',
-            category: 'variables',
-            valueScore: score,
-            valueTier: getTierFromScore(score),
-            effort: v.isUsed ? 'easy' : 'auto',
-            estimatedSavingsBytes: estSavings,
-            title: isRu ?
-                `Тяжёлые начальные данные: ${kindLabel} «${v.name}» (${formatBytes(v.rawBytes, true)})` :
-                `Heavy initial data: ${kindLabel} "${v.name}" (${formatBytes(v.rawBytes, false)})`,
-            description: isRu ?
-                `В «${v.targetName}» сохранено ${formatBytes(v.rawBytes, true)} текста/данных (${formatBytes(v.compressedBytes, true)} в .sb3)${v.isUsed ? '' : ', причём переменная/список не используется ни в одном блоке'}.` :
-                `Stores ${formatBytes(v.rawBytes, false)} in "${v.targetName}" (${formatBytes(v.compressedBytes, false)} in .sb3)${v.isUsed ? '' : ' and is never referenced by any block'}.`,
-            actionHint: isRu ?
-                (v.isUsed ?
-                    'Очистите временные/кэш-данные перед сохранением и генерируйте их при запуске по зелёному флажку.' :
-                    'Удалите неиспользуемую переменную/список или очистите начальное значение.') :
-                (v.isUsed ?
-                    'Clear temporary/cached data before saving and rebuild it on green flag.' :
-                    'Delete the unused variable/list or clear its initial value.'),
-            canAutoApply: true,
-            actionType: v.isUsed ? 'clear-initial-value' : 'delete-unused-variable',
-            actionLabel: isRu ?
-                (v.isUsed ? 'Очистить начальное значение' : 'Удалить неиспользуемую') :
-                (v.isUsed ? 'Clear initial value' : 'Delete unused'),
-            payload: {targetId: v.targetId, varId: v.varId, isUsed: v.isUsed, kind: v.kind}
-        });
-    }
-
-    // 6. Extensions (unused -> 1-click remove; used -> inspect & remove with workarounds)
-    for (const ext of extensions) {
-        if (!ext.isUsedInCode) {
-            const estSavings = Math.max(ext.compressedBytes, 512);
-            const score = computeValueScore({
-                savingsBytes: estSavings,
-                totalProjectBytes: totalBytes,
-                effort: 'auto',
-                bonus: ext.isCustom ? 12 : 4
-            });
-            recs.push({
-                id: `rec:unused-ext:${ext.id}`,
-                kind: 'unused-extension',
-                category: 'extensions',
-                valueScore: score,
-                valueTier: getTierFromScore(score),
-                effort: 'auto',
-                estimatedSavingsBytes: ext.compressedBytes,
-                title: isRu ?
-                    `Неиспользуемое расширение «${ext.extId}»` :
-                    `Unused extension "${ext.extId}"`,
-                description: isRu ?
-                    `Расширение подключено к проекту${ext.isCustom ? ` (${formatBytes(ext.rawBytes, true)} метаданных/URL)` : ''}, но ни один его блок не используется в коде.` :
-                    `Extension is loaded in the project${ext.isCustom ? ` (${formatBytes(ext.rawBytes, false)} metadata/URL)` : ''}, but none of its blocks are used.`,
-                actionHint: isRu ?
-                    'Отключите неиспользуемое расширение, чтобы ускорить загрузку проекта и уменьшить project.json.' :
-                    'Remove unused extension to speed up project load and shrink project.json.',
-                canAutoApply: true,
-                actionType: 'remove-unused-extension',
-                actionLabel: isRu ? 'Убрать расширение' : 'Remove extension',
-                payload: {extId: ext.extId}
-            });
-        } else {
-            const usageInspect = vm ? inspectExtensionUsage(vm, ext.extId, isRu) : {totalCount: 0, targetCount: 0};
-            const estSavings = Math.max(ext.compressedBytes, 512) + (usageInspect.totalCount * 160);
-            const score = computeValueScore({
-                savingsBytes: estSavings,
-                totalProjectBytes: totalBytes,
-                effort: 'medium',
-                bonus: ext.isCustom ? 4 : -4
-            });
-            recs.push({
-                id: `rec:used-ext:${ext.id}`,
-                kind: 'used-extension',
-                category: 'extensions',
-                valueScore: score,
-                valueTier: getTierFromScore(score),
-                effort: 'medium',
-                estimatedSavingsBytes: ext.compressedBytes,
-                title: isRu ?
-                    `Удалить расширение «${ext.extId}» (${usageInspect.totalCount} использований)` :
-                    `Remove extension "${ext.extId}" (${usageInspect.totalCount} usages)`,
-                description: isRu ?
-                    `Используется в ${usageInspect.targetCount} спрайт(ах), блоков: ${usageInspect.totalCount}. Можно посмотреть все места в коде, заменить их обходным путём и удалить расширение.` :
-                    `Used across ${usageInspect.targetCount} sprite(s) (${usageInspect.totalCount} blocks). Inspect every usage to recreate via workarounds and remove the extension.`,
-                actionHint: isRu ?
-                    'Откройте список всех использований и подсказки по обходному пути, чтобы безопасно убрать расширение.' :
-                    'Inspect all block usages and workaround tips to safely remove this extension.',
-                canAutoApply: false,
-                actionType: 'inspect-extension',
-                actionLabel: isRu ? 'Удалить расширение...' : 'Remove extension...',
-                payload: {extId: ext.extId}
-            });
-        }
-    }
-
-    // 7. Code cleanup opportunities (hatless / empty hats)
+    // 5. Code cleanup opportunities (hatless / empty hats)
     const dirtyTargets = code.filter(c => c.hatlessCount > 0 || c.emptyHatCount > 0);
     if (dirtyTargets.length > 0) {
         const totalHatless = dirtyTargets.reduce((a, c) => a + c.hatlessCount, 0);
