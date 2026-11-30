@@ -1,7 +1,7 @@
 {
   "name": "uliblock",
   "description": "UliBlock — lightweight Scratch/TurboWarp editor fork with community extension gallery and offline cache.",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "license": "GPL-3.0",
   "author": {
     "name": "UliBlock Contributors (based on TurboWarp Desktop by Thomas Weber)",
@@ -33,7 +33,7 @@
     "copy-webpack-plugin": "^6.4.1",
     "cross-env": "^10.1.0",
     "css-loader": "^1.0.1",
-    "electron": "^43.8.4",
+    "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "file-loader": "^6.2.0",
     "postcss": "^8.4.13",

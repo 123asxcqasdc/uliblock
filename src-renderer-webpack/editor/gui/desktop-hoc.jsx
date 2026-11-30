@@ -60,6 +60,10 @@ const handleClickAbout = () => {
   EditorPreload.openAbout();
 };
 
+const handleClickDocumentation = () => {
+  window.open('https://docs.turbowarp.org/');
+};
+
 const handleClickSourceCode = () => {
   window.open('https://github.com/123asxcqasdc/uliblock');
 };
@@ -281,6 +285,10 @@ const DesktopHOC = function (WrappedComponent) {
               {
                 title: this.messages['in-app-about.desktop-settings'],
                 onClick: handleClickDesktopSettings
+              },
+              {
+                title: this.messages['in-app-about.documentation'],
+                onClick: handleClickDocumentation
               },
               {
                 title: this.messages['in-app-about.privacy'],
