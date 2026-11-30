@@ -1,8 +1,8 @@
 # CHANGES.md — Отличия UliBlock от upstream TurboWarp
 
 Этот документ фиксирует все изменения, внесённые в **UliBlock** относительно upstream-версий:
-- **`TurboWarp/desktop`**: `v1.17.1` (коммит `ab95d0363de5c8329d286a69e0c7ed1ccf06cf1b`)
-- **`TurboWarp/scratch-gui`**: ветка `develop` (коммит `04f927e15076ed8cc38e449b356342e0258c5108`, вендоринг в `packages/scratch-gui`)
+- **`TurboWarp/desktop`**: `v1.17.1` + синхронизация `master` до коммита `49ea82164f`
+- **`TurboWarp/scratch-gui`**: ветка `develop` (синхронизирована до коммита `9355adca33`, вендоринг в `packages/scratch-gui`)
 
 История коммитов разбита строго по фазам (`Phase 0` – `Phase 7`) для упрощения аудита и редкой синхронизации багфиксов/крупных обновлений из upstream.
 
@@ -192,6 +192,20 @@
   - **Редактор тем и живые Lottie-обои**: `packages/scratch-gui/src/components/menu-bar/uli-theme-editor-menu-item.jsx`, `packages/scratch-gui/src/containers/uli-theme-editor-modal.jsx`, `packages/scratch-gui/src/components/uli-theme-editor/theme-editor-modal.jsx`, `packages/scratch-gui/src/lib/themes/uli-custom-themes.js`.
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
+
+## v1.9.4 — Синхронизация с upstream TurboWarp (Electron 45, scratch-blocks, scratch-vm, кэш кода)
+
+- **Синхронизация `TurboWarp/desktop` (`ab95d0363d` → `49ea82164f`)**:
+  - `package.json`, `package-lock.json`: обновлён **Electron** (`^43.8.4` → `^45.5.0`).
+  - `src-main/protocols.js`: включён `codeCache: true` для схемы `tw-editor` (кэширование скомпилированного JS-бандла редактора ускоряет повторный запуск) и добавлен MIME-тип `.css`.
+  - `src-main/index.js`: добавлена функция `appendFeatureSwitch`, сохраняющая пользовательские CLI-флаги `--enable-features` и `--disable-features` (например, для Wayland) вместе с внутренними флагами `DeferRendererTasksAfterInput` и `SharedArrayBuffer`.
+  - `src-main/context-menu.js`: операции вырезания и копирования переведены на `await clipboard.writeText(text)` для совместимости с Electron 45 и Wayland, а пункт «Открыть ссылку» делегирован текущему окну (`window.openLink`).
+  - `src-main/windows/{docs.js,abstract.js,editor.js,desktop-settings.js,extension-documentation.js,packager.js}`, `src-main/l10n/{en.json,generated-translations.json}`, `src-renderer-webpack/editor/gui/desktop-hoc.jsx`: добавлен пункт меню «Документация» и встроенное окно-браузер `DocsWindow` для `https://docs.turbowarp.org/` без офлайн-бандла `@turbowarp/docs` (сохраняя лёгкий вес сборки).
+- **Синхронизация `TurboWarp/scratch-gui` (`04f927e150` → `9355adca33`) и зависимостей**:
+  - `packages/scratch-gui/package.json`: `scratch-blocks` переведён на модернизированную ветку `github:TurboWarp/scratch-blocks#develop` (`82617afd7a`), включающую возврат SVG-атрибута `transform` вместо CSS `transform` (`0089ef8efa`) и исправление позиции скриптов при отмене в RTL (`a0795cad73`).
+  - `package-lock.json`: обновлены `scratch-vm` (`2581df3989` с обновлённым `scratch-parser`), `scratch-render` (`655edeb5a7`) и `@turbowarp/extensions` (`2c95cd68d3`).
+  - `packages/scratch-gui/src/addons/addons/custom-block-text/userscript.js`, `upstream-meta.json`, `static/privacy.html`: добавлена очистка кэша шрифтов `Field.measureFonts_` в аддоне пользовательского текста блоков, обновлён `upstream-meta.json` (`ab799f7`) и актуализирована `privacy.html`.
+  - Все модификации UliBlock (`PenguinMod-Paint`, 14 шрифтов, галерея сообщества, `UliLock`, `Uli Packager`, Ресурс-оптимизатор, темы, анимации и пустые ассеты) сохранены без изменений.
 
 ## v1.9.3 — Массовое сжатие WAV-звуков в MP3 и очистка неиспользуемых звуков
 

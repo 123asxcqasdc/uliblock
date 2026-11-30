@@ -19,6 +19,7 @@ const privilegedFetch = require('../fetch');
 const RichPresence = require('../rich-presence.js');
 const FileAccessWindow = require('./file-access-window.js');
 const ExtensionDocumentationWindow = require('./extension-documentation.js');
+const DocsWindow = require('./docs');
 const SecurityPromptWindow = require('./security-prompt');
 const {extensionCache} = require('../extension-cache');
 const {inspectUliLock, encryptUliLock, decryptUliLock} = require('../ulilock');
@@ -819,6 +820,12 @@ class EditorWindow extends ProjectRunningWindow {
     }
 
     return super.handleWindowOpen(details);
+  }
+
+  openLink (url) {
+    if (!DocsWindow.tryOpen(url)) {
+      super.openLink(url);
+    }
   }
 
   canExitFullscreenByPressingEscape () {
