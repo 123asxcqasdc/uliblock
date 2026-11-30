@@ -684,7 +684,7 @@ const analyzeProjectResources = async (vm, isRu = false) => {
 
     analysis.recommendations = buildOptimizationRecommendations(analysis, vm, isRu);
     analysis.potentialSavingsBytes = analysis.recommendations.reduce(
-        (acc, rec) => acc + (rec.estimatedSavingsBytes || 0),
+        (acc, rec) => acc + (rec.excludeFromTotalSavings ? 0 : (rec.estimatedSavingsBytes || 0)),
         0
     );
     const cappedSavings = Math.min(sb3TotalBytes, analysis.potentialSavingsBytes);
@@ -815,11 +815,80 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
         }
     }
 
+    // 2b. Bulk unused sounds suggestion when there are multiple unused sounds
+    const allUnusedSounds = sounds.filter(s => s.callsCount === 0 && !s.hasDynamicPlay);
+    const largeUnusedSounds = allUnusedSounds.filter(s => s.rawBytes >= 16 * 1024);
+    if (largeUnusedSounds.length >= 2 || allUnusedSounds.length >= 3) {
+        const unusedByMd5 = new Map();
+        for (const s of allUnusedSounds) {
+            if (!unusedByMd5.has(s.md5ext)) unusedByMd5.set(s.md5ext, []);
+            unusedByMd5.get(s.md5ext).push(s);
+        }
+        let bulkUnusedSavings = 0;
+        for (const group of unusedByMd5.values()) {
+            const sample = group[0];
+            if (group.length >= (sample.shareCount || 1)) {
+                bulkUnusedSavings += sample.compressedBytes;
+            } else {
+                bulkUnusedSavings += Math.round(sample.rawBytes * 0.25 * group.length);
+            }
+        }
+        const bulkTargetCount = new Set(allUnusedSounds.map(s => s.targetId)).size;
+        const bulkUnusedScore = computeValueScore({
+            savingsBytes: Math.max(bulkUnusedSavings, 2048),
+            totalProjectBytes: totalBytes,
+            effort: 'auto',
+            bonus: 18
+        });
+        recs.push({
+            id: 'rec:delete-all-unused-sounds',
+            kind: 'bulk-unused-sounds',
+            category: 'sounds',
+            valueScore: bulkUnusedScore,
+            valueTier: getTierFromScore(bulkUnusedScore),
+            effort: 'auto',
+            estimatedSavingsBytes: bulkUnusedSavings,
+            excludeFromTotalSavings: largeUnusedSounds.length > 0,
+            title: isRu ?
+                `Удалить все неиспользуемые звуки сразу (${allUnusedSounds.length} шт., ~${formatBytes(bulkUnusedSavings, true)})` :
+                `Delete all unused sounds at once (${allUnusedSounds.length} sounds, ~${formatBytes(bulkUnusedSavings, false)})`,
+            description: isRu ?
+                `В ${bulkTargetCount} спрайт(ах) накопилось ${allUnusedSounds.length} неиспользуемых звуков без прямых вызовов в коде. Можно очистить их все в один клик вместо удаления по одному.` :
+                `Found ${allUnusedSounds.length} unused sounds across ${bulkTargetCount} sprite(s) with no block calls. Remove all of them in one click instead of deleting one by one.`,
+            actionHint: isRu ?
+                'Спрайты, где звук выбирается динамически (по переменной или выражению), автоматически исключены для безопасности.' :
+                'Sprites that play sounds dynamically by variable or expression are automatically excluded for safety.',
+            canAutoApply: true,
+            actionType: 'delete-all-unused-sounds',
+            actionLabel: isRu ?
+                `🗑️ Удалить все неиспользуемые (${allUnusedSounds.length})` :
+                `🗑️ Delete all unused (${allUnusedSounds.length})`,
+            payload: {
+                items: allUnusedSounds.map(s => ({
+                    targetId: s.targetId,
+                    soundIndex: s.soundIndex,
+                    soundName: s.name,
+                    md5ext: s.md5ext,
+                    compressedBytes: s.compressedBytes
+                }))
+            }
+        });
+    }
+
     // 3. Heavy uncompressed WAV sounds (> 40 KB) -> 1-click MP3 conversion
     const seenWavMd5 = new Set();
+    const heavyWavSounds = [];
+    const seenAnyWavMd5 = new Set();
+    const allSizableWavSounds = [];
     for (const s of sounds) {
-        if (s.format !== 'wav' || s.rawBytes < 40 * 1024 || seenWavMd5.has(s.md5ext)) continue;
+        if (s.format !== 'wav') continue;
+        if (s.rawBytes >= 8 * 1024 && !seenAnyWavMd5.has(s.md5ext)) {
+            seenAnyWavMd5.add(s.md5ext);
+            allSizableWavSounds.push(s);
+        }
+        if (s.rawBytes < 40 * 1024 || seenWavMd5.has(s.md5ext)) continue;
         seenWavMd5.add(s.md5ext);
+        heavyWavSounds.push(s);
         const estSavings = Math.round(s.compressedBytes * 0.78);
         const score = computeValueScore({
             savingsBytes: estSavings,
@@ -848,6 +917,56 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
             actionType: 'convert-sound-to-mp3',
             actionLabel: isRu ? '🎵 Конвертировать в MP3' : '🎵 Convert to MP3',
             payload: {targetId: s.targetId, soundIndex: s.soundIndex, soundName: s.name, md5ext: s.md5ext}
+        });
+    }
+
+    // 3b. Bulk WAV -> MP3 compression when multiple heavy WAV sounds exist
+    const allSizableWavCompressed = allSizableWavSounds.reduce((acc, s) => acc + s.compressedBytes, 0);
+    const bulkWavSounds = heavyWavSounds.length >= 2 ?
+        heavyWavSounds :
+        (allSizableWavSounds.length >= 3 && allSizableWavCompressed >= 60 * 1024 ? allSizableWavSounds : []);
+    if (bulkWavSounds.length >= 2) {
+        const bulkWavMd5Set = new Set(bulkWavSounds.map(s => s.md5ext));
+        const bulkWavCompressed = bulkWavSounds.reduce((acc, s) => acc + s.compressedBytes, 0);
+        const bulkWavEstSavings = Math.round(bulkWavCompressed * 0.78);
+        const totalAffectedEntries = sounds.filter(s => bulkWavMd5Set.has(s.md5ext)).length;
+        const bulkWavScore = computeValueScore({
+            savingsBytes: bulkWavEstSavings,
+            totalProjectBytes: totalBytes,
+            effort: 'auto',
+            bonus: 16
+        });
+        recs.push({
+            id: 'rec:convert-all-wav-to-mp3',
+            kind: 'bulk-heavy-wav-sounds',
+            category: 'sounds',
+            valueScore: bulkWavScore,
+            valueTier: getTierFromScore(bulkWavScore),
+            effort: 'auto',
+            estimatedSavingsBytes: bulkWavEstSavings,
+            excludeFromTotalSavings: heavyWavSounds.length > 0,
+            title: isRu ?
+                `Сжать все тяжёлые WAV-звуки в MP3 сразу (${bulkWavSounds.length} шт., ${formatBytes(bulkWavCompressed, true)})` :
+                `Compress all heavy WAV sounds to MP3 at once (${bulkWavSounds.length} sounds, ${formatBytes(bulkWavCompressed, false)})`,
+            description: isRu ?
+                `В проекте найдено ${bulkWavSounds.length} тяжёлых несжатых WAV-звуков${totalAffectedEntries > bulkWavSounds.length ? ` (${totalAffectedEntries} записей в спрайтах)` : ''}. Массовое сжатие в MP3 (128 кбит/с) перекодирует их все за один раз без поломки блоков.` :
+                `Found ${bulkWavSounds.length} heavy uncompressed WAV sounds${totalAffectedEntries > bulkWavSounds.length ? ` (${totalAffectedEntries} sprite entries)` : ''}. Bulk-encoding to MP3 (128 kbps) compresses all of them at once without breaking any blocks.`,
+            actionHint: isRu ?
+                'Нажмите «Сжать все в MP3», чтобы сразу сжать все тяжёлые WAV-звуки проекта.' :
+                'Click "Compress all to MP3" to encode every heavy WAV sound in the project at once.',
+            canAutoApply: true,
+            actionType: 'convert-all-sounds-to-mp3',
+            actionLabel: isRu ?
+                `🎵 Сжать все в MP3 (${bulkWavSounds.length})` :
+                `🎵 Compress all to MP3 (${bulkWavSounds.length})`,
+            payload: {
+                items: bulkWavSounds.map(s => ({
+                    targetId: s.targetId,
+                    soundIndex: s.soundIndex,
+                    soundName: s.name,
+                    md5ext: s.md5ext
+                }))
+            }
         });
     }
 
@@ -2053,9 +2172,11 @@ const convertSoundToMp3 = async (vm, targetId, soundIndex, options = {}) => {
         }
     }
 
-    if (typeof vm.runtime.emitProjectChanged === 'function') vm.runtime.emitProjectChanged();
-    if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
-    if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+    if (!options.skipEmit) {
+        if (typeof vm.runtime.emitProjectChanged === 'function') vm.runtime.emitProjectChanged();
+        if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
+        if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+    }
 
     return {
         converted: updatedCount > 0,
@@ -2065,6 +2186,178 @@ const convertSoundToMp3 = async (vm, targetId, soundIndex, options = {}) => {
         savedBytes: Math.max(0, rawBytes.length - encoded.mp3Bytes.length),
         newMd5
     };
+};
+
+const convertAllWavSoundsToMp3 = async (vm, items = null, options = {}) => {
+    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets)) {
+        throw new Error('Runtime is unavailable');
+    }
+
+    const candidates = [];
+    const seenMd5 = new Set();
+
+    if (Array.isArray(items) && items.length > 0) {
+        for (const item of items) {
+            if (!item || !item.targetId) continue;
+            const t = vm.runtime.getTargetById(item.targetId);
+            const list = (t && t.sprite && Array.isArray(t.sprite.sounds)) ? t.sprite.sounds : [];
+            let sIdx = Number.isInteger(item.soundIndex) ? item.soundIndex : -1;
+            let sObj = sIdx >= 0 && sIdx < list.length ? list[sIdx] : null;
+            if (item.md5ext && (!sObj || (sObj.md5 || `${sObj.assetId}.${sObj.dataFormat || 'wav'}`) !== item.md5ext)) {
+                sIdx = list.findIndex(s => s && (s.md5 || `${s.assetId}.${s.dataFormat || 'wav'}`) === item.md5ext);
+                sObj = sIdx >= 0 ? list[sIdx] : null;
+            }
+            if (!sObj) continue;
+            const fmt = String(sObj.dataFormat || 'wav').toLowerCase();
+            if (fmt !== 'wav') continue;
+            const md5ext = sObj.md5 || `${sObj.assetId}.${fmt}`;
+            if (seenMd5.has(md5ext)) continue;
+            seenMd5.add(md5ext);
+            candidates.push({targetId: item.targetId, soundIndex: sIdx, md5ext, name: sObj.name || item.soundName || ''});
+        }
+    } else {
+        const targets = vm.runtime.targets.filter(t => t && t.isOriginal);
+        for (const t of targets) {
+            const list = (t.sprite && Array.isArray(t.sprite.sounds)) ? t.sprite.sounds : [];
+            for (let sIdx = 0; sIdx < list.length; sIdx++) {
+                const sObj = list[sIdx];
+                if (!sObj) continue;
+                const fmt = String(sObj.dataFormat || 'wav').toLowerCase();
+                if (fmt !== 'wav') continue;
+                const md5ext = sObj.md5 || `${sObj.assetId}.${fmt}`;
+                if (seenMd5.has(md5ext)) continue;
+                seenMd5.add(md5ext);
+                candidates.push({targetId: t.id, soundIndex: sIdx, md5ext, name: sObj.name || ''});
+            }
+        }
+    }
+
+    let convertedCount = 0;
+    let updatedEntries = 0;
+    let failedCount = 0;
+    let beforeBytes = 0;
+    let afterBytes = 0;
+    let firstError = null;
+    const total = candidates.length;
+
+    try {
+        for (let i = 0; i < candidates.length; i++) {
+            const c = candidates[i];
+            if (typeof options.onProgress === 'function') {
+                options.onProgress({done: i, total, currentName: c.name});
+            }
+            try {
+                // Re-resolve index in case sound list changed
+                const t = vm.runtime.getTargetById(c.targetId);
+                const list = (t && t.sprite && Array.isArray(t.sprite.sounds)) ? t.sprite.sounds : [];
+                let sIdx = c.soundIndex;
+                const current = sIdx >= 0 && sIdx < list.length ? list[sIdx] : null;
+                if (!current || (current.md5 || `${current.assetId}.${current.dataFormat || 'wav'}`) !== c.md5ext) {
+                    sIdx = list.findIndex(s => s && (s.md5 || `${s.assetId}.${s.dataFormat || 'wav'}`) === c.md5ext);
+                }
+                if (sIdx < 0) continue;
+                const targetSound = list[sIdx];
+                if (String(targetSound.dataFormat || 'wav').toLowerCase() !== 'wav') continue;
+
+                const res = await convertSoundToMp3(vm, c.targetId, sIdx, {
+                    kbps: options.kbps || 128,
+                    skipEmit: true
+                });
+                if (res && res.converted) {
+                    convertedCount++;
+                    updatedEntries += res.updatedCount || 1;
+                    beforeBytes += res.beforeBytes || 0;
+                    afterBytes += res.afterBytes || 0;
+                }
+            } catch (err) {
+                failedCount++;
+                if (!firstError) firstError = err;
+            }
+            if (i + 1 < candidates.length) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
+        }
+    } finally {
+        if (convertedCount > 0) {
+            if (typeof vm.runtime.emitProjectChanged === 'function') vm.runtime.emitProjectChanged();
+            if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
+            if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+        }
+    }
+
+    if (convertedCount === 0 && firstError) {
+        throw firstError;
+    }
+
+    return {
+        convertedCount,
+        updatedEntries,
+        failedCount,
+        beforeBytes,
+        afterBytes,
+        savedBytes: Math.max(0, beforeBytes - afterBytes)
+    };
+};
+
+const deleteAllUnusedSounds = (vm, items = []) => {
+    if (!vm || !vm.runtime || !Array.isArray(items) || items.length === 0) {
+        return {deletedCount: 0, targetCount: 0};
+    }
+
+    const byTarget = new Map();
+    for (const item of items) {
+        if (!item || !item.targetId || !Number.isInteger(item.soundIndex)) continue;
+        if (!byTarget.has(item.targetId)) byTarget.set(item.targetId, new Map());
+        const idxMap = byTarget.get(item.targetId);
+        if (!idxMap.has(item.soundIndex)) {
+            idxMap.set(item.soundIndex, item);
+        }
+    }
+
+    const prevId = vm.editingTarget ? vm.editingTarget.id : null;
+    let deletedCount = 0;
+    let targetCount = 0;
+
+    try {
+        for (const [targetId, idxMap] of byTarget.entries()) {
+            const target = vm.runtime.getTargetById(targetId);
+            const sounds = (target && target.sprite && Array.isArray(target.sprite.sounds)) ?
+                target.sprite.sounds :
+                null;
+            if (!target || !sounds) continue;
+
+            const sortedDesc = Array.from(idxMap.keys()).sort((a, b) => b - a);
+            let targetDeleted = 0;
+            if (typeof vm.setEditingTarget === 'function' && typeof vm.deleteSound === 'function') {
+                vm.setEditingTarget(targetId);
+                for (const sIdx of sortedDesc) {
+                    if (sIdx < 0 || sIdx >= target.sprite.sounds.length) continue;
+                    vm.deleteSound(sIdx);
+                    deletedCount++;
+                    targetDeleted++;
+                }
+            } else if (typeof target.deleteSound === 'function') {
+                for (const sIdx of sortedDesc) {
+                    if (sIdx < 0 || sIdx >= target.sprite.sounds.length) continue;
+                    target.deleteSound(sIdx);
+                    deletedCount++;
+                    targetDeleted++;
+                }
+            }
+            if (targetDeleted > 0) targetCount++;
+        }
+    } finally {
+        if (prevId && vm.runtime.getTargetById(prevId) && typeof vm.setEditingTarget === 'function') {
+            vm.setEditingTarget(prevId);
+        }
+        if (deletedCount > 0) {
+            if (typeof vm.runtime.emitProjectChanged === 'function') vm.runtime.emitProjectChanged();
+            if (typeof vm.emitTargetsUpdate === 'function') vm.emitTargetsUpdate();
+            if (typeof vm.refreshWorkspace === 'function') vm.refreshWorkspace();
+        }
+    }
+
+    return {deletedCount, targetCount};
 };
 
 const applyRecommendationAction = async ({
@@ -2099,6 +2392,11 @@ const applyRecommendationAction = async ({
         return {applied: true, navigated: false};
     }
 
+    if (actionType === 'delete-all-unused-sounds') {
+        const res = deleteAllUnusedSounds(vm, payload && payload.items);
+        return {applied: res.deletedCount > 0, navigated: false, result: res};
+    }
+
     if (actionType === 'clear-initial-value' || actionType === 'delete-unused-variable') {
         const target = vm.runtime.getTargetById(payload.targetId);
         const variable = target && target.variables ? target.variables[payload.varId] : null;
@@ -2127,6 +2425,11 @@ const applyRecommendationAction = async ({
     if (actionType === 'convert-sound-to-mp3') {
         const res = await convertSoundToMp3(vm, payload.targetId, payload.soundIndex);
         return {applied: Boolean(res.converted), navigated: false, result: res};
+    }
+
+    if (actionType === 'convert-all-sounds-to-mp3') {
+        const res = await convertAllWavSoundsToMp3(vm, payload && payload.items);
+        return {applied: res.convertedCount > 0, navigated: false, result: res};
     }
 
     if (actionType === 'goto-costume') {
@@ -2168,6 +2471,8 @@ export {
     inspectExtensionUsage,
     removeExtensionFromProject,
     convertSoundToMp3,
+    convertAllWavSoundsToMp3,
+    deleteAllUnusedSounds,
     analyzeProjectResources,
     buildOptimizationRecommendations,
     applyRecommendationAction
