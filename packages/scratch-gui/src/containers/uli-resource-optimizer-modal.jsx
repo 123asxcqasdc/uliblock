@@ -10,7 +10,9 @@ import {activateTab} from '../reducers/editor-tab';
 import {
     analyzeProjectResources,
     applyRecommendationAction,
+    convertAllWavSoundsToMp3,
     convertSoundToMp3,
+    deleteAllUnusedSounds,
     formatBytes,
     inspectExtensionUsage,
     removeExtensionFromProject
@@ -42,6 +44,8 @@ class UliResourceOptimizerModal extends React.Component {
         this.handleTogglePreserveScripts = this.handleTogglePreserveScripts.bind(this);
         this.handleConfirmRemoveExtension = this.handleConfirmRemoveExtension.bind(this);
         this.handleConvertSoundToMp3 = this.handleConvertSoundToMp3.bind(this);
+        this.handleConvertAllWavToMp3 = this.handleConvertAllWavToMp3.bind(this);
+        this.handleDeleteAllUnusedSounds = this.handleDeleteAllUnusedSounds.bind(this);
         this.handleNavigateToTargetCode = this.handleNavigateToTargetCode.bind(this);
         this.handleNavigateItem = this.handleNavigateItem.bind(this);
     }
@@ -192,6 +196,73 @@ class UliResourceOptimizerModal extends React.Component {
         }
     }
 
+    formatBulkMp3Status (res, isRu) {
+        const failNote = res.failedCount > 0 ?
+            (isRu ? ` (ошибок: ${res.failedCount})` : ` (${res.failedCount} failed)`) :
+            '';
+        return isRu ?
+            `Сжато звуков в MP3: ${res.convertedCount} (${formatBytes(res.beforeBytes, true)} → ${formatBytes(res.afterBytes, true)}, сэкономлено ${formatBytes(res.savedBytes, true)})${failNote}.` :
+            `Compressed ${res.convertedCount} sound(s) to MP3 (${formatBytes(res.beforeBytes, false)} → ${formatBytes(res.afterBytes, false)}, saved ${formatBytes(res.savedBytes, false)})${failNote}.`;
+    }
+
+    formatBulkUnusedSoundsStatus (res, isRu) {
+        return isRu ?
+            `Удалено неиспользуемых звуков: ${res.deletedCount} (в ${res.targetCount} спрайтах).` :
+            `Deleted ${res.deletedCount} unused sound(s) across ${res.targetCount} sprite(s).`;
+    }
+
+    async handleConvertAllWavToMp3 (items) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        const isRu = this.isRu();
+        this.setState({
+            busyActionId: 'bulk-mp3',
+            statusMessage: '',
+            errorMessage: ''
+        });
+        try {
+            const res = await convertAllWavSoundsToMp3(this.props.vm, items);
+            const analysis = await analyzeProjectResources(this.props.vm, isRu);
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                analysis,
+                statusMessage: this.formatBulkMp3Status(res, isRu)
+            });
+        } catch (err) {
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                errorMessage: err && err.message ? err.message : String(err)
+            });
+        }
+    }
+
+    async handleDeleteAllUnusedSounds (items) {
+        if (!Array.isArray(items) || items.length === 0) return;
+        const isRu = this.isRu();
+        this.setState({
+            busyActionId: 'bulk-delete-unused-sounds',
+            statusMessage: '',
+            errorMessage: ''
+        });
+        try {
+            const res = deleteAllUnusedSounds(this.props.vm, items);
+            const analysis = await analyzeProjectResources(this.props.vm, isRu);
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                analysis,
+                statusMessage: this.formatBulkUnusedSoundsStatus(res, isRu)
+            });
+        } catch (err) {
+            if (!this.mounted) return;
+            this.setState({
+                busyActionId: '',
+                errorMessage: err && err.message ? err.message : String(err)
+            });
+        }
+    }
+
     handleNavigateToTargetCode (targetId) {
         const vm = this.props.vm;
         if (!vm || !targetId) return;
@@ -222,17 +293,22 @@ class UliResourceOptimizerModal extends React.Component {
             if (res.applied) {
                 const analysis = await analyzeProjectResources(this.props.vm, isRu);
                 if (!this.mounted) return;
-                const mp3Res = rec.actionType === 'convert-sound-to-mp3' ? res.result : null;
+                let statusMessage = isRu ?
+                    `Готово! Применена оптимизация: ${rec.title}` :
+                    `Done! Applied optimization: ${rec.title}`;
+                if (rec.actionType === 'convert-sound-to-mp3' && res.result) {
+                    statusMessage = isRu ?
+                        `Звук переконвертирован в MP3: ${formatBytes(res.result.beforeBytes, true)} → ${formatBytes(res.result.afterBytes, true)} (экономия ${formatBytes(res.result.savedBytes, true)}).` :
+                        `Converted to MP3: ${formatBytes(res.result.beforeBytes, false)} → ${formatBytes(res.result.afterBytes, false)} (saved ${formatBytes(res.result.savedBytes, false)}).`;
+                } else if (rec.actionType === 'convert-all-sounds-to-mp3' && res.result) {
+                    statusMessage = this.formatBulkMp3Status(res.result, isRu);
+                } else if (rec.actionType === 'delete-all-unused-sounds' && res.result) {
+                    statusMessage = this.formatBulkUnusedSoundsStatus(res.result, isRu);
+                }
                 this.setState({
                     busyActionId: '',
                     analysis,
-                    statusMessage: mp3Res ?
-                        (isRu ?
-                            `Звук переконвертирован в MP3: ${formatBytes(mp3Res.beforeBytes, true)} → ${formatBytes(mp3Res.afterBytes, true)} (экономия ${formatBytes(mp3Res.savedBytes, true)}).` :
-                            `Converted to MP3: ${formatBytes(mp3Res.beforeBytes, false)} → ${formatBytes(mp3Res.afterBytes, false)} (saved ${formatBytes(mp3Res.savedBytes, false)}).`) :
-                        (isRu ?
-                            `Готово! Применена оптимизация: ${rec.title}` :
-                            `Done! Applied optimization: ${rec.title}`)
+                    statusMessage
                 });
             } else {
                 if (!this.mounted) return;
@@ -284,7 +360,9 @@ class UliResourceOptimizerModal extends React.Component {
                 onClose={this.props.onClose}
                 onCloseExtensionInspector={this.handleCloseExtensionInspector}
                 onConfirmRemoveExtension={this.handleConfirmRemoveExtension}
+                onConvertAllWavToMp3={this.handleConvertAllWavToMp3}
                 onConvertSoundToMp3={this.handleConvertSoundToMp3}
+                onDeleteAllUnusedSounds={this.handleDeleteAllUnusedSounds}
                 onInspectExtension={this.handleInspectExtension}
                 onNavigateItem={this.handleNavigateItem}
                 onNavigateToTargetCode={this.handleNavigateToTargetCode}

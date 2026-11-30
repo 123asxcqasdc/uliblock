@@ -63,7 +63,9 @@ const ResourceOptimizerModalComponent = ({
     onRefreshExtensionInspector,
     onTogglePreserveScripts,
     onConfirmRemoveExtension,
+    onConvertAllWavToMp3,
     onConvertSoundToMp3,
+    onDeleteAllUnusedSounds,
     onNavigateToTargetCode,
     onNavigateItem,
     onClose
@@ -82,6 +84,23 @@ const ResourceOptimizerModalComponent = ({
     const activeCatKey = selectedCategory === 'all' ? 'costumes' : selectedCategory;
     const activeItems = (analysis && analysis.itemsByCategory && analysis.itemsByCategory[activeCatKey]) || [];
     const maxItemBytes = activeItems.length > 0 ? Math.max(1, activeItems[0].rawBytes || 1) : 1;
+
+    const uniqueWavItems = [];
+    const unusedSoundItems = [];
+    if (activeCatKey === 'sounds' && activeItems.length > 0) {
+        const seenWav = new Set();
+        for (const s of activeItems) {
+            if (s.format === 'wav' && !seenWav.has(s.md5ext)) {
+                seenWav.add(s.md5ext);
+                uniqueWavItems.push(s);
+            }
+            if (s.callsCount === 0 && !s.hasDynamicPlay) {
+                unusedSoundItems.push(s);
+            }
+        }
+    }
+    const heavyWavItems = uniqueWavItems.filter(s => s.rawBytes >= 40 * 1024);
+    const bulkWavCandidates = heavyWavItems.length >= 2 ? heavyWavItems : uniqueWavItems;
 
     const getCatLabel = key => {
         const m = CATEGORY_META[key];
@@ -538,12 +557,51 @@ const ResourceOptimizerModalComponent = ({
                         })}
                     </div>
                 ) : (
-                    <div className={styles.listScroll}>
-                        {activeItems.length === 0 ? (
-                            <div className={styles.emptyState}>
-                                {isRu ? 'В этой категории пока нет ресурсов.' : 'No resources in this category.'}
+                    <React.Fragment>
+                        {activeCatKey === 'sounds' &&
+                        (bulkWavCandidates.length >= 2 || unusedSoundItems.length >= 2) ? (
+                            <div className={styles.bulkSoundsBar}>
+                                <span className={styles.bulkSoundsInfo}>
+                                    {isRu ? '⚡ Массовые действия со звуками:' : '⚡ Bulk sound actions:'}
+                                </span>
+                                <div className={styles.bulkSoundsActions}>
+                                    {bulkWavCandidates.length >= 2 ? (
+                                        <button
+                                            className={styles.actionBtn}
+                                            disabled={Boolean(busyActionId)}
+                                            type="button"
+                                            onClick={() => onConvertAllWavToMp3(bulkWavCandidates)}
+                                        >
+                                            {busyActionId === 'bulk-mp3' ?
+                                                (isRu ? 'Сжимаем в MP3...' : 'Compressing...') :
+                                                (isRu ?
+                                                    `🎵 Сжать все WAV в MP3 (${bulkWavCandidates.length})` :
+                                                    `🎵 Compress all WAV to MP3 (${bulkWavCandidates.length})`)}
+                                        </button>
+                                    ) : null}
+                                    {unusedSoundItems.length >= 2 ? (
+                                        <button
+                                            className={styles.dangerBtn}
+                                            disabled={Boolean(busyActionId)}
+                                            type="button"
+                                            onClick={() => onDeleteAllUnusedSounds(unusedSoundItems)}
+                                        >
+                                            {busyActionId === 'bulk-delete-unused-sounds' ?
+                                                (isRu ? 'Удаляем...' : 'Deleting...') :
+                                                (isRu ?
+                                                    `🗑️ Удалить все неиспользуемые (${unusedSoundItems.length})` :
+                                                    `🗑️ Delete all unused (${unusedSoundItems.length})`)}
+                                        </button>
+                                    ) : null}
+                                </div>
                             </div>
-                        ) : activeItems.map(item => {
+                        ) : null}
+                        <div className={styles.listScroll}>
+                            {activeItems.length === 0 ? (
+                                <div className={styles.emptyState}>
+                                    {isRu ? 'В этой категории пока нет ресурсов.' : 'No resources in this category.'}
+                                </div>
+                            ) : activeItems.map(item => {
                             const fillPct = Math.max(3, Math.min(100, ((item.rawBytes || 0) / maxItemBytes) * 100));
                             const canJump = item.category === 'costumes' || item.category === 'sounds' || item.category === 'code';
                             return (
@@ -620,7 +678,8 @@ const ResourceOptimizerModalComponent = ({
                                 </div>
                             );
                         })}
-                    </div>
+                        </div>
+                    </React.Fragment>
                 )}
                     </React.Fragment>
                 )}
@@ -656,7 +715,9 @@ ResourceOptimizerModalComponent.propTypes = {
     onClose: PropTypes.func.isRequired,
     onCloseExtensionInspector: PropTypes.func.isRequired,
     onConfirmRemoveExtension: PropTypes.func.isRequired,
+    onConvertAllWavToMp3: PropTypes.func.isRequired,
     onConvertSoundToMp3: PropTypes.func.isRequired,
+    onDeleteAllUnusedSounds: PropTypes.func.isRequired,
     onInspectExtension: PropTypes.func.isRequired,
     onNavigateItem: PropTypes.func.isRequired,
     onNavigateToTargetCode: PropTypes.func.isRequired,

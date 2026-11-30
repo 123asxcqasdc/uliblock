@@ -193,6 +193,14 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.3 — Массовое сжатие WAV-звуков в MP3 и очистка неиспользуемых звуков
+
+- **Ресурс-оптимизатор (`Файл → 📊 Ресурс-оптимизатор...`)**:
+  - `packages/scratch-gui/src/lib/uli-resource-optimizer.js`, `containers/uli-resource-optimizer-modal.jsx`, `components/uli-resource-optimizer/resource-optimizer-modal.{jsx,css}`:
+    - Когда в проекте много тяжёлых `WAV`-звуков (≥ 2 тяжёлых или ≥ 3 заметных от 60 КБ суммарно), оптимизатор сразу предлагает **сжать все WAV в MP3 (128 кбит/с) в 1 клик** (`convertAllWavSoundsToMp3`).
+    - Когда в проекте накопилось много неиспользуемых звуков (≥ 2 от 16 КБ или ≥ 3 в целом), появляется рекомендация **удалить все неиспользуемые звуки сразу** (`deleteAllUnusedSounds`) с автоматической защитой спрайтов, где звук выбирается динамически, и без двойного учёта экономии.
+    - Во вкладке **«Все ресурсы по категориям → 🔊 Звуки»** добавлена быстрая панель массовых действий **«🎵 Сжать все WAV в MP3»** и **«🗑️ Удалить все неиспользуемые»**.
+
 ## v1.9.2 — Конвертация тяжёлых WAV-звуков в MP3 в 1 клик
 
 - **Ресурс-оптимизатор (`Файл → 📊 Ресурс-оптимизатор...`)**:
