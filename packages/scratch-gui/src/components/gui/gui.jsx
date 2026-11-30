@@ -48,6 +48,7 @@ import {STAGE_SIZE_MODES, FIXED_WIDTH, UNCONSTRAINED_NON_STAGE_WIDTH} from '../.
 import {resolveStageSize} from '../../lib/screen-utils';
 import {Theme} from '../../lib/themes';
 import {playEditorIntro, cancelEditorIntro} from '../../lib/uli-editor-intro';
+import {isUliReducedMotion} from '../../lib/uli-animations';
 import {setRightPaneCollapsed} from '../../reducers/stage-size';
 
 import {isRendererSupported, isBrowserSupported} from '../../lib/tw-environment-support-prober';
@@ -84,11 +85,7 @@ const LOADER_EXIT_DURATION_MS = 480;
 const RIGHT_PANE_ANIM_DURATION_MS = 300;
 const RIGHT_PANE_ANIM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+const isReducedMotion = isUliReducedMotion;
 
 const emitWindowResize = () => {
     if (typeof window !== 'undefined') {
@@ -175,6 +172,12 @@ class GUIComponent extends React.Component {
                 activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
             });
         } else if (wasBusy && !isBusy) {
+            if (isReducedMotion()) {
+                // eslint-disable-next-line react/no-did-update-set-state
+                this.setState({loaderExiting: false});
+                this.hasPlayedInitialIntro = true;
+                return;
+            }
             const msgId = prevProps.isCreating ? 'gui.loader.creating' : 'gui.loader.headline';
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({

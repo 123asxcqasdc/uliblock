@@ -261,3 +261,19 @@
         animation: none;
     }
 }
+
+:global(.uli-no-animations) .visibility-slider,
+:global(.uli-no-animations) .visibility-button,
+:global(.uli-no-animations) .visibility-icon-wrap,
+:global(.uli-no-animations) .visibility-icon-wrap img {
+    transition: none;
+}
+
+:global(.uli-no-animations) .visibility-button:active .visibility-icon-wrap {
+    transform: none;
+}
+
+:global(.uli-no-animations) .visibility-icon-show-pulse,
+:global(.uli-no-animations) .visibility-icon-hide-pulse {
+    animation: none;
+}

@@ -8,6 +8,7 @@ import {MenuSection} from '../menu/menu.jsx';
 import MenuLabel from './tw-menu-label.jsx';
 import TWAccentThemeMenu from './tw-theme-accent.jsx';
 import UliThemeEditorMenuItem from './uli-theme-editor-menu-item.jsx';
+import UliAnimationsMenuItem from './uli-animations-menu-item.jsx';
 import TWGuiThemeMenu from './tw-theme-gui.jsx';
 import TWBlocksThemeMenu from './tw-theme-blocks.jsx';
 import TWDesktopSettings from './tw-desktop-settings.jsx';
@@ -72,6 +73,7 @@ const SettingsMenu = ({
                         <UliThemeEditorMenuItem />
                     </React.Fragment>
                 )}
+                <UliAnimationsMenuItem />
                 {onClickDesktopSettings && <TWDesktopSettings onClick={onClickDesktopSettings} />}
                 {onClickDevTools && (
                     <MenuItem onClick={onClickDevTools}>

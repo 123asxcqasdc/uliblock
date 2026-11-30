@@ -23,6 +23,12 @@ $header-height: calc($stage-menu-height - 2px);
     transition: all 0.25s ease;
 }
 
+:global(.uli-no-animations) .stage-selector,
+:global(.uli-no-animations) .header,
+:global(.uli-no-animations) .header-title {
+    transition: none;
+}
+
 .stage-selector.is-selected {
     border-top-left-radius: .625rem;
     border-top-right-radius: .625rem;

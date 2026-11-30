@@ -1,11 +1,8 @@
 import {installUliDustBlocks} from './uli-dust-blocks';
 import {installUliSmoothZoom} from './uli-smooth-zoom';
+import {isUliReducedMotion} from './uli-animations';
 
-const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+const isReducedMotion = isUliReducedMotion;
 
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 

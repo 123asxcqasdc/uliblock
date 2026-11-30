@@ -1,8 +1,6 @@
-const isReducedMotion = () => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+import {isUliReducedMotion} from './uli-animations';
+
+const isReducedMotion = isUliReducedMotion;
 
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 

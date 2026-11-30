@@ -12,6 +12,7 @@ import {injectIntl, intlShape, defineMessages, FormattedMessage} from 'react-int
 
 import {STAGE_DISPLAY_SIZES} from '../../lib/layout-constants.js';
 import {isWideLocale} from '../../lib/locale-utils.js';
+import {isUliReducedMotion} from '../../lib/uli-animations.js';
 
 import styles from './sprite-info.css';
 
@@ -77,6 +78,11 @@ class SpriteInfo extends React.Component {
     triggerVisibilityPulse (kind) {
         if (this.pulseTimer) {
             clearTimeout(this.pulseTimer);
+            this.pulseTimer = null;
+        }
+        if (isUliReducedMotion()) {
+            this.setState({visibilityPulse: null});
+            return;
         }
         this.setState(prev => ({
             visibilityPulse: kind,

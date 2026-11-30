@@ -318,6 +318,17 @@
     }
 }
 
+:global(.uli-no-animations) .stage-and-target-animating,
+:global(.uli-no-animations) .stage-and-target-inner,
+:global(.uli-no-animations) .expand-right-pane-button {
+    transition: none;
+    animation: none;
+}
+
+:global(.uli-no-animations) .expand-right-pane-button:active {
+    transform: none;
+}
+
 .target-wrapper {
     display: flex;
     flex-grow: 1;
