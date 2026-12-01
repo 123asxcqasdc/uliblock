@@ -31,9 +31,11 @@ const {translate} = require('./l10n');
 const {getPlatform} = require('./platform');
 const settings = require('./settings');
 
-// Ask GarboMuffin for changes
+// Dedicated UliBlock Discord Application ID (if configured via env var).
+// Upstream TurboWarp's ID (1243008354037665813) must not be reused so Discord
+// does not display UliBlock as "TurboWarp Desktop".
 // https://discord.com/developers/applications
-const APPLICATION_ID = '1243008354037665813';
+const APPLICATION_ID = process.env.ULIBLOCK_DISCORD_APP_ID || '';
 const LARGE_IMAGE_NAME = 'icon';
 
 const OP_HANDSHAKE = 0;
@@ -187,6 +189,9 @@ class RichPresence {
   }
 
   isAvailable () {
+    if (!APPLICATION_ID) {
+      return false;
+    }
     // In the Mac App Store, our tmpdir is ~/Library/Containers/org.turbowarp.desktop/Data/tmp/
     //    while the IPC file is /var/folders/.../.../T/discord-ipc-#
     // In the Linux Snap Store, our tmpdir is /run/user/.../snap.turbowarp-desktop/

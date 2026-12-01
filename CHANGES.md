@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.10.0 — Исправление Discord Rich Presence и умная проверка ассетов при обновлении
+
+- **Discord Rich Presence (`src-main/rich-presence.js`)**:
+  - Убран унаследованный от upstream TurboWarp `APPLICATION_ID` (`1243008354037665813`), из-за которого Discord отображал запущенный UliBlock как «TurboWarp Desktop» с красной иконкой TurboWarp.
+  - Без заданного отдельного ID (`ULIBLOCK_DISCORD_APP_ID`) Rich Presence больше не отправляется от имени TurboWarp Desktop, а в настройках настольного приложения корректно помечается как недоступный.
+- **Проверка готовности сборок при автообновлении (`src-main/update-checker.js`)**:
+  - Перед показом окна обновления проверяется наличие готовых ассетов у релиза (включая установщик/AppImage для текущей ОС и архитектуры через GitHub API и резервный `HEAD`/`expanded_assets`-чекер).
+  - Если новая версия только создана на GitHub и её бинарники ещё собираются на CI (ассетов ещё нет), окно обновления больше не показывается преждевременно.
+
 ## v1.9.6 — Выбор шрифта интерфейса и блоков в Редакторе тем
 
 - **Редактор тем UliBlock (`packages/scratch-gui/src/lib/themes/uli-custom-themes.js`, `components/uli-theme-editor/theme-editor-modal.{jsx,css}`, `containers/uli-theme-editor-modal.jsx`)**:
