@@ -77,6 +77,10 @@ const FILE_SCHEMES = {
     root: path.resolve(__dirname, '../src-renderer/security-prompt'),
     csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
   },
+  'tw-serial-port-picker': {
+    root: path.resolve(__dirname, '../src-renderer/serial-port-picker'),
+    csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
+  },
   'tw-file-access': {
     root: path.resolve(__dirname, '../src-renderer/file-access'),
     csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"

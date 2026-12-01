@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        --bg: #f6faf6;
+        --surface: #ffffff;
+        --surface-hover: #eef8ee;
+        --surface-selected: #e2f5e4;
+        --border: rgba(0, 0, 0, 0.14);
+        --text: #182218;
+        --muted: #5a6a5a;
+        --accent: #22a630;
+        --accent-hover: #1b8b27;
+        --btn-bg: #e9eee9;
+        --btn-hover: #dce4dc;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        color: var(--text);
+        background-color: var(--bg);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121712;
+          --surface: #1b221b;
+          --surface-hover: #222e22;
+          --surface-selected: #1b381f;
+          --border: rgba(255, 255, 255, 0.14);
+          --text: #eef4ee;
+          --muted: #9eb09e;
+          --btn-bg: #262e26;
+          --btn-hover: #303a30;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 16px 18px;
+        gap: 12px;
+      }
+
+      .header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .title {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .subtitle {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .port-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 2px;
+      }
+
+      .port-item {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        transition: background-color 0.12s ease, border-color 0.12s ease;
+      }
+
+      .port-item:hover {
+        background: var(--surface-hover);
+      }
+
+      .port-item.selected {
+        background: var(--surface-selected);
+        border-color: var(--accent);
+      }
+
+      .port-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        background: rgba(34, 166, 48, 0.14);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .port-info {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .port-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .port-meta {
+        font-size: 11.5px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .empty-state {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px 16px;
+        border: 1.5px dashed var(--border);
+        border-radius: 10px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+        gap: 6px;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 4px;
+      }
+
+      .btn {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--btn-bg);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--btn-hover);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+
+      .btn:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1 class="title" id="title"></h1>
+      <p class="subtitle" id="subtitle"></p>
+    </div>
+
+    <div class="port-list" id="port-list" role="listbox"></div>
+
+    <div class="footer">
+      <button type="button" class="btn" id="cancel-btn"></button>
+      <button type="button" class="btn btn-primary" id="connect-btn" disabled></button>
+    </div>
+
+    <script>
+      const {locale, ports: initialPorts} = SerialPortPickerPreload.init();
+      const isRu = String(locale || '').toLowerCase().startsWith('ru');
+      document.documentElement.lang = locale || 'en';
+
+      const titleEl = document.getElementById('title');
+      const subtitleEl = document.getElementById('subtitle');
+      const listEl = document.getElementById('port-list');
+      const cancelBtn = document.getElementById('cancel-btn');
+      const connectBtn = document.getElementById('connect-btn');
+
+      titleEl.textContent = isRu ? 'Подключение последовательного порта' : 'Connect to Serial Port';
+      subtitleEl.textContent = isRu ?
+        'Выберите устройство (Arduino, ESP32, микроконтроллер или COM-порт) для доступа по Web Serial.' :
+        'Select a serial device or COM port to grant Web Serial access.';
+      cancelBtn.textContent = isRu ? 'Отмена' : 'Cancel';
+      connectBtn.textContent = isRu ? 'Подключить' : 'Connect';
+
+      let ports = Array.isArray(initialPorts) ? initialPorts : [];
+      let selectedPortId = ports[0] ? ports[0].portId : '';
+
+      const formatMeta = (port) => {
+        const parts = [];
+        if (port.portName && port.portName !== port.displayName) {
+          parts.push(port.portName);
+        }
+        if (port.vendorId || port.productId) {
+          const vid = (port.vendorId || '????').toUpperCase();
+          const pid = (port.productId || '????').toUpperCase();
+          parts.push(`USB ${vid}:${pid}`);
+        }
+        if (port.serialNumber) {
+          parts.push(`S/N: ${port.serialNumber}`);
+        }
+        if (parts.length === 0 && port.usbDriverName) {
+          parts.push(port.usbDriverName);
+        }
+        return parts.join(' · ') || (isRu ? 'Последовательный порт' : 'Serial Port');
+      };
+
+      const render = () => {
+        if (!ports.some((p) => p.portId === selectedPortId)) {
+          selectedPortId = ports[0] ? ports[0].portId : '';
+        }
+
+        listEl.innerHTML = '';
+        connectBtn.disabled = !selectedPortId;
+
+        if (ports.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          const strong = document.createElement('strong');
+          strong.textContent = isRu ? 'Совместимые устройства не найдены' : 'No compatible devices found';
+          const hint = document.createElement('span');
+          hint.textContent = isRu ?
+            'Подключите устройство по USB — оно появится в этом списке автоматически.' :
+            'Plug in a USB serial device and it will appear here automatically.';
+          empty.appendChild(strong);
+          empty.appendChild(hint);
+          listEl.appendChild(empty);
+          return;
+        }
+
+        for (const port of ports) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'port-item' + (port.portId === selectedPortId ? ' selected' : '');
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', port.portId === selectedPortId ? 'true' : 'false');
+
+          const icon = document.createElement('div');
+          icon.className = 'port-icon';
+          icon.textContent = 'USB';
+
+          const info = document.createElement('div');
+          info.className = 'port-info';
+
+          const name = document.createElement('div');
+          name.className = 'port-name';
+          name.textContent = port.displayName || port.portName || port.portId;
+
+          const meta = document.createElement('div');
+          meta.className = 'port-meta';
+          meta.textContent = formatMeta(port);
+
+          info.appendChild(name);
+          info.appendChild(meta);
+          btn.appendChild(icon);
+          btn.appendChild(info);
+
+          btn.addEventListener('click', () => {
+            selectedPortId = port.portId;
+            render();
+          });
+          btn.addEventListener('dblclick', () => {
+            SerialPortPickerPreload.select(port.portId);
+          });
+
+          listEl.appendChild(btn);
+        }
+      };
+
+      connectBtn.addEventListener('click', () => {
+        if (selectedPortId) {
+          SerialPortPickerPreload.select(selectedPortId);
+        }
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        SerialPortPickerPreload.cancel();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          SerialPortPickerPreload.cancel();
+        } else if (e.key === 'Enter' && selectedPortId) {
+          SerialPortPickerPreload.select(selectedPortId);
+        }
+      });
+
+      SerialPortPickerPreload.onPortsUpdated((nextPorts) => {
+        ports = Array.isArray(nextPorts) ? nextPorts : [];
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

@@ -193,6 +193,12 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.10.2 — Поддержка Web Serial API с окном выбора порта
+
+- **Выбор последовательного порта для расширений (`navigator.serial.requestPort`)**:
+  - `src-main/windows/serial-port-picker.js`, `src-preload/serial-port-picker.js`, `src-renderer/serial-port-picker/serial-port-picker.html`, `src-main/protocols.js`: добавлено встроенное окно выбора COM / USB Serial порта (`tw-serial-port-picker://`) с отображением имени устройства, порта, `USB VID:PID` и серийного номера, живым обновлением списка при подключении/отключении USB (`serial-port-added` / `serial-port-removed`), поддержкой светлой/тёмной темы и RU/EN интерфейса.
+  - `src-main/index.js`, `src-main/windows/project-running-window.js`: подключены `select-serial-port`, `setDevicePermissionHandler` для `serial` и разрешения `permission === 'serial'` для редактора и запущенных проектов, чтобы расширения (Arduino, ESP32 и др.) на базе Web Serial больше не падали с `NotFoundError: No port selected by the user`.
+
 ## v1.10.1 — Собственный Discord Rich Presence UliBlock и откат автообновления к готовому релизу
 
 - **Discord Rich Presence (`src-main/rich-presence.js`)**:
