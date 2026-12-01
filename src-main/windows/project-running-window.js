@@ -51,7 +51,10 @@ class ProjectRunningWindow extends AbtractWindow {
       permission === 'notifications' ||
 
       // Custom fonts menu
-      permission === 'local-fonts'
+      permission === 'local-fonts' ||
+
+      // Web Serial API (Arduino, ESP32, etc.)
+      permission === 'serial'
     );
   }
 
@@ -94,7 +97,10 @@ class ProjectRunningWindow extends AbtractWindow {
       permission === 'screen-wake-lock' ||
 
       // Backpack, restore points want persistent storage
-      permission === 'persistent-storage'
+      permission === 'persistent-storage' ||
+
+      // Web Serial API (Arduino, ESP32, etc.)
+      permission === 'serial'
     );
   }
 

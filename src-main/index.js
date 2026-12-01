@@ -16,7 +16,9 @@ if (!process.mas && !app.requestSingleInstanceLock()) {
 
 const path = require('path');
 const AbstractWindow = require('./windows/abstract');
+const ProjectRunningWindow = require('./windows/project-running-window');
 const EditorWindow = require('./windows/editor');
+const SerialPortPickerWindow = require('./windows/serial-port-picker');
 const UpdateWindow = require('./windows/update');
 const {checkForUpdates} = require('./update-checker');
 const {hasPendingDeferredUpdate, launchDeferredUpdateBeforeQuit} = require('./auto-updater');
@@ -115,6 +117,23 @@ app.on('session-created', (session) => {
     window.handlePermissionRequest(permission, details).then((allowed) => {
       callback(allowed);
     });
+  });
+
+  session.setDevicePermissionHandler((details) => {
+    if (details && details.deviceType === 'serial') {
+      return true;
+    }
+    return false;
+  });
+
+  session.on('select-serial-port', (event, portList, webContents, callback) => {
+    event.preventDefault();
+    const window = AbstractWindow.getWindowByWebContents(webContents);
+    if (!window || !(window instanceof ProjectRunningWindow)) {
+      callback('');
+      return;
+    }
+    SerialPortPickerWindow.selectPort(window.window, session, portList, callback);
   });
 
   session.webRequest.onBeforeRequest((details, callback) => {
