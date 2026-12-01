@@ -203,6 +203,190 @@ const releaseHasReadyAssets = async (tag, version, metadata) => {
 };
 
 /**
+ * Fetches recent releases from GitHub API (up to 15), ordered from newest to oldest.
+ * Returns null if rate-limited or unavailable.
+ * @returns {Promise<Array<{tag: string, version: string, releaseUrl: string, metadata: {body: string, assetsCount: number, assetNames: string[]}}> | null>}
+ */
+const fetchRecentReleases = () => new Promise((resolve) => {
+  const apiUrl = `https://api.github.com/repos/${REPO}/releases?per_page=15`;
+  const req = https.get(apiUrl, {
+    timeout: 8000,
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': `${packageJSON.name}/${currentVersion}`
+    }
+  }, (res) => {
+    if (res.statusCode !== 200) {
+      res.resume();
+      resolve(null);
+      return;
+    }
+    const chunks = [];
+    res.on('data', (chunk) => chunks.push(chunk));
+    res.on('end', () => {
+      try {
+        const list = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
+        if (!Array.isArray(list)) {
+          resolve(null);
+          return;
+        }
+        const allowPrerelease = settings.updateChecker === 'unstable';
+        const items = list
+          .filter((rel) => rel && !rel.draft && (allowPrerelease || !rel.prerelease) && typeof rel.tag_name === 'string')
+          .map((rel) => {
+            const tag = rel.tag_name;
+            const assets = Array.isArray(rel.assets) ? rel.assets : [];
+            return {
+              tag,
+              version: tag.replace(/^v/i, ''),
+              releaseUrl: typeof rel.html_url === 'string' && rel.html_url ?
+                rel.html_url :
+                `https://github.com/${REPO}/releases/tag/${encodeURIComponent(tag)}`,
+              metadata: {
+                body: typeof rel.body === 'string' ? rel.body : '',
+                assetsCount: assets.length,
+                assetNames: assets.map((a) => (a && typeof a.name === 'string' ? a.name : '')).filter(Boolean)
+              }
+            };
+          });
+        resolve(items);
+      } catch (_e) {
+        resolve(null);
+      }
+    });
+  });
+  req.on('timeout', () => {
+    req.destroy();
+    resolve(null);
+  });
+  req.on('error', () => resolve(null));
+});
+
+/**
+ * Fallback without REST API: scrapes tag names from GitHub's public /releases HTML page.
+ * @returns {Promise<Array<{tag: string, version: string, releaseUrl: string, metadata: null}>>}
+ */
+const fetchRecentReleaseTagsFromHtml = () => new Promise((resolve) => {
+  const url = `https://github.com/${REPO}/releases`;
+  const req = https.get(url, {
+    timeout: 10000,
+    headers: {
+      'user-agent': `${packageJSON.name}/${currentVersion}`
+    }
+  }, (res) => {
+    if (res.statusCode !== 200) {
+      res.resume();
+      resolve([]);
+      return;
+    }
+    const chunks = [];
+    res.on('data', (chunk) => chunks.push(chunk));
+    res.on('end', () => {
+      const html = Buffer.concat(chunks).toString('utf-8');
+      const regex = new RegExp(`/${REPO}/releases/tag/([^"'\\s<>?#]+)`, 'gi');
+      const seen = new Set();
+      const items = [];
+      let match;
+      while ((match = regex.exec(html)) !== null) {
+        let tag;
+        try {
+          tag = decodeURIComponent(match[1]);
+        } catch (_e) {
+          tag = match[1];
+        }
+        if (!tag || seen.has(tag)) continue;
+        seen.add(tag);
+        items.push({
+          tag,
+          version: tag.replace(/^v/i, ''),
+          releaseUrl: `https://github.com/${REPO}/releases/tag/${encodeURIComponent(tag)}`,
+          metadata: null
+        });
+        if (items.length >= 15) break;
+      }
+      resolve(items);
+    });
+  });
+  req.on('timeout', () => {
+    req.destroy();
+    resolve([]);
+  });
+  req.on('error', () => resolve([]));
+});
+
+/**
+ * Finds the newest release strictly newer than `currentValid` that already has ready assets.
+ * If the latest release is still building (no ready assets yet), walks backward through
+ * previous releases while they remain newer than `currentValid`.
+ *
+ * @param {string} currentValid
+ * @param {{tag: string, version: string, releaseUrl: string} | null} initialLatestInfo
+ * @param {object} [deps]
+ * @returns {Promise<{tag: string, latestVersion: string, releaseUrl: string, releaseNotes: string} | null>}
+ */
+const findLatestReadyRelease = async (currentValid, initialLatestInfo, deps = {}) => {
+  const semverValid = require('semver/functions/valid');
+  const semverLt = require('semver/functions/lt');
+  const semverRcompare = require('semver/functions/rcompare');
+
+  const getMeta = deps.fetchReleaseMetadata || fetchReleaseMetadata;
+  const getRecent = deps.fetchRecentReleases || fetchRecentReleases;
+  const getRecentHtml = deps.fetchRecentReleaseTagsFromHtml || fetchRecentReleaseTagsFromHtml;
+  const checkReady = deps.releaseHasReadyAssets || releaseHasReadyAssets;
+
+  const checkedTags = new Set();
+
+  if (initialLatestInfo && initialLatestInfo.version) {
+    const latestVersion = semverValid(initialLatestInfo.version);
+    if (!latestVersion || !semverLt(currentValid, latestVersion)) {
+      return null;
+    }
+    checkedTags.add(initialLatestInfo.tag);
+    const metadata = await getMeta(initialLatestInfo.tag);
+    if (await checkReady(initialLatestInfo.tag, latestVersion, metadata)) {
+      return {
+        tag: initialLatestInfo.tag,
+        latestVersion,
+        releaseUrl: initialLatestInfo.releaseUrl,
+        releaseNotes: metadata ? metadata.body : ''
+      };
+    }
+  }
+
+  let candidates = await getRecent();
+  if (!Array.isArray(candidates)) {
+    candidates = await getRecentHtml();
+  }
+
+  const newerCandidates = (candidates || [])
+    .map((item) => ({
+      tag: item.tag,
+      validVersion: semverValid(item.version),
+      releaseUrl: item.releaseUrl,
+      metadata: item.metadata || null
+    }))
+    .filter((item) => item.validVersion && semverLt(currentValid, item.validVersion))
+    .sort((a, b) => semverRcompare(a.validVersion, b.validVersion));
+
+  for (const candidate of newerCandidates) {
+    if (checkedTags.has(candidate.tag)) continue;
+    checkedTags.add(candidate.tag);
+
+    const metadata = candidate.metadata || await getMeta(candidate.tag);
+    if (await checkReady(candidate.tag, candidate.validVersion, metadata)) {
+      return {
+        tag: candidate.tag,
+        latestVersion: candidate.validVersion,
+        releaseUrl: candidate.releaseUrl,
+        releaseNotes: metadata ? metadata.body : ''
+      };
+    }
+  }
+
+  return null;
+};
+
+/**
  * Determines whether the update checker is allowed to run in this build.
  * @returns {boolean}
  */
@@ -285,41 +469,31 @@ const checkForUpdates = async () => {
   }
 
   const latestInfo = await resolveLatestReleaseRedirect(LATEST_RELEASE_URL);
-  if (!latestInfo || !latestInfo.version) {
+  const semverValid = require('semver/functions/valid');
+  const currentValid = semverValid(currentVersion);
+  if (!currentValid) {
     return;
   }
 
-  const semverValid = require('semver/functions/valid');
-  const semverLt = require('semver/functions/lt');
-
-  const latestVersion = semverValid(latestInfo.version);
-  const currentValid = semverValid(currentVersion);
-  if (!latestVersion || !currentValid) {
+  const readyRelease = await findLatestReadyRelease(currentValid, latestInfo);
+  if (!readyRelease) {
     return;
   }
 
   const now = Date.now();
   const ignoredUpdate = settings.ignoredUpdate;
   const ignoredUpdateUntil = settings.ignoredUpdateUntil * 1000;
-  if (ignoredUpdate === latestVersion && now < ignoredUpdateUntil) {
+  if (ignoredUpdate === readyRelease.latestVersion && now < ignoredUpdateUntil) {
     return;
   }
 
-  if (semverLt(currentValid, latestVersion)) {
-    const metadata = await fetchReleaseMetadata(latestInfo.tag);
-    const ready = await releaseHasReadyAssets(latestInfo.tag, latestVersion, metadata);
-    if (!ready) {
-      return;
-    }
-    const releaseNotes = metadata ? metadata.body : '';
-    UpdateWindow.updateAvailable({
-      currentVersion: currentValid,
-      latestVersion,
-      tag: latestInfo.tag,
-      releaseUrl: latestInfo.releaseUrl,
-      releaseNotes
-    });
-  }
+  UpdateWindow.updateAvailable({
+    currentVersion: currentValid,
+    latestVersion: readyRelease.latestVersion,
+    tag: readyRelease.tag,
+    releaseUrl: readyRelease.releaseUrl,
+    releaseNotes: readyRelease.releaseNotes
+  });
 };
 
 /**
@@ -337,5 +511,6 @@ module.exports = {
   checkForUpdates,
   ignoreUpdate,
   getExpectedAssetNameForPlatform,
-  releaseHasReadyAssets
+  releaseHasReadyAssets,
+  findLatestReadyRelease
 };

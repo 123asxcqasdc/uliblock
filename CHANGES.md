@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.10.1 — Собственный Discord Rich Presence UliBlock и откат автообновления к готовому релизу
+
+- **Discord Rich Presence (`src-main/rich-presence.js`)**:
+  - Подключён собственный Discord Application ID UliBlock (`1577316811647750237`): теперь в профиле Discord отображается приложение **UliBlock** с фирменной иконкой вместо чужого TurboWarp Desktop.
+- **Умный выбор релиза в автообновлении (`src-main/update-checker.js`)**:
+  - Если самый свежий релиз на GitHub ещё собирается (ассеты ещё не готовы), чекер автоматически перебирает предыдущие релизы по убыванию версии (через GitHub Releases API с резервным HTML-фоллбеком `/releases`), пока они новее установленной версии, и предлагает новейший уже собранный релиз.
+
 ## v1.10.0 — Исправление Discord Rich Presence и умная проверка ассетов при обновлении
 
 - **Discord Rich Presence (`src-main/rich-presence.js`)**:
