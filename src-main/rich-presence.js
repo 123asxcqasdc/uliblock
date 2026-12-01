@@ -31,11 +31,9 @@ const {translate} = require('./l10n');
 const {getPlatform} = require('./platform');
 const settings = require('./settings');
 
-// Dedicated UliBlock Discord Application ID (if configured via env var).
-// Upstream TurboWarp's ID (1243008354037665813) must not be reused so Discord
-// does not display UliBlock as "TurboWarp Desktop".
+// Dedicated UliBlock Discord Application ID (can also be overridden via ULIBLOCK_DISCORD_APP_ID).
 // https://discord.com/developers/applications
-const APPLICATION_ID = process.env.ULIBLOCK_DISCORD_APP_ID || '';
+const APPLICATION_ID = process.env.ULIBLOCK_DISCORD_APP_ID || '1577316811647750237';
 const LARGE_IMAGE_NAME = 'icon';
 
 const OP_HANDSHAKE = 0;
