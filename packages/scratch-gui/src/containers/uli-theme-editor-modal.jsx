@@ -54,8 +54,8 @@ class UliThemeEditorModal extends React.Component {
         } catch (err) {
             this.setState({
                 errorMessage: isRu ?
-                    `Не удалось сохранить тему (возможно, картинка слишком большая для хранилища): ${err.message}` :
-                    `Failed to save theme (wallpaper or asset may exceed storage quota): ${err.message}`
+                    `Не удалось сохранить тему (возможно, картинка или шрифт слишком большие для хранилища): ${err.message}` :
+                    `Failed to save theme (wallpaper, font, or asset may exceed storage quota): ${err.message}`
             });
             return null;
         }

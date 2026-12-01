@@ -20,6 +20,140 @@ let currentLottieConfig = null;
 let lottieInstance = null;
 let lottieMountedContainer = null;
 let lottieMountedSignature = '';
+let lastAppliedBlockFontSig = '';
+
+const THEME_FONT_PRESETS = {
+    bundled: [
+        {value: 'Sans Serif', labelRu: 'Sans Serif (Noto Sans)', labelEn: 'Sans Serif (Noto Sans)'},
+        {value: 'Serif', labelRu: 'Serif (Source Serif Pro)', labelEn: 'Serif (Source Serif Pro)'},
+        {value: 'Archivo', labelRu: 'Archivo', labelEn: 'Archivo'},
+        {value: 'Archivo Black', labelRu: 'Archivo Black (жирный)', labelEn: 'Archivo Black'},
+        {value: 'Pixel', labelRu: 'Pixel (пиксельный)', labelEn: 'Pixel'},
+        {value: 'Arcade', labelRu: 'Arcade (8-bit)', labelEn: 'Arcade (8-bit)'},
+        {value: 'Technological', labelRu: 'Technological (моноширинный)', labelEn: 'Technological'},
+        {value: 'Scratch', labelRu: 'Scratch', labelEn: 'Scratch'},
+        {value: 'Handwriting', labelRu: 'Handwriting (рукописный)', labelEn: 'Handwriting'},
+        {value: 'Marker', labelRu: 'Marker (маркер)', labelEn: 'Marker'},
+        {value: 'Curly', labelRu: 'Curly (фигурный)', labelEn: 'Curly'},
+        {value: 'Bubbly', labelRu: 'Bubbly (округлый)', labelEn: 'Bubbly'},
+        {value: 'Playful', labelRu: 'Playful (комикс)', labelEn: 'Playful'},
+        {value: 'Bits and Bytes', labelRu: 'Bits and Bytes', labelEn: 'Bits and Bytes'}
+    ],
+    system: [
+        {
+            value: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+            labelRu: 'Системный (Segoe UI / Roboto / SF)',
+            labelEn: 'System UI (Segoe UI / Roboto / SF)'
+        },
+        {value: 'Georgia, serif', labelRu: 'Georgia (с засечками)', labelEn: 'Georgia (Serif)'},
+        {value: '"Trebuchet MS", sans-serif', labelRu: 'Trebuchet MS', labelEn: 'Trebuchet MS'},
+        {value: 'Verdana, sans-serif', labelRu: 'Verdana', labelEn: 'Verdana'},
+        {value: '"Comic Sans MS", "Comic Sans", cursive', labelRu: 'Comic Sans MS', labelEn: 'Comic Sans MS'},
+        {
+            value: 'ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace',
+            labelRu: 'Monospace (код)',
+            labelEn: 'Monospace'
+        }
+    ]
+};
+
+const GENERIC_FONT_KEYWORDS = new Set([
+    'serif',
+    'sans-serif',
+    'monospace',
+    'cursive',
+    'fantasy',
+    'system-ui',
+    'ui-serif',
+    'ui-sans-serif',
+    'ui-monospace',
+    'ui-rounded'
+]);
+
+const sanitizeFontFamilyString = value => {
+    if (typeof value !== 'string') return '';
+    return value.replace(/[\r\n;{}<>]/g, '').trim();
+};
+
+const resolveThemeFont = theme => {
+    if (!theme || typeof theme !== 'object') {
+        return {fontFaceName: '', cssFontFamily: '', customFontDataUrl: ''};
+    }
+    if (typeof theme.customFontDataUrl === 'string' && theme.customFontDataUrl.startsWith('data:')) {
+        const safeId = (theme.id || 'custom').replace(/[^a-zA-Z0-9_-]/g, '');
+        const fontFaceName = `UliThemeFont_${safeId || 'custom'}`;
+        return {
+            fontFaceName,
+            cssFontFamily: `"${fontFaceName}", sans-serif`,
+            customFontDataUrl: theme.customFontDataUrl
+        };
+    }
+    const clean = sanitizeFontFamilyString(theme.fontFamily);
+    if (!clean) {
+        return {fontFaceName: '', cssFontFamily: '', customFontDataUrl: ''};
+    }
+    if (clean.includes(',') || clean.includes('"') || clean.includes('\'')) {
+        return {
+            fontFaceName: '',
+            cssFontFamily: clean,
+            customFontDataUrl: ''
+        };
+    }
+    if (GENERIC_FONT_KEYWORDS.has(clean.toLowerCase())) {
+        return {
+            fontFaceName: '',
+            cssFontFamily: clean,
+            customFontDataUrl: ''
+        };
+    }
+    return {
+        fontFaceName: '',
+        cssFontFamily: `"${clean}", sans-serif`,
+        customFontDataUrl: ''
+    };
+};
+
+const refreshBlocklyFontMetrics = nextSig => {
+    if (nextSig === lastAppliedBlockFontSig) return;
+    lastAppliedBlockFontSig = nextSig;
+
+    const ScratchBlocks = AddonHooks.blockly;
+    const workspace = AddonHooks.blocklyWorkspace ||
+        (ScratchBlocks && typeof ScratchBlocks.getMainWorkspace === 'function' ?
+            ScratchBlocks.getMainWorkspace() :
+            null);
+    if (!ScratchBlocks || !workspace) return;
+
+    try {
+        if (ScratchBlocks.Field) {
+            ScratchBlocks.Field.cacheWidths_ = {};
+            ScratchBlocks.Field.measureFonts_ = Object.create(null);
+        }
+        if (typeof workspace.getAllBlocks === 'function') {
+            const blocks = workspace.getAllBlocks(false);
+            for (let i = 0; i < blocks.length; i++) {
+                if (typeof blocks[i].render === 'function') {
+                    blocks[i].render(false);
+                }
+            }
+        }
+        const flyout = typeof workspace.getFlyout === 'function' ? workspace.getFlyout() : null;
+        const flyoutWs = flyout && typeof flyout.getWorkspace === 'function' ? flyout.getWorkspace() : null;
+        if (flyoutWs && typeof flyoutWs.getAllBlocks === 'function') {
+            const flyoutBlocks = flyoutWs.getAllBlocks(false);
+            for (let i = 0; i < flyoutBlocks.length; i++) {
+                if (typeof flyoutBlocks[i].render === 'function') {
+                    flyoutBlocks[i].render(false);
+                }
+            }
+        }
+        if (typeof ScratchBlocks.svgResize === 'function') {
+            ScratchBlocks.svgResize(workspace);
+        }
+    } catch (_e) {
+        // ignore Blockly re-render issues when modal is open without workspace
+    }
+};
 
 const isValidLottieData = data => Boolean(
     data &&
@@ -86,6 +220,10 @@ const createEmptyTheme = (name = 'New Theme') => ({
     wallpaperBlur: 0,
     wallpaperSize: 'cover',
     uiRoundness: '',
+    fontFamily: '',
+    customFontDataUrl: '',
+    customFontName: '',
+    applyFontToBlocks: true,
     icons: {
         greenFlag: '',
         stopAll: '',
@@ -134,6 +272,18 @@ const sanitizeTheme = raw => {
     }
     if (r.uiRoundness === '' || (typeof r.uiRoundness === 'number' && r.uiRoundness >= 0 && r.uiRoundness <= 20)) {
         base.uiRoundness = r.uiRoundness;
+    }
+    if (typeof r.fontFamily === 'string') {
+        base.fontFamily = sanitizeFontFamilyString(r.fontFamily);
+    }
+    if (typeof r.customFontDataUrl === 'string' && r.customFontDataUrl.startsWith('data:')) {
+        base.customFontDataUrl = r.customFontDataUrl;
+    }
+    if (typeof r.customFontName === 'string') {
+        base.customFontName = r.customFontName.trim();
+    }
+    if (typeof r.applyFontToBlocks === 'boolean') {
+        base.applyFontToBlocks = r.applyFontToBlocks;
     }
     if (r.icons && typeof r.icons === 'object') {
         for (const key of Object.keys(base.icons)) {
@@ -349,6 +499,7 @@ const applyCustomTheme = theme => {
         removeStyleEl(STYLE_CSS_ID);
         ensureDomSync(null, null);
         document.documentElement.removeAttribute('data-uli-custom-theme');
+        refreshBlocklyFontMetrics('');
         return;
     }
 
@@ -473,6 +624,76 @@ const applyCustomTheme = theme => {
 `);
     }
 
+    const resolvedFont = resolveThemeFont(t);
+    let blockFontSig = '';
+    if (resolvedFont.cssFontFamily) {
+        if (resolvedFont.customFontDataUrl && resolvedFont.fontFaceName) {
+            const safeFontUrl = resolvedFont.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            rules.push(`
+@font-face {
+  font-family: "${resolvedFont.fontFaceName}";
+  src: url("${safeFontUrl}");
+  font-display: swap;
+}
+`);
+        }
+        rules.push(`
+:root {
+  --uli-theme-font: ${resolvedFont.cssFontFamily};
+}
+body,
+button,
+input,
+select,
+[class*="gui_"],
+[class*="menu-bar_"],
+[class*="modal_"],
+[class*="ReactModal__Content"],
+[class*="stage-header_"],
+[class*="sprite-selector"],
+[class*="stage-selector"],
+[class*="target-pane_"],
+[class*="sprite-info_"],
+[class*="backpack_"],
+[class*="library_"],
+[class*="library-item_"],
+[class*="action-menu_"],
+[class*="cards_"],
+[class*="monitor_"],
+[class*="question_"],
+[class*="asset-panel_"],
+[class*="sound-editor_"],
+[class*="react-tabs_"],
+[class*="input_"],
+[class*="button_"],
+[class*="context-menu"],
+[class*="theme-editor-modal_"],
+.scratchCategoryMenuItem,
+.scratchCategoryMenuItemLabel {
+  font-family: var(--uli-theme-font) !important;
+}
+code,
+pre,
+[class*="css-textarea"],
+[class*="error-message"],
+[class*="custom-extension-modal_"] textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+}
+`);
+        if (t.applyFontToBlocks !== false) {
+            rules.push(`
+.blocklyText,
+.blocklyHtmlInput,
+.blocklyFlyoutLabelText,
+.blocklyWidgetDiv .goog-menuitem-content,
+.blocklyDropDownDiv .goog-menuitem-content {
+  font-family: var(--uli-theme-font) !important;
+}
+`);
+            blockFontSig = `${resolvedFont.cssFontFamily}|${resolvedFont.customFontDataUrl ? resolvedFont.customFontDataUrl.length : 0}`;
+        }
+    }
+
     if (rules.length) {
         getOrCreateStyleEl(STYLE_BASE_ID).textContent = rules.join('\n');
     } else {
@@ -496,6 +717,17 @@ const applyCustomTheme = theme => {
 
     ensureDomSync(t.icons, lottieConfig);
     document.documentElement.setAttribute('data-uli-custom-theme', t.id);
+
+    if (resolvedFont.fontFaceName && typeof document.fonts !== 'undefined' && typeof document.fonts.load === 'function') {
+        document.fonts.load(`14px "${resolvedFont.fontFaceName}"`).then(() => {
+            lastAppliedBlockFontSig = '';
+            refreshBlocklyFontMetrics(blockFontSig);
+        }).catch(() => {
+            refreshBlocklyFontMetrics(blockFontSig);
+        });
+    } else {
+        refreshBlocklyFontMetrics(blockFontSig);
+    }
 };
 
 const applyActiveCustomTheme = () => {
@@ -531,6 +763,8 @@ const disableActiveCustomAccent = () => {
 
 export {
     STORAGE_KEY,
+    THEME_FONT_PRESETS,
+    resolveThemeFont,
     isValidLottieData,
     createEmptyTheme,
     sanitizeTheme,

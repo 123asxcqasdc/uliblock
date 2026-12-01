@@ -4,8 +4,17 @@ import classNames from 'classnames';
 import JSZip from '@turbowarp/jszip';
 import lottie from 'lottie-web';
 import Modal from '../../containers/modal.jsx';
-import {isValidLottieData} from '../../lib/themes/uli-custom-themes';
+import {
+    THEME_FONT_PRESETS,
+    resolveThemeFont,
+    isValidLottieData
+} from '../../lib/themes/uli-custom-themes';
 import styles from './theme-editor-modal.css';
+
+const ALL_PRESET_FONT_VALUES = new Set([
+    ...THEME_FONT_PRESETS.bundled.map(f => f.value),
+    ...THEME_FONT_PRESETS.system.map(f => f.value)
+]);
 
 const getIconSlots = isRu => [
     {key: 'greenFlag', label: isRu ? 'Зелёный флаг' : 'Green Flag'},
@@ -124,9 +133,12 @@ class ThemeEditorModalComponent extends React.Component {
         super(props);
         this.state = {
             tab: 'general',
-            wallpaperError: ''
+            wallpaperError: '',
+            fontError: '',
+            customFontInputMode: false
         };
         this.wallpaperInputRef = React.createRef();
+        this.fontInputRef = React.createRef();
         this.lottiePreviewRef = React.createRef();
         this.lottiePreviewInstance = null;
         this.lottiePreviewKey = '';
@@ -142,7 +154,17 @@ class ThemeEditorModalComponent extends React.Component {
         this.syncLottiePreview();
     }
 
-    componentDidUpdate () {
+    componentDidUpdate (prevProps) {
+        const prevId = prevProps.draft ? prevProps.draft.id : null;
+        const nextId = this.props.draft ? this.props.draft.id : null;
+        if (prevId !== nextId) {
+            // eslint-disable-next-line react/no-did-update-set-state
+            this.setState({
+                customFontInputMode: false,
+                fontError: '',
+                wallpaperError: ''
+            });
+        }
         this.syncLottiePreview();
     }
 
@@ -266,6 +288,55 @@ class ThemeEditorModalComponent extends React.Component {
         this.props.onImportThemeJson(text);
     };
 
+    handleFontSelectChange = e => {
+        const value = e.target.value;
+        this.setState({fontError: ''});
+        if (value === '__custom__') {
+            this.setState({customFontInputMode: true});
+            this.props.onUpdateDraft({
+                customFontDataUrl: '',
+                customFontName: ''
+            });
+            return;
+        }
+        this.setState({customFontInputMode: false});
+        this.props.onUpdateDraft({
+            fontFamily: value,
+            customFontDataUrl: '',
+            customFontName: ''
+        });
+    };
+
+    handleFontFile = async e => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        const {isRu} = this.props;
+        if (file.size > 2 * 1024 * 1024) {
+            this.setState({
+                fontError: isRu ?
+                    'Файл шрифта больше 2 МБ — выберите более лёгкий (.woff2 / .ttf)' :
+                    'Font file exceeds 2 MB — please choose a smaller .woff2 / .ttf file'
+            });
+            return;
+        }
+        try {
+            const dataUrl = await readFileAsDataUrl(file, isRu);
+            this.setState({fontError: '', customFontInputMode: true});
+            this.props.onUpdateDraft({
+                fontFamily: '',
+                customFontDataUrl: dataUrl,
+                customFontName: file.name || 'custom-font'
+            });
+        } catch (err) {
+            this.setState({
+                fontError: err && err.message ?
+                    err.message :
+                    (isRu ? 'Не удалось прочитать файл шрифта' : 'Failed to read font file')
+            });
+        }
+    };
+
     render () {
         const {
             isRu,
@@ -287,6 +358,17 @@ class ThemeEditorModalComponent extends React.Component {
         } = this.props;
         const {tab} = this.state;
         const iconSlots = getIconSlots(isRu);
+        const hasUploadedFont = Boolean(draft && draft.customFontDataUrl);
+        const hasPresetFont = Boolean(draft && !hasUploadedFont && ALL_PRESET_FONT_VALUES.has(draft.fontFamily || ''));
+        const isCustomFontSelected = Boolean(
+            draft && (
+                hasUploadedFont ||
+                this.state.customFontInputMode ||
+                ((draft.fontFamily || '') !== '' && !hasPresetFont)
+            )
+        );
+        const fontSelectValue = isCustomFontSelected ? '__custom__' : (draft ? (draft.fontFamily || '') : '');
+        const resolvedDraftFont = draft ? resolveThemeFont(draft) : {cssFontFamily: ''};
 
         return (
             <Modal
@@ -510,6 +592,134 @@ class ThemeEditorModalComponent extends React.Component {
                                                 >
                                                     {isRu ? 'Сбросить' : 'Reset'}
                                                 </button>
+                                            </div>
+
+                                            <div className={styles.fontCard}>
+                                                <div className={styles.fieldRow}>
+                                                    <span className={styles.fieldLabel}>
+                                                        {isRu ? 'Шрифт интерфейса:' : 'UI Font:'}
+                                                    </span>
+                                                    <select
+                                                        className={styles.selectInput}
+                                                        value={fontSelectValue}
+                                                        onChange={this.handleFontSelectChange}
+                                                        style={{flex: 1, minWidth: '180px'}}
+                                                    >
+                                                        <option value="">
+                                                            {isRu ? 'По умолчанию (стандартный)' : 'Default'}
+                                                        </option>
+                                                        <optgroup label={isRu ? 'Встроенные шрифты UliBlock' : 'Built-in UliBlock fonts'}>
+                                                            {THEME_FONT_PRESETS.bundled.map(font => (
+                                                                <option key={font.value} value={font.value}>
+                                                                    {isRu ? font.labelRu : font.labelEn}
+                                                                </option>
+                                                            ))}
+                                                        </optgroup>
+                                                        <optgroup label={isRu ? 'Системные шрифты' : 'System fonts'}>
+                                                            {THEME_FONT_PRESETS.system.map(font => (
+                                                                <option key={font.value} value={font.value}>
+                                                                    {isRu ? font.labelRu : font.labelEn}
+                                                                </option>
+                                                            ))}
+                                                        </optgroup>
+                                                        <option value="__custom__">
+                                                            {isRu ? 'Свой шрифт (название или файл)...' : 'Custom font (name or file)...'}
+                                                        </option>
+                                                    </select>
+                                                    {(draft.fontFamily || draft.customFontDataUrl || this.state.customFontInputMode) && (
+                                                        <button
+                                                            type="button"
+                                                            className={classNames(styles.btn, styles.btnSmall)}
+                                                            onClick={() => {
+                                                                this.setState({fontError: '', customFontInputMode: false});
+                                                                onUpdateDraft({
+                                                                    fontFamily: '',
+                                                                    customFontDataUrl: '',
+                                                                    customFontName: ''
+                                                                });
+                                                            }}
+                                                        >
+                                                            {isRu ? 'Сбросить' : 'Reset'}
+                                                        </button>
+                                                    )}
+                                                </div>
+
+                                                {isCustomFontSelected && (
+                                                    <div className={styles.fieldRow}>
+                                                        {!hasUploadedFont ? (
+                                                            <input
+                                                                type="text"
+                                                                className={styles.textInput}
+                                                                value={draft.fontFamily || ''}
+                                                                onChange={e => onUpdateDraft({
+                                                                    fontFamily: e.target.value,
+                                                                    customFontDataUrl: '',
+                                                                    customFontName: ''
+                                                                })}
+                                                                placeholder={isRu ?
+                                                                    'Введите название шрифта (например: JetBrains Mono, Roboto)' :
+                                                                    'Enter font name (e.g. JetBrains Mono, Roboto)'}
+                                                            />
+                                                        ) : (
+                                                            <span className={styles.fontFileBadge}>
+                                                                {isRu ? 'Файл шрифта:' : 'Font file:'} {draft.customFontName || 'custom'}
+                                                            </span>
+                                                        )}
+
+                                                        <button
+                                                            type="button"
+                                                            className={classNames(styles.btn, styles.btnSmall)}
+                                                            onClick={() => this.fontInputRef.current && this.fontInputRef.current.click()}
+                                                        >
+                                                            {isRu ? 'Загрузить файл (.ttf/.otf/.woff2)...' : 'Upload font (.ttf/.otf/.woff2)...'}
+                                                        </button>
+                                                        {hasUploadedFont && (
+                                                            <button
+                                                                type="button"
+                                                                className={classNames(styles.btn, styles.btnSmall, styles.btnDanger)}
+                                                                onClick={() => onUpdateDraft({
+                                                                    customFontDataUrl: '',
+                                                                    customFontName: ''
+                                                                })}
+                                                            >
+                                                                {isRu ? 'Убрать файл' : 'Remove file'}
+                                                            </button>
+                                                        )}
+                                                        <input
+                                                            ref={this.fontInputRef}
+                                                            type="file"
+                                                            accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
+                                                            style={{display: 'none'}}
+                                                            onChange={this.handleFontFile}
+                                                        />
+                                                    </div>
+                                                )}
+
+                                                {this.state.fontError && (
+                                                    <div className={styles.errorNote}>{this.state.fontError}</div>
+                                                )}
+
+                                                <div
+                                                    className={styles.fontPreview}
+                                                    style={resolvedDraftFont.cssFontFamily ? {
+                                                        fontFamily: resolvedDraftFont.cssFontFamily
+                                                    } : undefined}
+                                                >
+                                                    {isRu ?
+                                                        'Пример шрифта: Привет, UliBlock! · ABC abc 0123' :
+                                                        'Font preview: Hello, UliBlock! · ABC abc 0123'}
+                                                </div>
+
+                                                <label className={styles.fieldRow}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={draft.applyFontToBlocks !== false}
+                                                        onChange={e => onUpdateDraft({applyFontToBlocks: e.target.checked})}
+                                                    />
+                                                    <span style={{fontSize: '12.5px', fontWeight: 600}}>
+                                                        {isRu ? 'Также применять шрифт к тексту блоков' : 'Also apply font to block text'}
+                                                    </span>
+                                                </label>
                                             </div>
                                         </div>
                                     )}

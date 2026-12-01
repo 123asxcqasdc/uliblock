@@ -193,6 +193,14 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.9.6 — Выбор шрифта интерфейса и блоков в Редакторе тем
+
+- **Редактор тем UliBlock (`packages/scratch-gui/src/lib/themes/uli-custom-themes.js`, `components/uli-theme-editor/theme-editor-modal.{jsx,css}`, `containers/uli-theme-editor-modal.jsx`)**:
+  - Во вкладку **«Цвета и вид»** добавлен раздел **«Шрифт интерфейса»**:
+    - выбор из 14 встроенных шрифтов UliBlock (`Sans Serif`, `Serif`, `Archivo`, `Archivo Black`, `Pixel`, `Arcade`, `Technological`, `Scratch`, `Handwriting`, `Marker`, `Curly`, `Bubbly`, `Playful`, `Bits and Bytes`) и 6 системных пресетов (`System UI`, `Georgia`, `Trebuchet MS`, `Verdana`, `Comic Sans MS`, `Monospace`);
+    - ввод названия любого установленного в системе шрифта или загрузка собственного файла шрифта (`.ttf`, `.otf`, `.woff`, `.woff2`, до 2 МБ) с генерацией `@font-face` и сохранением в `.ulitheme.json`;
+    - предпросмотр выбранного шрифта в реальном времени и настройка **«Также применять шрифт к тексту блоков»** с автоматическим пересчётом ширины блоков Blockly (`refreshBlocklyFontMetrics`).
+
 ## v1.9.5 — Отключение анимаций UliBlock и очистка рекомендаций Ресурс-оптимизатора
 
 - **Настройка отключения всех анимаций UliBlock (`Настройки → Отключить анимации UliBlock`)**:
