@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UliLock (.ulilk) — Шифрование проектов в UliBlock</title>
+  <meta name="description" content="Документация UliLock (.ulilk): защита Scratch-проектов паролем в UliBlock, правила сохранения, безопасность и спецификация бинарного контейнера ULILOCK1.">
+  <meta name="theme-color" content="#1f9a2c">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="alternate icon" href="favicon.ico">
+  <link rel="stylesheet" href="docs-style.css">
+  <script src="docs-common.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n-ru="Перейти к содержанию" data-i18n-en="Skip to content">Перейти к содержанию</a>
+
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Навигация">
+        <a class="brand" href="index.html">
+          <img src="icon.svg" alt="UliBlock" width="34" height="34">
+          <span>UliBlock</span>
+        </a>
+        <div class="nav-right">
+          <div class="nav-links">
+            <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+            <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+            <a href="themes.html" data-i18n-ru="Темы" data-i18n-en="Themes">Темы</a>
+            <a href="uli-abb.html">Uli ABB</a>
+            <a href="ulilock.html" class="active">UliLock</a>
+            <a href="index.html#download" data-i18n-ru="Скачать" data-i18n-en="Download">Скачать</a>
+          </div>
+          <div class="lang-switch" role="group" aria-label="Язык / Language">
+            <button type="button" class="lang-btn active" id="lang-ru" aria-pressed="true">RU</button>
+            <button type="button" class="lang-btn" id="lang-en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="doc-hero">
+        <div class="doc-breadcrumb">
+          <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+          <span>/</span>
+          <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+          <span>/</span>
+          <span>UliLock (.ulilk)</span>
+        </div>
+        <h1 data-i18n-ru="UliLock (.ulilk) — защита проектов паролем" data-i18n-en="UliLock (.ulilk) — Password-Protected Projects">UliLock (.ulilk) — защита проектов паролем</h1>
+        <p data-i18n-ru="Криптографический формат UliBlock для безопасного хранения и передачи проектов .sb3 с использованием scrypt и AES-256-GCM."
+           data-i18n-en="UliBlock's encrypted project container format for protecting .sb3 projects with scrypt key derivation and AES-256-GCM.">
+          Криптографический формат UliBlock для безопасного хранения и передачи проектов <code>.sb3</code> с использованием <code>scrypt</code> и <code>AES-256-GCM</code>.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Оглавление">
+        <div class="sidebar-title" data-i18n-ru="На этой странице" data-i18n-en="On this page">На этой странице</div>
+        <ul class="toc-list">
+          <li><a href="#encrypt" data-i18n-ru="1. Как зашифровать проект" data-i18n-en="1. Encrypting a Project">1. Как зашифровать проект</a></li>
+          <li><a href="#open-save" data-i18n-ru="2. Открытие и сохранение (Ctrl+S)" data-i18n-en="2. Opening & Saving (Ctrl+S)">2. Открытие и сохранение (Ctrl+S)</a></li>
+          <li><a href="#security" data-i18n-ru="3. Подсказка и безопасность" data-i18n-en="3. Hints & Security Notes">3. Подсказка и безопасность</a></li>
+          <li><a href="#spec" data-i18n-ru="4. Формат контейнера ULILOCK1" data-i18n-en="4. ULILOCK1 Binary Format">4. Формат контейнера ULILOCK1</a></li>
+          <li><a href="#nodejs" data-i18n-ru="5. Расшифровка через Node.js" data-i18n-en="5. Node.js Reference Snippet">5. Расшифровка через Node.js</a></li>
+        </ul>
+        <div class="sidebar-sep"></div>
+        <ul class="toc-list">
+          <li><a href="themes.html">← Темы</a></li>
+          <li><a href="uli-abb.html">← Uli ABB</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-content">
+        <div data-lang-block="ru">
+          <section id="encrypt">
+            <h2>1. Как зашифровать проект в <code>.ulilk</code></h2>
+            <ol>
+              <li>Откройте или создайте проект в редакторе UliBlock.</li>
+              <li>В меню выберите <strong>Файл</strong> → <strong>Зашифровать и сохранить (.ulilk)...</strong>.</li>
+              <li>Введите пароль (индикатор надёжности подскажет уровень стойкости) и при желании добавьте короткую текстовую подсказку (до 200 символов).</li>
+              <li>Подтвердите пароль и выберите место сохранения файла с расширением <code>.ulilk</code>.</li>
+            </ol>
+          </section>
+
+          <section id="open-save">
+            <h2>2. Открытие и повторное сохранение (<code>Ctrl+S</code>)</h2>
+            <ul>
+              <li><strong>Открытие:</strong> файлы <code>.ulilk</code> ассоциированы с UliBlock в Windows и Linux (открываются двойным кликом, через <strong>Файл → Загрузить с компьютера</strong> или перетаскиванием в окно).</li>
+              <li><strong>Прозрачное перешифрование:</strong> после успешной расшифровки UliBlock запоминает пароль в памяти только для текущей открытой вкладки/окна. При нажатии <code>Ctrl+S</code> или <strong>Файл → Сохранить сейчас</strong> проект автоматически перешифровывается тем же паролем с новыми случайными <code>salt</code> и <code>iv</code> и сохраняется обратно в <code>.ulilk</code>.</li>
+              <li><strong>Защита от перезаписи:</strong> если у вас открыт <code>.ulilk</code>, стандартный экспорт в открытый <code>.sb3</code> не перезапишет защищённый файл без предупреждения, чтобы случайно не слить незашифрованную копию.</li>
+            </ul>
+          </section>
+
+          <section id="security">
+            <h2>3. Подсказка и важные правила безопасности</h2>
+            <div class="callout warn">
+              <strong>Пароль не восстанавливается</strong>
+              UliBlock не хранит мастер-ключи и не отправляет пароли в сеть. Если вы забудете пароль, расшифровать <code>.ulilk</code> невозможно — стойкость обеспечивается KDF <code>scrypt</code> и аутентифицированным шифрованием <code>AES-256-GCM</code>.
+            </div>
+            <ul>
+              <li><strong>Поле <code>hint</code> (подсказка) хранится в открытом виде</strong> в JSON-заголовке файла, чтобы его можно было показать в окне ввода пароля до расшифровки. Никогда не записывайте в подсказку сам пароль или конфиденциальные данные.</li>
+              <li>При смене пароля достаточно снова выбрать <strong>Файл → Зашифровать и сохранить (.ulilk)...</strong> и задать новый пароль.</li>
+            </ul>
+          </section>
+
+          <section id="spec">
+            <h2>4. Техническая спецификация контейнера <code>ULILOCK1</code></h2>
+            <p>Файл <code>.ulilk</code> представляет собой бинарный контейнер следующей структуры (все целые числа заголовка — big-endian):</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Смещение / Размер</th><th>Поле</th><th>Описание</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>0..7</code> (8 байт)</td><td><code>MAGIC</code></td><td>ASCII-сигнатура <code>ULILOCK1</code> (<code>55 4C 49 4C 4F 43 4B 31</code>)</td></tr>
+                  <tr><td><code>8..11</code> (4 байта)</td><td><code>headerLen</code></td><td>Беззнаковое 32-битное целое big-endian (<code>1 .. 65536</code>) — длина JSON-заголовка</td></tr>
+                  <tr><td><code>12 .. 12+headerLen-1</code></td><td><code>header</code></td><td>UTF-8 JSON метаданных (<code>v</code>, <code>cipher</code>, <code>kdf</code>, <code>N</code>, <code>r</code>, <code>p</code>, <code>salt</code>, <code>iv</code>, <code>tag</code>, <code>hint</code>)</td></tr>
+                  <tr><td><code>12+headerLen .. EOF</code></td><td><code>ciphertext</code></td><td>Зашифрованный поток байтов исходного <code>.sb3</code> (ZIP-архива)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Криптографические параметры по умолчанию (<code>v = 1</code>):</p>
+            <ul>
+              <li><strong>KDF:</strong> <code>scrypt</code> с параметрами <code>N = 16384</code>, <code>r = 8</code>, <code>p = 1</code>, длина ключа <code>32</code> байта (256 бит), случайная <code>salt</code> длиной 16 байт (base64).</li>
+              <li><strong>Шифр:</strong> <code>aes-256-gcm</code>, случайный <code>iv</code> длиной 12 байт (base64), тег целостности <code>tag</code> длиной 16 байт (base64). При малейшем изменении файла или неверном пароле проверка <code>authTag</code> отклоняет данные.</li>
+            </ul>
+          </section>
+
+          <section id="nodejs">
+            <h2>5. Пример расшифровки <code>.ulilk</code> → <code>.sb3</code> на Node.js</h2>
+            <p>Формат открыт и воспроизводим стандартным модулем <code>node:crypto</code> без сторонних библиотек:</p>
+<pre><code>const fs = require('fs');
+const crypto = require('crypto');
+
+function decryptUlilk(filePath, password) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.subarray(0, 8).toString('ascii') !== 'ULILOCK1') {
+    throw new Error('Not a ULILOCK1 file');
+  }
+  const headerLen = buf.readUInt32BE(8);
+  const header = JSON.parse(buf.subarray(12, 12 + headerLen).toString('utf8'));
+  const ciphertext = buf.subarray(12 + headerLen);
+
+  const key = crypto.scryptSync(password, Buffer.from(header.salt, 'base64'), 32, {
+    N: header.N,
+    r: header.r,
+    p: header.p
+  });
+
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(header.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(header.tag, 'base64'));
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}</code></pre>
+          </section>
+        </div>
+
+        <div data-lang-block="en">
+          <section id="encrypt">
+            <h2>1. Encrypting a Project to <code>.ulilk</code></h2>
+            <ol>
+              <li>Open or create a project in UliBlock.</li>
+              <li>Open <strong>File</strong> → <strong>Encrypt &amp; Save (.ulilk)...</strong>.</li>
+              <li>Enter a strong password and an optional hint (up to 200 characters).</li>
+              <li>Confirm the password and pick the destination <code>.ulilk</code> file path.</li>
+            </ol>
+          </section>
+
+          <section id="open-save">
+            <h2>2. Opening &amp; Transparent Saving (<code>Ctrl+S</code>)</h2>
+            <ul>
+              <li><strong>Opening:</strong> <code>.ulilk</code> files are registered with UliBlock on Windows and Linux (double-click, <strong>File → Load from your computer</strong>, or drag-and-drop).</li>
+              <li><strong>Session re-encryption:</strong> once unlocked, UliBlock keeps the password in memory for the current editor session only. Pressing <code>Ctrl+S</code> re-encrypts the updated project with a fresh random <code>salt</code> and <code>iv</code>.</li>
+              <li><strong>Overwrite protection:</strong> prevents accidentally overwriting a protected <code>.ulilk</code> file with an unencrypted <code>.sb3</code> export.</li>
+            </ul>
+          </section>
+
+          <section id="security">
+            <h2>3. Password Hints &amp; Security</h2>
+            <div class="callout warn">
+              <strong>No password recovery</strong>
+              UliBlock stores no master keys and never sends passwords over the network. If you forget the password, the file cannot be recovered.
+            </div>
+            <ul>
+              <li>The optional <code>hint</code> field is stored in plaintext inside the header JSON so it can be shown before unlocking. Never put the password itself in the hint.</li>
+            </ul>
+          </section>
+
+          <section id="spec">
+            <h2>4. <code>ULILOCK1</code> Binary Container Format</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Offset / Size</th><th>Field</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>0..7</code> (8 bytes)</td><td><code>MAGIC</code></td><td>ASCII magic bytes <code>ULILOCK1</code></td></tr>
+                  <tr><td><code>8..11</code> (4 bytes)</td><td><code>headerLen</code></td><td>Big-endian uint32 (<code>1 .. 65536</code>)</td></tr>
+                  <tr><td><code>12 .. 12+headerLen-1</code></td><td><code>header</code></td><td>UTF-8 JSON (<code>v</code>, <code>cipher</code>, <code>kdf</code>, <code>N</code>, <code>r</code>, <code>p</code>, <code>salt</code>, <code>iv</code>, <code>tag</code>, <code>hint</code>)</td></tr>
+                  <tr><td><code>12+headerLen .. EOF</code></td><td><code>ciphertext</code></td><td>Encrypted <code>.sb3</code> payload</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <ul>
+              <li><strong>KDF:</strong> <code>scrypt</code> (<code>N=16384, r=8, p=1</code>, 32-byte key, 16-byte random salt).</li>
+              <li><strong>Cipher:</strong> <code>aes-256-gcm</code> (12-byte random IV, 16-byte authentication tag).</li>
+            </ul>
+          </section>
+
+          <section id="nodejs">
+            <h2>5. Decrypting with Node.js</h2>
+<pre><code>const fs = require('fs');
+const crypto = require('crypto');
+
+function decryptUlilk(filePath, password) {
+  const buf = fs.readFileSync(filePath);
+  if (buf.subarray(0, 8).toString('ascii') !== 'ULILOCK1') {
+    throw new Error('Not a ULILOCK1 file');
+  }
+  const headerLen = buf.readUInt32BE(8);
+  const header = JSON.parse(buf.subarray(12, 12 + headerLen).toString('utf8'));
+  const ciphertext = buf.subarray(12 + headerLen);
+
+  const key = crypto.scryptSync(password, Buffer.from(header.salt, 'base64'), 32, {
+    N: header.N, r: header.r, p: header.p
+  });
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(header.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(header.tag, 'base64'));
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}</code></pre>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong>UliBlock</strong> · <a href="docs.html" data-i18n-ru="Все разделы документации" data-i18n-en="All documentation">Все разделы документации</a> ·
+        <a href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+        <a href="themes.html">← Темы</a>
+        <a href="uli-abb.html">← Uli ABB</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

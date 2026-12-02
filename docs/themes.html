@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Создание тем UliBlock — Редактор тем, Lottie-обои, шрифты и .ulitheme.json</title>
+  <meta name="description" content="Руководство по созданию пользовательских тем в UliBlock: настройка акцентных цветов, живых обоев Lottie, шрифтов, иконок, Custom CSS и формат .ulitheme.json.">
+  <meta name="theme-color" content="#1f9a2c">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="alternate icon" href="favicon.ico">
+  <link rel="stylesheet" href="docs-style.css">
+  <script src="docs-common.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n-ru="Перейти к содержанию" data-i18n-en="Skip to content">Перейти к содержанию</a>
+
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Навигация">
+        <a class="brand" href="index.html">
+          <img src="icon.svg" alt="UliBlock" width="34" height="34">
+          <span>UliBlock</span>
+        </a>
+        <div class="nav-right">
+          <div class="nav-links">
+            <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+            <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+            <a href="themes.html" class="active" data-i18n-ru="Темы" data-i18n-en="Themes">Темы</a>
+            <a href="uli-abb.html">Uli ABB</a>
+            <a href="ulilock.html">UliLock</a>
+            <a href="index.html#download" data-i18n-ru="Скачать" data-i18n-en="Download">Скачать</a>
+          </div>
+          <div class="lang-switch" role="group" aria-label="Язык / Language">
+            <button type="button" class="lang-btn active" id="lang-ru" aria-pressed="true">RU</button>
+            <button type="button" class="lang-btn" id="lang-en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="doc-hero">
+        <div class="doc-breadcrumb">
+          <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+          <span>/</span>
+          <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+          <span>/</span>
+          <span data-i18n-ru="Создание тем" data-i18n-en="Creating Themes">Создание тем</span>
+        </div>
+        <h1 data-i18n-ru="Создание тем в UliBlock" data-i18n-en="Creating Themes in UliBlock">Создание тем в UliBlock</h1>
+        <p data-i18n-ru="Как создавать собственные темы оформления в Редакторе тем, подключать живые Lottie-обои, шрифты, иконки и делиться файлами .ulitheme.json."
+           data-i18n-en="How to build custom themes in the Theme Editor, add Lottie live wallpapers, fonts, custom icons, and share .ulitheme.json files.">
+          Как создавать собственные темы оформления в Редакторе тем, подключать живые Lottie-обои, шрифты, иконки и делиться файлами <code>.ulitheme.json</code>.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Оглавление">
+        <div class="sidebar-title" data-i18n-ru="На этой странице" data-i18n-en="On this page">На этой странице</div>
+        <ul class="toc-list">
+          <li><a href="#quickstart" data-i18n-ru="1. Быстрый старт" data-i18n-en="1. Quick Start">1. Быстрый старт</a></li>
+          <li><a href="#colors-fonts" data-i18n-ru="2. Цвета, скругление и шрифты" data-i18n-en="2. Colors, Roundness & Fonts">2. Цвета, скругление и шрифты</a></li>
+          <li><a href="#wallpapers" data-i18n-ru="3. Обои и живые Lottie-анимации" data-i18n-en="3. Wallpapers & Lottie Animations">3. Обои и живые Lottie-анимации</a></li>
+          <li><a href="#icons" data-i18n-ru="4. Замена иконок и логотипа" data-i18n-en="4. Custom Icons & Logo">4. Замена иконок и логотипа</a></li>
+          <li><a href="#custom-css" data-i18n-ru="5. Пользовательский CSS" data-i18n-en="5. Custom CSS">5. Пользовательский CSS</a></li>
+          <li><a href="#json-schema" data-i18n-ru="6. Формат .ulitheme.json" data-i18n-en="6. .ulitheme.json Format">6. Формат .ulitheme.json</a></li>
+        </ul>
+        <div class="sidebar-sep"></div>
+        <ul class="toc-list">
+          <li><a href="uli-abb.html">→ Uli ABB</a></li>
+          <li><a href="ulilock.html">→ UliLock (.ulilk)</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-content">
+        <div data-lang-block="ru">
+          <section id="quickstart">
+            <h2>1. Быстрый старт в Редакторе тем</h2>
+            <p>UliBlock позволяет полностью кастомизировать интерфейс редактора без правки исходного кода. Все изменения применяются с живым предпросмотром.</p>
+            <ol>
+              <li>Откройте <strong>Настройки</strong> (шестерёнка в верхней панели) → <strong>Редактор тем...</strong>.</li>
+              <li>Нажмите <strong>+ Новая тема</strong> (или <strong>Дублировать</strong> для клонирования уже существующей темы).</li>
+              <li>Настройте цвета, шрифт, обои, иконки и при необходимости Custom CSS.</li>
+              <li>Нажмите <strong>Применить и сохранить</strong> — тема сохранится в локальном хранилище (<code>localStorage</code>) и будет загружаться автоматически при старте UliBlock.</li>
+              <li>Для публикации или переноса на другой компьютер нажмите <strong>Экспорт (.ulitheme.json)</strong>. Импорт выполняется кнопкой <strong>Импорт JSON</strong>.</li>
+            </ol>
+            <div class="doc-screenshot">
+              <img src="themes-5-in-1.png" alt="Примеры тем UliBlock с разными цветами и обоями">
+            </div>
+          </section>
+
+          <section id="colors-fonts">
+            <h2>2. Цвета, скругление и шрифты</h2>
+            <ul>
+              <li><strong>Акцентный цвет (<code>accentColor</code>):</strong> перекрашивает кнопки, вкладки, выделение категорий, подсветку перетаскивания блоков и панель меню (автоматически вычисляются тёмные и полупрозрачные оттенки через CSS-переменные <code>--motion-primary</code>, <code>--looks-secondary</code>, <code>--looks-secondary-dark</code>, <code>--extensions-primary</code>).</li>
+              <li><strong>Отдельный цвет верхней панели (<code>menuBarColor</code>):</strong> позволяет задать шапке цвет, отличный от основного акцента (например, тёмный графит при ярком акценте).</li>
+              <li><strong>Скругление элементов (<code>uiRoundness</code>):</strong> число от <code>0</code> до <code>20</code> (px) — влияет на кнопки сцены, элементы панели спрайтов, вкладки и модальные окна.</li>
+              <li><strong>Шрифт интерфейса и блоков (<code>fontFamily</code> / <code>customFontDataUrl</code>):</strong>
+                <ul>
+                  <li>14 встроенных шрифтов UliBlock (<code>Sans Serif</code>, <code>Serif</code>, <code>Archivo</code>, <code>Archivo Black</code>, <code>Pixel</code>, <code>Arcade</code>, <code>Technological</code>, <code>Scratch</code>, <code>Handwriting</code>, <code>Marker</code>, <code>Curly</code>, <code>Bubbly</code>, <code>Playful</code>, <code>Bits and Bytes</code>).</li>
+                  <li>6 системных стеков (<code>System UI</code>, <code>Georgia</code>, <code>Trebuchet MS</code>, <code>Verdana</code>, <code>Comic Sans MS</code>, <code>Monospace</code>) или произвольный CSS-шрифт.</li>
+                  <li>Загрузка собственного файла шрифта <code>.ttf</code>, <code>.otf</code>, <code>.woff</code>, <code>.woff2</code> (встраивается как <code>data:</code> URL через <code>@font-face</code>).</li>
+                  <li>Флаг <code>applyFontToBlocks</code> перерисовывает SVG-метрики Blockly, чтобы текст на блоках оставался ровным и не вылезал за границы.</li>
+                </ul>
+              </li>
+            </ul>
+          </section>
+
+          <section id="wallpapers">
+            <h2>3. Обои и живые Lottie-анимации</h2>
+            <p>Фон отображается за рабочим полем блоков (<code>[class*="blocks_blocks_"]</code>). Поддерживаются два режима:</p>
+            <ul>
+              <li><strong>Изображения и GIF (<code>wallpaperDataUrl</code>):</strong> PNG, JPEG, WebP, SVG или анимированный GIF. Крупные растровые изображения (&gt; ~900 КБ) редактор автоматически сжимает до <code>1920px</code> (JPEG 0.85), чтобы не переполнить <code>localStorage</code>.</li>
+              <li><strong>Живые векторные обои Lottie (<code>wallpaperLottieData</code>):</strong> принимаются файлы <code>.json</code> (стандартный Lottie JSON) и <code>.lottie</code> (dotLottie ZIP-архивы — парсятся автоматически через <code>manifest.json</code> или папку <code>animations/</code>).</li>
+            </ul>
+            <p>Доступные параметры обоев:</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Параметр</th><th>Диапазон / значения</th><th>Описание</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>wallpaperOpacity</code></td><td><code>0.05</code> – <code>1.0</code></td><td>Прозрачность обоев (фон сетки Blockly автоматически адаптируется от <code>0.12</code> до <code>0.95</code>, чтобы блоки оставались читаемыми)</td></tr>
+                  <tr><td><code>wallpaperBlur</code></td><td><code>0</code> – <code>24</code> px</td><td>Размытие фона (при <code>&gt; 0</code> применяется <code>scale(1.04)</code>, чтобы не было белых краёв)</td></tr>
+                  <tr><td><code>wallpaperSize</code></td><td><code>cover</code> | <code>contain</code> | <code>repeat</code></td><td>Режим масштабирования / замощения</td></tr>
+                  <tr><td><code>wallpaperLottieSpeed</code></td><td><code>0.25</code> – <code>2.5</code></td><td>Скорость воспроизведения Lottie-анимации</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout warn">
+              <strong>Квота localStorage</strong>
+              Хранилище тем имеет лимит около 5 МБ (зависит от Electron/Chromium). Старайтесь использовать компактные Lottie-анимации, SVG или сжатые изображения (до 1–2 МБ в сумме со шрифтами и иконками).
+            </div>
+          </section>
+
+          <section id="icons">
+            <h2>4. Замена иконок и логотипа</h2>
+            <p>В теме можно заменить 5 ключевых изображений интерфейса (PNG, SVG, WebP или Data URL):</p>
+            <ul>
+              <li><code>greenFlag</code> — кнопка запуска проекта (<code>img[data-uli-icon="green-flag"]</code>)</li>
+              <li><code>stopAll</code> — кнопка остановки (<code>img[data-uli-icon="stop-all"]</code>)</li>
+              <li><code>fullscreen</code> — кнопка полноэкранного режима (<code>img[data-uli-icon="fullscreen"]</code>)</li>
+              <li><code>settings</code> — иконка меню настроек (<code>img[data-uli-icon="settings"]</code>)</li>
+              <li><code>logo</code> — логотип в левой части верхней панели (<code>#logo_img</code>)</li>
+            </ul>
+            <p>UliBlock использует <code>MutationObserver</code>, поэтому кастомные иконки сохраняются даже при переключении вкладок, перерисовке меню или входе/выходе из полноэкранного режима.</p>
+          </section>
+
+          <section id="custom-css">
+            <h2>5. Пользовательский CSS</h2>
+            <p>Поле <code>customCss</code> вставляется в конец <code>&lt;head&gt;</code> в тег <code>&lt;style id="uliblock-custom-theme-css"&gt;</code>. Поскольку в сборке используются CSS-модули с хешами в именах классов, используйте селектор подстроки <code>[class*="..."]</code> и CSS-переменные:</p>
+<pre><code>/* Полупрозрачная панель меню со стеклянным эффектом */
+[class*="menu-bar_menu-bar_"] {
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Тень вокруг сцены */
+[class*="stage_stage_"] {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+
+/* Цвет палитры категорий блоков */
+.scratchCategoryMenu {
+  border-right: 1px solid var(--ui-black-transparent);
+}</code></pre>
+          </section>
+
+          <section id="json-schema">
+            <h2>6. Спецификация файла <code>.ulitheme.json</code></h2>
+            <p>Ниже приведён минимальный шаблон файла темы, который можно редактировать в любом текстовом редакторе и импортировать в UliBlock:</p>
+<pre><code>{
+  "name": "Cyber Neon",
+  "accentColor": "#00d48a",
+  "useCustomAccent": true,
+  "menuBarColor": "#0e1d18",
+  "wallpaperDataUrl": "",
+  "wallpaperLottieData": null,
+  "wallpaperLottieName": "",
+  "wallpaperLottieSpeed": 1,
+  "wallpaperOpacity": 0.35,
+  "wallpaperBlur": 0,
+  "wallpaperSize": "cover",
+  "uiRoundness": 10,
+  "fontFamily": "Technological",
+  "customFontDataUrl": "",
+  "customFontName": "",
+  "applyFontToBlocks": true,
+  "icons": {
+    "greenFlag": "",
+    "stopAll": "",
+    "fullscreen": "",
+    "settings": "",
+    "logo": ""
+  },
+  "customCss": "[class*=\"stage_stage_\"] { border-radius: 12px; }"
+}</code></pre>
+            <div class="callout">
+              <strong>Важно при ручной правке JSON</strong>
+              <ul>
+                <li>Поле <code>id</code> при импорте генерируется заново автоматически, чтобы не перезаписать существующую тему.</li>
+                <li>Любые некорректные цвета или значения вне допустимых диапазонов автоматически очищаются функцией <code>sanitizeTheme()</code>.</li>
+                <li>Поле <code>customFontDataUrl</code> должно начинаться с <code>data:</code> (например, <code>data:font/woff2;base64,...</code>).</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+
+        <div data-lang-block="en">
+          <section id="quickstart">
+            <h2>1. Quick Start in the Theme Editor</h2>
+            <p>UliBlock lets you customize the entire editor look without touching source code. Every tweak shows a live preview immediately.</p>
+            <ol>
+              <li>Open <strong>Settings</strong> (gear icon in the top bar) → <strong>Theme Editor...</strong>.</li>
+              <li>Click <strong>+ New Theme</strong> (or <strong>Duplicate</strong> to clone an existing theme).</li>
+              <li>Adjust colors, fonts, wallpapers, icons, and optional Custom CSS.</li>
+              <li>Click <strong>Apply &amp; Save</strong> — the theme is persisted in <code>localStorage</code> and loaded automatically on startup.</li>
+              <li>To share or back up a theme, click <strong>Export (.ulitheme.json)</strong>. Use <strong>Import JSON</strong> to load it on any machine.</li>
+            </ol>
+            <div class="doc-screenshot">
+              <img src="themes-5-in-1.png" alt="Examples of custom UliBlock themes">
+            </div>
+          </section>
+
+          <section id="colors-fonts">
+            <h2>2. Colors, Roundness &amp; Fonts</h2>
+            <ul>
+              <li><strong>Accent Color (<code>accentColor</code>):</strong> recolors buttons, tabs, category highlights, block drop highlights, and menus via CSS variables (<code>--motion-primary</code>, <code>--looks-secondary</code>, <code>--looks-secondary-dark</code>, <code>--extensions-primary</code>).</li>
+              <li><strong>Menu Bar Color (<code>menuBarColor</code>):</strong> optional override for the top bar background independent from the main accent.</li>
+              <li><strong>UI Roundness (<code>uiRoundness</code>):</strong> number from <code>0</code> to <code>20</code> (px) applied to stage buttons, sprite cards, tabs, and modals.</li>
+              <li><strong>Interface &amp; Block Font (<code>fontFamily</code> / <code>customFontDataUrl</code>):</strong>
+                <ul>
+                  <li>14 bundled fonts (<code>Sans Serif</code>, <code>Serif</code>, <code>Archivo</code>, <code>Archivo Black</code>, <code>Pixel</code>, <code>Arcade</code>, <code>Technological</code>, <code>Scratch</code>, <code>Handwriting</code>, <code>Marker</code>, <code>Curly</code>, <code>Bubbly</code>, <code>Playful</code>, <code>Bits and Bytes</code>).</li>
+                  <li>6 system font stacks or any installed CSS font family.</li>
+                  <li>Custom font file upload (<code>.ttf</code>, <code>.otf</code>, <code>.woff</code>, <code>.woff2</code> embedded as a <code>data:</code> URL via <code>@font-face</code>).</li>
+                  <li>When <code>applyFontToBlocks</code> is enabled, Blockly SVG metrics are recalculated so block labels never clip.</li>
+                </ul>
+              </li>
+            </ul>
+          </section>
+
+          <section id="wallpapers">
+            <h2>3. Wallpapers &amp; Live Lottie Animations</h2>
+            <p>Wallpapers render behind the block workspace (<code>[class*="blocks_blocks_"]</code>):</p>
+            <ul>
+              <li><strong>Images &amp; GIFs (<code>wallpaperDataUrl</code>):</strong> PNG, JPEG, WebP, SVG, or animated GIF. Large raster images (&gt; ~900 KB) are automatically scaled to <code>1920px</code> (JPEG 0.85) to preserve storage quota.</li>
+              <li><strong>Lottie Vector Animations (<code>wallpaperLottieData</code>):</strong> supports both <code>.json</code> and <code>.lottie</code> (dotLottie ZIP archives parsed via <code>manifest.json</code> or <code>animations/</code>).</li>
+            </ul>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Property</th><th>Range / Values</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>wallpaperOpacity</code></td><td><code>0.05</code> – <code>1.0</code></td><td>Background opacity (the Blockly canvas fill automatically adjusts between <code>0.12</code> and <code>0.95</code> for legibility)</td></tr>
+                  <tr><td><code>wallpaperBlur</code></td><td><code>0</code> – <code>24</code> px</td><td>Gaussian blur (adds <code>scale(1.04)</code> when &gt; 0 to hide edge bleed)</td></tr>
+                  <tr><td><code>wallpaperSize</code></td><td><code>cover</code> | <code>contain</code> | <code>repeat</code></td><td>Scaling or tiling mode</td></tr>
+                  <tr><td><code>wallpaperLottieSpeed</code></td><td><code>0.25</code> – <code>2.5</code></td><td>Lottie playback speed multiplier</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="icons">
+            <h2>4. Custom Icons &amp; Logo</h2>
+            <p>You can replace 5 built-in UI images with custom PNG, SVG, WebP, or Data URLs:</p>
+            <ul>
+              <li><code>greenFlag</code> — Green Flag button (<code>img[data-uli-icon="green-flag"]</code>)</li>
+              <li><code>stopAll</code> — Stop All button (<code>img[data-uli-icon="stop-all"]</code>)</li>
+              <li><code>fullscreen</code> — Fullscreen toggle (<code>img[data-uli-icon="fullscreen"]</code>)</li>
+              <li><code>settings</code> — Settings icon (<code>img[data-uli-icon="settings"]</code>)</li>
+              <li><code>logo</code> — Top bar logo (<code>#logo_img</code>)</li>
+            </ul>
+          </section>
+
+          <section id="custom-css">
+            <h2>5. Custom CSS</h2>
+            <p><code>customCss</code> is injected at the end of <code>&lt;head&gt;</code> inside <code>&lt;style id="uliblock-custom-theme-css"&gt;</code>. Because CSS Modules append hashes to class names, target elements with attribute substring selectors like <code>[class*="..."]</code>:</p>
+<pre><code>/* Frosted menu bar */
+[class*="menu-bar_menu-bar_"] {
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Soft stage shadow */
+[class*="stage_stage_"] {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}</code></pre>
+          </section>
+
+          <section id="json-schema">
+            <h2>6. <code>.ulitheme.json</code> File Format</h2>
+            <p>Minimal template you can edit manually and import into UliBlock:</p>
+<pre><code>{
+  "name": "Cyber Neon",
+  "accentColor": "#00d48a",
+  "useCustomAccent": true,
+  "menuBarColor": "#0e1d18",
+  "wallpaperDataUrl": "",
+  "wallpaperLottieData": null,
+  "wallpaperLottieName": "",
+  "wallpaperLottieSpeed": 1,
+  "wallpaperOpacity": 0.35,
+  "wallpaperBlur": 0,
+  "wallpaperSize": "cover",
+  "uiRoundness": 10,
+  "fontFamily": "Technological",
+  "customFontDataUrl": "",
+  "customFontName": "",
+  "applyFontToBlocks": true,
+  "icons": {
+    "greenFlag": "",
+    "stopAll": "",
+    "fullscreen": "",
+    "settings": "",
+    "logo": ""
+  },
+  "customCss": "[class*=\"stage_stage_\"] { border-radius: 12px; }"
+}</code></pre>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong>UliBlock</strong> · <a href="docs.html" data-i18n-ru="Все разделы документации" data-i18n-en="All documentation">Все разделы документации</a> ·
+        <a href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+        <a href="uli-abb.html">Uli ABB →</a>
+        <a href="ulilock.html">UliLock →</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

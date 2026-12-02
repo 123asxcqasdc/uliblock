@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uli ABB (Advanced Bluetooth Bridge) — Документация UliBlock</title>
+  <meta name="description" content="Документация Uli ABB (Advanced Bluetooth Bridge): встроенный Scratch Link для Windows и Linux, ручной выбор устройства, правила фильтрации ROBOT_XXXX и API логов для расширений.">
+  <meta name="theme-color" content="#1f9a2c">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="alternate icon" href="favicon.ico">
+  <link rel="stylesheet" href="docs-style.css">
+  <script src="docs-common.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n-ru="Перейти к содержанию" data-i18n-en="Skip to content">Перейти к содержанию</a>
+
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Навигация">
+        <a class="brand" href="index.html">
+          <img src="icon.svg" alt="UliBlock" width="34" height="34">
+          <span>UliBlock</span>
+        </a>
+        <div class="nav-right">
+          <div class="nav-links">
+            <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+            <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+            <a href="themes.html" data-i18n-ru="Темы" data-i18n-en="Themes">Темы</a>
+            <a href="uli-abb.html" class="active">Uli ABB</a>
+            <a href="ulilock.html">UliLock</a>
+            <a href="index.html#download" data-i18n-ru="Скачать" data-i18n-en="Download">Скачать</a>
+          </div>
+          <div class="lang-switch" role="group" aria-label="Язык / Language">
+            <button type="button" class="lang-btn active" id="lang-ru" aria-pressed="true">RU</button>
+            <button type="button" class="lang-btn" id="lang-en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="doc-hero">
+        <div class="doc-breadcrumb">
+          <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+          <span>/</span>
+          <a href="docs.html" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+          <span>/</span>
+          <span>Uli ABB</span>
+        </div>
+        <h1 data-i18n-ru="Uli ABB — Advanced Bluetooth Bridge" data-i18n-en="Uli ABB — Advanced Bluetooth Bridge">Uli ABB — Advanced Bluetooth Bridge</h1>
+        <p data-i18n-ru="Встроенный Scratch Link-совместимый Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux с выбором устройства, фильтрацией по маскам/RegExp и доставкой логов в расширения."
+           data-i18n-en="Built-in Scratch Link-compatible Bluetooth bridge (BLE & Classic RFCOMM) for Windows and Linux with manual device selection, mask/RegExp filtering, and log delivery to extensions.">
+          Встроенный Scratch Link-совместимый Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux с выбором устройства, фильтрацией по маскам/RegExp и доставкой логов в расширения.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <div class="doc-layout">
+      <aside class="doc-sidebar" aria-label="Оглавление">
+        <div class="sidebar-title" data-i18n-ru="На этой странице" data-i18n-en="On this page">На этой странице</div>
+        <ul class="toc-list">
+          <li><a href="#overview" data-i18n-ru="1. Что такое Uli ABB" data-i18n-en="1. Overview">1. Что такое Uli ABB</a></li>
+          <li><a href="#platforms" data-i18n-ru="2. Windows и Linux из коробки" data-i18n-en="2. Windows & Linux Support">2. Windows и Linux из коробки</a></li>
+          <li><a href="#modes" data-i18n-ru="3. Режимы выбора устройства" data-i18n-en="3. Device Selection Modes">3. Режимы выбора устройства</a></li>
+          <li><a href="#filters" data-i18n-ru="4. Правила фильтрации" data-i18n-en="4. Filter Rule Syntax">4. Правила фильтрации</a></li>
+          <li><a href="#logs" data-i18n-ru="5. Журнал и пакеты RX/TX" data-i18n-en="5. Live Logs & RX/TX Packets">5. Журнал и пакеты RX/TX</a></li>
+          <li><a href="#api-window" data-i18n-ru="6. API window.UliABB" data-i18n-en="6. window.UliABB API">6. API window.UliABB</a></li>
+          <li><a href="#api-rpc" data-i18n-ru="7. WebSocket JSON-RPC abb.*" data-i18n-en="7. WebSocket JSON-RPC abb.*">7. WebSocket JSON-RPC abb.*</a></li>
+        </ul>
+        <div class="sidebar-sep"></div>
+        <ul class="toc-list">
+          <li><a href="themes.html">← Темы</a></li>
+          <li><a href="ulilock.html">→ UliLock (.ulilk)</a></li>
+        </ul>
+      </aside>
+
+      <div class="doc-content">
+        <div data-lang-block="ru">
+          <section id="overview">
+            <h2>1. Что такое Uli ABB</h2>
+            <p>Обычный Scratch Link подключается автоматически к первому/ближайшему устройству и не даёт выбрать конкретного робота в классе, не фильтрует устройства по имени и не показывает журнал обмена байтами. <strong>Uli ABB</strong> (появился в <strong>v1.11.0</strong>) решает все эти задачи прямо внутри UliBlock:</p>
+            <ul>
+              <li><strong>Осознанный выбор устройства:</strong> окно Uli ABB показывает все найденные устройства с именем, адресом/ID, уровнем сигнала RSSI (дБм), Service UUID и статусом фильтра.</li>
+              <li><strong>Фильтрация по правилам:</strong> показывайте только нужных роботов (например, по маске <code>ROBOT_XXXX</code>).</li>
+              <li><strong>Живые логи с доставкой в расширения:</strong> запись всех событий BLE/BT и RX/TX пакетов с hex/ASCII превью, экспорт и подписка из кода самого расширения.</li>
+            </ul>
+            <p>Открыть окно можно тремя способами:</p>
+            <ul>
+              <li>В редакторе: <strong>Настройки</strong> → <strong>Uli ABB (Bluetooth Bridge)</strong>.</li>
+              <li>В окне подключения оборудования (micro:bit, LEGO, кастомный робот): кнопка <strong>Uli ABB</strong>.</li>
+              <li>Через <strong>Настройки приложения</strong> (Desktop Settings) → <strong>Open Uli ABB...</strong>.</li>
+            </ul>
+          </section>
+
+          <section id="platforms">
+            <h2>2. Работа из коробки на Windows и Linux</h2>
+            <p>Uli ABB поднимает локальный WebSocket-сервер на <code>ws://127.0.0.1:20111</code> с маршрутами <code>/scratch/ble</code> и <code>/scratch/bt</code>. Если в системе уже запущен внешний Scratch Link (порт <code>20111</code> занят), Uli ABB автоматически уступает порт без ошибок.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>ОС</th><th>Используемый стек</th><th>Доп. установка</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Windows 10 / 11</strong></td>
+                    <td>Встроенный PowerShell 5.1 + WinRT (<code>BluetoothLEAdvertisementWatcher</code>, <code>GattDeviceService</code>, <code>RfcommDeviceService</code>, <code>StreamSocket</code>)</td>
+                    <td><span class="badge">Не требуется</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Linux</strong></td>
+                    <td>BlueZ D-Bus (<code>python3</code> + <code>PyGObject</code> или резервный <code>gdbus</code> + <code>AF_BLUETOOTH</code> RFCOMM)</td>
+                    <td><span class="badge">Не требуется</span> (нужен системный <code>bluez</code>)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="modes">
+            <h2>3. Режимы выбора устройства</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Режим</th><th>Поведение при сканировании</th><th>Когда использовать</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>picker</code> (по умолчанию)</td>
+                    <td>При запуске поиска открывается окно Uli ABB. В Scratch устройство не отправляется, пока пользователь не нажмёт <strong>Connect</strong> на конкретном устройстве. 15-секундный таймаут модалки при этом не срывает выбор.</td>
+                    <td>Классы с несколькими роботами, разработка и отладка расширений</td>
+                  </tr>
+                  <tr>
+                    <td><code>list</code></td>
+                    <td>Все подходящие под правило устройства передаются в стандартную модалку Scratch, но автоподключение к ближайшему (<code>peripheralArray[0]</code>) отключается — показывается список выбора.</td>
+                    <td>Удобно, если хотите выбирать прямо внутри стандартного окна Scratch</td>
+                  </tr>
+                  <tr>
+                    <td><code>auto</code></td>
+                    <td>Классическое поведение Scratch Link (подключение к первому найденному устройству), но с учётом правил фильтрации Uli ABB и полным логированием.</td>
+                    <td>Один робот на столе, нужен максимально быстрый старт</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>Также доступна опция <strong>Auto-connect when only 1 matching device is found</strong> — если в режиме <code>picker</code> через 1.8 секунды найдено ровно одно подходящее устройство, Uli ABB подключит его автоматически.</p>
+          </section>
+
+          <section id="filters">
+            <h2>4. Синтаксис правил фильтрации</h2>
+            <p>Правило проверяет имя устройства (<code>name</code>), MAC-адрес/идентификатор (<code>address</code>), а для подстрок — также <code>serviceUuids</code>. Регистр не важен (кроме заглавных <code>X</code> в масках и явных флагов RegExp). В окне Uli ABB на вкладке <strong>Filter Rules</strong> встроен живой тестер.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Тип правила</th><th>Пример</th><th>Что делает</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Пустая строка</td>
+                    <td><em>(пусто)</em></td>
+                    <td>Пропускает все устройства (показывает всё, что разрешено фильтрами расширения)</td>
+                  </tr>
+                  <tr>
+                    <td>Маска с цифрами</td>
+                    <td><code>ROBOT_XXXX</code><br><code>BOT-###</code></td>
+                    <td>Последовательность из 2+ заглавных <code>X</code> или каждый символ <code>#</code> означают ровно одну цифру <code>0-9</code>. <code>ROBOT_XXXX</code> совпадёт с <code>ROBOT_1042</code>, но не с <code>ROBOT_ABCD</code> или <code>ROBOT_123</code>.</td>
+                  </tr>
+                  <tr>
+                    <td>Wildcard</td>
+                    <td><code>ROBOT_*</code><br><code>CAR_??_01</code></td>
+                    <td><code>*</code> — любая последовательность символов, <code>?</code> — любой одиночный символ.</td>
+                  </tr>
+                  <tr>
+                    <td>Список правил</td>
+                    <td><code>ROBOT_XXXX, ESP32_*, Arduino_*</code></td>
+                    <td>Несколько правил через запятую (<code>,</code>) или точку с запятой (<code>;</code>) — логическое ИЛИ.</td>
+                  </tr>
+                  <tr>
+                    <td>RegExp</td>
+                    <td><code>/^BOT_\d{4}$/i</code><br><code>regex:^ROVER-[A-F0-9]+$</code></td>
+                    <td>Полноценное регулярное выражение JavaScript.</td>
+                  </tr>
+                  <tr>
+                    <td>Подстрока</td>
+                    <td><code>MyBot</code> или <code>6e400001</code></td>
+                    <td>Если нет спецсимволов маски/RegExp — регистронезависимый поиск подстроки в имени, адресе или Service UUID.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout">
+              <strong>Игнорирование фильтров расширения (<code>Ignore extension UUID/name filters</code>)</strong>
+              Некоторые самодельные платы (ESP32, Arduino, HM-10) не передают Service UUID в рекламном пакете, и обычный Scratch Link их отбрасывает. Если задать правило (например <code>ROBOT_XXXX</code>) или включить этот флажок, Uli ABB будет показывать такие устройства, помечая их бейджем <code>Other BLE</code>.
+            </div>
+          </section>
+
+          <section id="logs">
+            <h2>5. Журнал обмена и пакеты RX/TX</h2>
+            <p>Uli ABB хранит кольцевой буфер до <strong>1000 записей</strong> (уровни: <code>info</code>, <code>debug</code>, <code>warn</code>, <code>error</code>, <code>tx</code>, <code>rx</code>). Для всех операций <code>write</code>, <code>read</code>, <code>send</code>, <code>characteristicDidChange</code> и <code>didReceiveMessage</code> автоматически сохраняются:</p>
+            <ul>
+              <li><code>byteLength</code> — размер полезной нагрузки в байтах;</li>
+              <li><code>hex</code> — шестнадцатеричный дамп первых 48 байт (например <code>01 02 A0 FF</code>);</li>
+              <li><code>ascii</code> — печатаемое ASCII-представление;</li>
+              <li><code>serviceId</code> и <code>characteristicId</code> (для BLE GATT).</li>
+            </ul>
+            <p>Во вкладке <strong>Live Logs</strong> доступны фильтр по уровню (включая режим <em>RX / TX Data Packets</em>), текстовый поиск, кнопка <strong>Copy</strong> и <strong>Export</strong> в <code>.json</code> или <code>.txt</code>.</p>
+          </section>
+
+          <section id="api-window">
+            <h2>6. Программный доступ из расширений: <code>window.UliABB</code></h2>
+            <p>Все пользовательские расширения в UliBlock работают в режиме <code>unsandboxed</code> и имеют прямой доступ к глобальному объекту <code>window.UliABB</code> (проброшен через <code>contextBridge</code>):</p>
+<pre><code>// Проверка наличия Uli ABB
+if (typeof window !== 'undefined' && window.UliABB) {
+  // 1. Получить статус и текущие настройки
+  const status = await window.UliABB.getStatus();
+  console.log('ABB status:', status.status, status.config);
+
+  // 2. Установить правило фильтрации из самого расширения
+  await window.UliABB.setFilterRule('ROBOT_XXXX');
+
+  // 3. Получить накопленные логи (например, последние 100 записей)
+  const { logs, lastId } = await window.UliABB.getLogs({ limit: 100 });
+
+  // 4. Подписаться на живой поток логов и пакетов RX/TX
+  const unsubscribe = window.UliABB.onLog((entry) => {
+    // entry: { id, ts, iso, level, source, sessionId, message, data }
+    if (entry.level === 'rx' || entry.level === 'tx') {
+      console.log(`[${entry.level.toUpperCase()}]`, entry.data?.hex, entry.data?.ascii);
+    }
+  });
+
+  // Позже можно отписаться:
+  // unsubscribe();
+}</code></pre>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Метод <code>window.UliABB</code></th><th>Аргументы / возврат</th><th>Назначение</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>getStatus()</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Текущий статус моста, платформа, настройки и активные сессии</td></tr>
+                  <tr><td><code>getConfig()</code></td><td><code>Promise&lt;Config&gt;</code></td><td>Конфигурация (<code>enabled</code>, <code>selectionMode</code>, <code>filterRule</code>, <code>ignoreExtensionFilters</code>, <code>autoPickSingle</code>)</td></tr>
+                  <tr><td><code>updateConfig(patch)</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Обновление настроек моста с сохранением на диск</td></tr>
+                  <tr><td><code>setFilterRule(rule)</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Быстрая установка правила фильтрации (например <code>'ROBOT_XXXX'</code>)</td></tr>
+                  <tr><td><code>getLogs(options)</code></td><td><code>{sinceId?, limit?, sessionId?, level?}</code></td><td>Чтение буфера логов (возвращает <code>{logs, lastId}</code>)</td></tr>
+                  <tr><td><code>clearLogs()</code></td><td><code>Promise&lt;{cleared}&gt;</code></td><td>Очистка буфера логов</td></tr>
+                  <tr><td><code>getDevices(sessionId?)</code></td><td><code>Promise&lt;Device[]&gt;</code></td><td>Список устройств текущей или указанной сессии</td></tr>
+                  <tr><td><code>selectDevice(sessionId, peripheralId)</code></td><td><code>Promise&lt;Result&gt;</code></td><td>Программный выбор устройства для подключения</td></tr>
+                  <tr><td><code>rescan(sessionId?)</code> / <code>cancelPicker(sessionId?)</code></td><td><code>Promise</code></td><td>Перезапуск сканирования / отмена выбора</td></tr>
+                  <tr><td><code>openWindow({focusTab?})</code></td><td><code>'devices' | 'rules' | 'logs'</code></td><td>Открыть окно Uli ABB на нужной вкладке</td></tr>
+                  <tr><td><code>onLog(cb)</code>, <code>onStatusChanged(cb)</code>, <code>onSessionsChanged(cb)</code>, <code>onPickerResolved(cb)</code>, <code>onPickerCancelled(cb)</code></td><td>Возвращает функцию отписки</td><td>Подписка на события в реальном времени</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="api-rpc">
+            <h2>7. WebSocket JSON-RPC 2.0: методы <code>abb.*</code></h2>
+            <p>Если расширение подключается к <code>ws://127.0.0.1:20111/scratch/ble</code> или <code>/scratch/bt</code> напрямую по WebSocket (включая окружения без <code>window.UliABB</code>), доступны расширенные JSON-RPC методы:</p>
+            <ul>
+              <li><code>abb.getStatus</code>, <code>abb.getLogs</code>, <code>abb.clearLogs</code>, <code>abb.setFilterRule</code> (<code>{rule}</code>), <code>abb.getDevices</code>, <code>abb.selectDevice</code>.</li>
+              <li><code>abb.subscribeLogs</code> / <code>abb.unsubscribeLogs</code> — включает push-уведомления <code>{"jsonrpc":"2.0","method":"abb.didLog","params":{...}}</code> (или подключитесь с query-параметром <code>?abbLogs=1</code>).</li>
+            </ul>
+<pre><code>const ws = new WebSocket('ws://127.0.0.1:20111/scratch/ble?abbLogs=1');
+ws.addEventListener('message', (event) => {
+  const msg = JSON.parse(event.data);
+  if (msg.method === 'abb.didLog') {
+    console.log('Uli ABB log:', msg.params);
+  }
+});
+ws.addEventListener('open', () => {
+  ws.send(JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'abb.setFilterRule',
+    params: { rule: 'ROBOT_XXXX' }
+  }));
+});</code></pre>
+          </section>
+        </div>
+
+        <div data-lang-block="en">
+          <section id="overview">
+            <h2>1. What is Uli ABB?</h2>
+            <p>Standard Scratch Link blindly connects to the nearest peripheral, lacks device filtering, and hides raw protocol traffic. <strong>Uli ABB</strong> (introduced in <strong>v1.11.0</strong>) solves this directly inside UliBlock:</p>
+            <ul>
+              <li><strong>Manual device selection:</strong> inspect all discovered peripherals (name, address/ID, RSSI, Service UUIDs, filter match reason) and choose the exact robot to connect to.</li>
+              <li><strong>Rule-based device filtering:</strong> keep only matching robots (e.g. <code>ROBOT_XXXX</code>).</li>
+              <li><strong>Live protocol logging &amp; extension delivery:</strong> capture BLE/BT events and RX/TX hex/ASCII payloads, export logs, or stream them directly into your extension.</li>
+            </ul>
+            <p>Open Uli ABB from <strong>Settings → Uli ABB (Bluetooth Bridge)</strong>, via the <strong>Uli ABB</strong> button in the hardware connection modal, or from Desktop Settings.</p>
+          </section>
+
+          <section id="platforms">
+            <h2>2. Out-of-the-Box Windows &amp; Linux Support</h2>
+            <p>Uli ABB listens on <code>ws://127.0.0.1:20111</code> (<code>/scratch/ble</code> and <code>/scratch/bt</code>) and automatically yields if an external Scratch Link service is already running.</p>
+            <ul>
+              <li><strong>Windows 10 / 11:</strong> native PowerShell 5.1 + WinRT (<code>BluetoothLEAdvertisementWatcher</code>, <code>GattDeviceService</code>, <code>RfcommDeviceService</code>, <code>StreamSocket</code>) — zero external drivers or installs.</li>
+              <li><strong>Linux:</strong> BlueZ D-Bus (<code>python3</code> + <code>PyGObject</code> or <code>gdbus</code> fallback + <code>AF_BLUETOOTH</code> RFCOMM).</li>
+            </ul>
+          </section>
+
+          <section id="modes">
+            <h2>3. Selection Modes</h2>
+            <ul>
+              <li><code>picker</code> (default): opens the Uli ABB window on scan and waits until you click <strong>Connect</strong> on a specific device (immune to the 15-second Scratch VM discover timeout).</li>
+              <li><code>list</code>: forwards matching devices to Scratch's modal list while disabling automatic connection to <code>peripheralArray[0]</code>.</li>
+              <li><code>auto</code>: classic Scratch Link auto-connect behavior, with Uli ABB filtering and logging active.</li>
+            </ul>
+          </section>
+
+          <section id="filters">
+            <h2>4. Filter Rule Syntax</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Rule Type</th><th>Example</th><th>Behavior</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Empty</td><td><em>(empty)</em></td><td>Matches everything permitted by extension filters</td></tr>
+                  <tr><td>Digit mask</td><td><code>ROBOT_XXXX</code>, <code>BOT-###</code></td><td>2+ consecutive uppercase <code>X</code> or each <code>#</code> matches one digit <code>0-9</code></td></tr>
+                  <tr><td>Wildcards</td><td><code>ROBOT_*</code>, <code>CAR_??_01</code></td><td><code>*</code> = any characters, <code>?</code> = single character</td></tr>
+                  <tr><td>List</td><td><code>ROBOT_XXXX, ESP32_*</code></td><td>Comma- or semicolon-separated rules (logical OR)</td></tr>
+                  <tr><td>RegExp</td><td><code>/^BOT_\d{4}$/i</code>, <code>regex:...</code></td><td>Full JavaScript regular expression</td></tr>
+                  <tr><td>Substring</td><td><code>MyBot</code>, <code>6e400001</code></td><td>Case-insensitive match on name, address, or Service UUID</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="logs">
+            <h2>5. Live Logs &amp; RX/TX Packets</h2>
+            <p>Uli ABB keeps a 1,000-entry ring buffer with <code>byteLength</code>, 48-byte <code>hex</code>, and <code>ascii</code> previews for every GATT/RFCOMM packet. Use the <strong>Live Logs</strong> tab to filter, search, copy, or export to <code>.json</code> / <code>.txt</code>.</p>
+          </section>
+
+          <section id="api-window">
+            <h2>6. Extension API: <code>window.UliABB</code></h2>
+<pre><code>if (typeof window !== 'undefined' && window.UliABB) {
+  await window.UliABB.setFilterRule('ROBOT_XXXX');
+  const { logs } = await window.UliABB.getLogs({ limit: 100 });
+  const unsubscribe = window.UliABB.onLog((entry) => {
+    if (entry.level === 'rx' || entry.level === 'tx') {
+      console.log(entry.level, entry.data?.hex, entry.data?.ascii);
+    }
+  });
+}</code></pre>
+          </section>
+
+          <section id="api-rpc">
+            <h2>7. WebSocket JSON-RPC 2.0 (<code>abb.*</code>)</h2>
+            <p>Clients connecting directly to <code>ws://127.0.0.1:20111/scratch/ble?abbLogs=1</code> can call <code>abb.getStatus</code>, <code>abb.getLogs</code>, <code>abb.clearLogs</code>, <code>abb.subscribeLogs</code> (emits <code>abb.didLog</code>), <code>abb.unsubscribeLogs</code>, <code>abb.setFilterRule</code>, <code>abb.getDevices</code>, and <code>abb.selectDevice</code>.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong>UliBlock</strong> · <a href="docs.html" data-i18n-ru="Все разделы документации" data-i18n-en="All documentation">Все разделы документации</a> ·
+        <a href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+        <a href="themes.html">← Темы</a>
+        <a href="ulilock.html">UliLock →</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
