@@ -48,6 +48,7 @@ import {findTopBlock} from '../lib/backpack/code-payload.js';
 import {gentlyRequestPersistentStorage} from '../lib/tw-persistent-storage.js';
 import {setPendingSendScript} from '../lib/uli-send-script.js';
 import {installUliWobblyBlocks} from '../lib/uli-wobbly-blocks.js';
+import {installUliCollapsibleExtensionCategories} from '../lib/uli-collapsible-extension-categories.js';
 
 // TW: Strings we add to scratch-blocks are localized here
 const messages = defineMessages({
@@ -168,6 +169,7 @@ class Blocks extends React.Component {
             },
             Blocks.defaultOptions
         );
+        installUliCollapsibleExtensionCategories(this.ScratchBlocks);
         this.workspace = this.ScratchBlocks.inject(this.blocks, workspaceConfig);
         AddonHooks.blocklyWorkspace = this.workspace;
         this.installUliContextMenu();

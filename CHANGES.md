@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.10.3 — Сворачивание категорий блоков в расширениях
+
+- **Сворачиваемые секции палитры блоков для расширений (`packages/scratch-gui/src/lib/uli-collapsible-extension-categories.js`, `packages/scratch-gui/src/containers/blocks.jsx`)**:
+  - В расширениях, содержащих несколько разделов/категорий блоков с заголовками (`BlockType.LABEL`, например **Pen+**, **Simple 3D**, **Camera**, **Particle Engine** и др.), заголовки секций в палитре блоков стали кликабельными со стрелкой (`▾` / `▸`) и счётчиком блоков справа.
+  - Клик по заголовку сворачивает или разворачивает только выбранную категорию блоков с сохранением позиции прокрутки; `Shift+клик` сворачивает или разворачивает сразу все секции текущего расширения.
+  - Состояние свёрнутых категорий сохраняется в `localStorage` (`uli:collapsedExtensionSections`) и автоматически учитывается при обновлении палитры, переключении спрайтов и работе с темами/RTL.
+
 ## v1.10.2 — Поддержка Web Serial API с окном выбора порта
 
 - **Выбор последовательного порта для расширений (`navigator.serial.requestPort`)**:
