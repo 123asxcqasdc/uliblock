@@ -74,6 +74,108 @@ try {
     throw
 }
 
+# Native C# WinRT event bridge: Windows PowerShell 5.1's Register-ObjectEvent throws
+# "Windows PowerShell cannot subscribe to Windows RT events" on WinRT TypedEventHandler events.
+if (-not ('UliWinRtEventBridge' -as [type])) {
+    $bridgeCode = @'
+using System;
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
+using System.Reflection;
+
+public sealed class UliWinRtEventBridge : IDisposable {
+    public sealed class EventItem {
+        public string Tag;
+        public object Metadata;
+        public object Sender;
+        public object Args;
+    }
+
+    private readonly object _target;
+    private readonly EventInfo _eventInfo;
+    private readonly Delegate _handler;
+    private readonly object _token;
+    private readonly bool _returnsToken;
+    private bool _disposed;
+
+    private UliWinRtEventBridge(object target, string eventName, ConcurrentQueue<EventItem> queue, string tag, object metadata) {
+        if (target == null) throw new ArgumentNullException("target");
+        _target = target;
+        _eventInfo = target.GetType().GetEvent(eventName);
+        if (_eventInfo == null) {
+            throw new ArgumentException("WinRT event not found: " + eventName + " on " + target.GetType().FullName);
+        }
+
+        Type handlerType = _eventInfo.EventHandlerType;
+        MethodInfo invoke = handlerType.GetMethod("Invoke");
+        ParameterInfo[] pars = invoke.GetParameters();
+        ParameterExpression[] pExps = new ParameterExpression[pars.Length];
+        for (int i = 0; i < pars.Length; i++) {
+            pExps[i] = Expression.Parameter(pars[i].ParameterType, "p" + i);
+        }
+
+        Expression senderExpr = pExps.Length > 0
+            ? (Expression)Expression.Convert(pExps[0], typeof(object))
+            : Expression.Constant(null, typeof(object));
+        Expression argsExpr = pExps.Length > 1
+            ? (Expression)Expression.Convert(pExps[1], typeof(object))
+            : Expression.Constant(null, typeof(object));
+
+        MethodInfo pushMethod = typeof(UliWinRtEventBridge).GetMethod("PushItem", BindingFlags.Static | BindingFlags.Public);
+        MethodCallExpression body = Expression.Call(
+            pushMethod,
+            Expression.Constant(queue, typeof(ConcurrentQueue<EventItem>)),
+            Expression.Constant(tag, typeof(string)),
+            Expression.Constant(metadata, typeof(object)),
+            senderExpr,
+            argsExpr
+        );
+
+        _handler = Expression.Lambda(handlerType, body, pExps).Compile();
+        _returnsToken = _eventInfo.AddMethod.ReturnType != typeof(void);
+        _token = _eventInfo.AddMethod.Invoke(_target, new object[] { _handler });
+    }
+
+    public static UliWinRtEventBridge Subscribe(object target, string eventName, ConcurrentQueue<EventItem> queue, string tag, object metadata) {
+        return new UliWinRtEventBridge(target, eventName, queue, tag, metadata);
+    }
+
+    public static void PushItem(ConcurrentQueue<EventItem> queue, string tag, object metadata, object sender, object args) {
+        if (queue == null) return;
+        queue.Enqueue(new EventItem {
+            Tag = tag,
+            Metadata = metadata,
+            Sender = sender,
+            Args = args
+        });
+    }
+
+    public void Dispose() {
+        if (_disposed) return;
+        _disposed = true;
+        try {
+            if (_eventInfo != null && _eventInfo.RemoveMethod != null) {
+                if (_returnsToken) {
+                    if (_token != null) {
+                        _eventInfo.RemoveMethod.Invoke(_target, new object[] { _token });
+                    }
+                } else {
+                    _eventInfo.RemoveMethod.Invoke(_target, new object[] { _handler });
+                }
+            }
+        } catch {
+        }
+    }
+}
+'@
+    try {
+        Add-Type -TypeDefinition $bridgeCode -Language CSharp -ErrorAction Stop
+    } catch {
+        Emit-Log -Level 'error' -Source 'helper' -Message "Failed to compile WinRT event bridge: $($_.Exception.Message)"
+        throw
+    }
+}
+
 $script:AsTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and
     $_.IsGenericMethodDefinition -and
@@ -138,11 +240,16 @@ function Read-IBufferBytes {
     if ($null -eq $Buffer -or $Buffer.Length -eq 0) {
         return [byte[]]@()
     }
-    $reader = [Windows.Storage.Streams.DataReader]::FromBuffer($Buffer)
-    $bytes = New-Object byte[] $Buffer.Length
-    $reader.ReadBytes($bytes)
-    try { $reader.Dispose() } catch {}
-    return $bytes
+    $rawBuffer = if ($Buffer -is [PSObject]) { $Buffer.PSObject.BaseObject } else { $Buffer }
+    try {
+        return [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::ToArray($rawBuffer)
+    } catch {
+        $reader = [Windows.Storage.Streams.DataReader]::FromBuffer($Buffer)
+        $bytes = New-Object byte[] $Buffer.Length
+        $reader.ReadBytes($bytes)
+        try { $reader.Dispose() } catch {}
+        return $bytes
+    }
 }
 
 function Match-ManufacturerData {
@@ -240,9 +347,28 @@ function Test-BtFilters {
 $script:Sessions = @{}
 $script:BleCacheByAddr = @{}   # uint64 -> @{ name, uuids, mfg, rssi }
 $script:ActiveBleWatcher = $null
-$script:BleWatcherSubId = 'UliAbbBleWatcherReceived'
+$script:BleWatcherBridge = $null
+$script:BleWatcherStoppedBridge = $null
+$script:WinRtEventQueue = [System.Collections.Concurrent.ConcurrentQueue[UliWinRtEventBridge+EventItem]]::new()
 $script:RfcommQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
-$script:NotifySubCounter = 0
+
+function Subscribe-WinRtEvent {
+    param(
+        [Parameter(Mandatory = $true)]$Target,
+        [Parameter(Mandatory = $true)][string]$EventName,
+        [Parameter(Mandatory = $true)][string]$Tag,
+        $Metadata = $null
+    )
+    $rawTarget = if ($Target -is [PSObject]) { $Target.PSObject.BaseObject } else { $Target }
+    return [UliWinRtEventBridge]::Subscribe($rawTarget, $EventName, $script:WinRtEventQueue, $Tag, $Metadata)
+}
+
+function Unsubscribe-WinRtEvent {
+    param($Bridge)
+    if ($null -ne $Bridge) {
+        try { $Bridge.Dispose() } catch {}
+    }
+}
 
 function Stop-BleWatcherIfUnused {
     $anyDiscovering = $false
@@ -253,7 +379,10 @@ function Stop-BleWatcherIfUnused {
         }
     }
     if (-not $anyDiscovering -and $null -ne $script:ActiveBleWatcher) {
-        try { Unregister-Event -SourceIdentifier $script:BleWatcherSubId -ErrorAction SilentlyContinue } catch {}
+        Unsubscribe-WinRtEvent $script:BleWatcherBridge
+        Unsubscribe-WinRtEvent $script:BleWatcherStoppedBridge
+        $script:BleWatcherBridge = $null
+        $script:BleWatcherStoppedBridge = $null
         try { $script:ActiveBleWatcher.Stop() } catch {}
         $script:ActiveBleWatcher = $null
         Emit-Log -Level 'debug' -Source 'ble' -Message 'Stopped Windows BLE advertisement watcher'
@@ -264,10 +393,22 @@ function Ensure-BleWatcher {
     if ($null -ne $script:ActiveBleWatcher) { return }
     $watcher = New-Object Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher
     $watcher.ScanningMode = [Windows.Devices.Bluetooth.Advertisement.BluetoothLEScanningMode]::Active
-    Register-ObjectEvent -InputObject $watcher -EventName 'Received' -SourceIdentifier $script:BleWatcherSubId | Out-Null
-    $watcher.Start()
-    $script:ActiveBleWatcher = $watcher
-    Emit-Log -Level 'debug' -Source 'ble' -Message 'Started Windows BLE advertisement watcher (Active mode)'
+    $advBridge = $null
+    $stopBridge = $null
+    try {
+        $advBridge = Subscribe-WinRtEvent -Target $watcher -EventName 'Received' -Tag 'ble_adv'
+        $stopBridge = Subscribe-WinRtEvent -Target $watcher -EventName 'Stopped' -Tag 'ble_stopped'
+        $watcher.Start()
+        $script:BleWatcherBridge = $advBridge
+        $script:BleWatcherStoppedBridge = $stopBridge
+        $script:ActiveBleWatcher = $watcher
+        Emit-Log -Level 'debug' -Source 'ble' -Message 'Started Windows BLE advertisement watcher (Active mode)'
+    } catch {
+        Unsubscribe-WinRtEvent $advBridge
+        Unsubscribe-WinRtEvent $stopBridge
+        try { $watcher.Stop() } catch {}
+        throw
+    }
 }
 
 function Emit-BleDeviceCandidate {
@@ -557,17 +698,19 @@ function Handle-StartNotifications {
     if ($status -ne [Windows.Devices.Bluetooth.GenericAttributeProfile.GattCommunicationStatus]::Success) {
         throw "Failed to enable notifications: $status"
     }
-    $script:NotifySubCounter++
-    $subId = "UliAbbNotify_$($SessionId)_$($script:NotifySubCounter)"
     $msgData = @{
         sessionId = $SessionId
         serviceId = [string]$Params.serviceId
         characteristicId = [string]$Params.characteristicId
     }
-    Register-ObjectEvent -InputObject $ch -EventName 'ValueChanged' -SourceIdentifier $subId -MessageData $msgData | Out-Null
+    $bridge = Subscribe-WinRtEvent -Target $ch -EventName 'ValueChanged' -Tag 'gatt_notify' -Metadata $msgData
     if (-not $sess.notifySubs) { $sess.notifySubs = @{} }
-    $sess.notifySubs["$($Params.serviceId)|$($Params.characteristicId)"] = @{
-        subId = $subId
+    $key = "$($Params.serviceId)|$($Params.characteristicId)"
+    if ($sess.notifySubs.ContainsKey($key)) {
+        Unsubscribe-WinRtEvent $sess.notifySubs[$key].bridge
+    }
+    $sess.notifySubs[$key] = @{
+        bridge = $bridge
         char = $ch
     }
     return $null
@@ -580,7 +723,7 @@ function Handle-StopNotifications {
     $key = "$($Params.serviceId)|$($Params.characteristicId)"
     $entry = $sess.notifySubs[$key]
     if ($entry) {
-        try { Unregister-Event -SourceIdentifier $entry.subId -ErrorAction SilentlyContinue } catch {}
+        Unsubscribe-WinRtEvent $entry.bridge
         try {
             $null = Await-WinRtOp ($entry.char.WriteClientCharacteristicConfigurationDescriptorAsync([Windows.Devices.Bluetooth.GenericAttributeProfile.GattClientCharacteristicConfigurationDescriptorValue]::None)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattCommunicationStatus])
         } catch {}
@@ -620,16 +763,22 @@ function Handle-Write {
     } else {
         $bytes = [System.Text.Encoding]::UTF8.GetBytes($msg)
     }
-    $writer = New-Object Windows.Storage.Streams.DataWriter
-    $writer.WriteBytes($bytes)
-    $buffer = $writer.DetachBuffer()
+    $buffer = $null
+    $writer = $null
+    try {
+        $buffer = [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::AsBuffer($bytes)
+    } catch {
+        $writer = New-Object Windows.Storage.Streams.DataWriter
+        $writer.WriteBytes($bytes)
+        $buffer = $writer.DetachBuffer()
+    }
     $writeOpt = if ($Params.withResponse) {
         [Windows.Devices.Bluetooth.GenericAttributeProfile.GattWriteOption]::WriteWithResponse
     } else {
         [Windows.Devices.Bluetooth.GenericAttributeProfile.GattWriteOption]::WriteWithoutResponse
     }
     $status = Await-WinRtOp ($ch.WriteValueAsync($buffer, $writeOpt)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattCommunicationStatus])
-    try { $writer.Dispose() } catch {}
+    if ($writer) { try { $writer.Dispose() } catch {} }
     if ($status -ne [Windows.Devices.Bluetooth.GenericAttributeProfile.GattCommunicationStatus]::Success) {
         throw "GATT write failed: $status"
     }
@@ -658,7 +807,7 @@ function Handle-Disconnect {
 
     if ($sess.notifySubs) {
         foreach ($entry in $sess.notifySubs.Values) {
-            try { Unregister-Event -SourceIdentifier $entry.subId -ErrorAction SilentlyContinue } catch {}
+            Unsubscribe-WinRtEvent $entry.bridge
         }
     }
     if ($sess.gattServices) {
@@ -758,13 +907,13 @@ try {
             }
         }
 
-        # 2. Process WinRT events (BLE advertisements + GATT ValueChanged)
-        $events = Get-Event
-        foreach ($ev in $events) {
+        # 2. Process WinRT events (BLE advertisements + watcher stopped + GATT ValueChanged)
+        $evItem = $null
+        while ($script:WinRtEventQueue.TryDequeue([ref]$evItem)) {
             $didWork = $true
             try {
-                if ($ev.SourceIdentifier -eq $script:BleWatcherSubId) {
-                    $args = $ev.SourceEventArgs
+                if ($evItem.Tag -eq 'ble_adv') {
+                    $args = $evItem.Args
                     $addr = [uint64]$args.BluetoothAddress
                     $rssi = [int]$args.RawSignalStrengthInDBm
                     $adv = $args.Advertisement
@@ -798,9 +947,16 @@ try {
                             Emit-BleDeviceCandidate -SessionId $sid -Sess $sess -Addr $addr -Name $cached.name -Rssi $rssi -Uuids $cached.uuids -MfgData $cached.mfg
                         }
                     }
-                } elseif ($ev.SourceIdentifier -like 'UliAbbNotify_*') {
-                    $msgData = $ev.MessageData
-                    $args = $ev.SourceEventArgs
+                } elseif ($evItem.Tag -eq 'ble_stopped') {
+                    $errVal = if ($evItem.Args -and $evItem.Args.Error) { [string]$evItem.Args.Error } else { 'None' }
+                    if ($errVal -ne 'Success' -and $errVal -ne 'None') {
+                        Emit-Log -Level 'error' -Source 'ble' -Message "Windows BLE watcher stopped: $errVal (check that Bluetooth is turned on)"
+                    } else {
+                        Emit-Log -Level 'debug' -Source 'ble' -Message "Windows BLE watcher stopped ($errVal)"
+                    }
+                } elseif ($evItem.Tag -eq 'gatt_notify') {
+                    $msgData = $evItem.Metadata
+                    $args = $evItem.Args
                     $bytes = Read-IBufferBytes $args.CharacteristicValue
                     Emit-Json @{
                         event = 'characteristicDidChange'
@@ -812,8 +968,6 @@ try {
                 }
             } catch {
                 Emit-Log -Level 'warn' -Source 'helper' -Message "Event handling error: $($_.Exception.Message)"
-            } finally {
-                Remove-Event -EventIdentifier $ev.EventIdentifier -ErrorAction SilentlyContinue
             }
         }
 

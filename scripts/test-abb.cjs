@@ -252,7 +252,7 @@ const runBridgeTest = async () => {
     ws.sendJSON({jsonrpc: '2.0', id: 1, method: 'getVersion'});
     const verResp = await ws.waitFor((m) => m.id === 1);
     assert.strictEqual(verResp.result.protocol, '1.2');
-    assert.strictEqual(verResp.result.abb, '1.11.0');
+    assert.strictEqual(verResp.result.abb, require('../package.json').version);
 
     ws.sendJSON({jsonrpc: '2.0', id: 2, method: 'discover', params: {filters: [{services: ['f005']}]}});
     await ws.waitFor((m) => m.id === 2);
