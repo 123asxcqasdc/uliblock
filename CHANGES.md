@@ -193,6 +193,12 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.11.1 — Исправление подписки на WinRT Bluetooth события на Windows
+
+- **Uli ABB Windows Helper (`src-main/windows-scratch-link-helper.ps1`, `src-main/scratch-link-bridge.js`)**:
+  - Исправлена ошибка PowerShell 5.1 `Windows PowerShell не удается подписаться на события Windows RT` (`Windows PowerShell cannot subscribe to Windows RT events`) при запуске `discover` / `startNotifications`: вместо `Register-ObjectEvent` добавлен встроенный C# мост `UliWinRtEventBridge` (`Expression.Lambda` + `EventInfo.AddMethod`/`RemoveMethod` + `ConcurrentQueue`), который нативно подписывается на WinRT `TypedEventHandler` события (`BluetoothLEAdvertisementWatcher.Received`, `Stopped`, `GattCharacteristic.ValueChanged`) без внешних зависимостей и `.winmd` SDK.
+  - Переведена работа с `IBuffer` в `Read-IBufferBytes` и `Handle-Write` на `WindowsRuntimeBufferExtensions` (`ToArray` / `AsBuffer`) с резервным `DataReader`/`DataWriter`, добавлено логирование остановки BLE-сканера (`RadioNotAvailable` / `DisabledByPolicy`), а версия в `UliABB.getStatus()` и `getVersion` теперь берётся напрямую из `package.json`.
+
 ## v1.11.0 — Uli ABB (Advanced Bluetooth Bridge)
 
 - **Встроенный кроссплатформенный мост Uli ABB (Linux и Windows из коробки)**:

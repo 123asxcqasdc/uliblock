@@ -7,6 +7,7 @@ const {EventEmitter} = require('events');
 const {spawn} = require('child_process');
 const settings = require('./settings');
 const {parseDeviceFilterRule, matchesDeviceFilterRule} = require('./abb-filter');
+const packageJSON = require('../package.json');
 
 const BRIDGE_HOST = '127.0.0.1';
 const BRIDGE_PORT = 20111;
@@ -282,7 +283,7 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
   getStatus () {
     return {
       name: 'Uli ABB (Advanced Bluetooth Bridge)',
-      version: '1.11.0',
+      version: packageJSON.version,
       platform: process.platform,
       supported: this.isSupported(),
       enabled: settings.scratchLinkBridge,
@@ -649,7 +650,9 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
         address: String(p.address || ''),
         rssi: typeof p.rssi === 'number' ? p.rssi : -60,
         transport: p.transport || sess.mode,
-        serviceUuids: Array.isArray(p.serviceUuids) ? p.serviceUuids : [],
+        serviceUuids: Array.isArray(p.serviceUuids)
+          ? p.serviceUuids
+          : (p.serviceUuids ? [String(p.serviceUuids)] : []),
         matchedExtensionFilters: p.matchedExtensionFilters !== false,
         firstSeenAt: prev ? prev.firstSeenAt : now,
         lastSeenAt: now
@@ -894,7 +897,7 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
 
     try {
       if (method === 'getVersion') {
-        reply({protocol: '1.2', abb: '1.11.0'});
+        reply({protocol: '1.2', abb: packageJSON.version});
         return;
       }
       if (method === 'ping') {
