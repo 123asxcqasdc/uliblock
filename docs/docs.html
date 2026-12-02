@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Документация UliBlock — Темы, Uli ABB, UliLock</title>
+  <meta name="description" content="Официальная документация UliBlock: создание кастомных тем (.ulitheme.json и Lottie), настройка и API Bluetooth-моста Uli ABB, шифрование проектов UliLock (.ulilk).">
+  <meta name="theme-color" content="#1f9a2c">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="alternate icon" href="favicon.ico">
+  <link rel="stylesheet" href="docs-style.css">
+  <script src="docs-common.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n-ru="Перейти к содержанию" data-i18n-en="Skip to content">Перейти к содержанию</a>
+
+  <header class="site-header">
+    <div class="container">
+      <nav class="nav" aria-label="Навигация">
+        <a class="brand" href="index.html">
+          <img src="icon.svg" alt="UliBlock" width="34" height="34">
+          <span>UliBlock</span>
+        </a>
+        <div class="nav-right">
+          <div class="nav-links">
+            <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+            <a href="docs.html" class="active" data-i18n-ru="Документация" data-i18n-en="Docs">Документация</a>
+            <a href="themes.html" data-i18n-ru="Темы" data-i18n-en="Themes">Темы</a>
+            <a href="uli-abb.html">Uli ABB</a>
+            <a href="ulilock.html">UliLock</a>
+            <a href="index.html#download" data-i18n-ru="Скачать" data-i18n-en="Download">Скачать</a>
+            <a href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+          <div class="lang-switch" role="group" aria-label="Язык / Language">
+            <button type="button" class="lang-btn active" id="lang-ru" aria-pressed="true">RU</button>
+            <button type="button" class="lang-btn" id="lang-en" aria-pressed="false">EN</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="doc-hero">
+        <div class="doc-breadcrumb">
+          <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+          <span>/</span>
+          <span data-i18n-ru="Документация" data-i18n-en="Documentation">Документация</span>
+        </div>
+        <h1 data-i18n-ru="Документация UliBlock" data-i18n-en="UliBlock Documentation">Документация UliBlock</h1>
+        <p data-i18n-ru="Подробные руководства по созданию пользовательских тем оформления, настройке и API Bluetooth-моста Uli ABB, а также шифрованию проектов UliLock (.ulilk)."
+           data-i18n-en="Detailed guides for creating custom editor themes, configuring and integrating Uli ABB (Advanced Bluetooth Bridge), and encrypting projects with UliLock (.ulilk).">
+          Подробные руководства по созданию пользовательских тем оформления, настройке и API Bluetooth-моста Uli ABB, а также шифрованию проектов UliLock (.ulilk).
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" style="padding-top: 34px; padding-bottom: 54px;">
+    <div data-lang-block="ru">
+      <h2>Основные разделы</h2>
+      <div class="cards-grid">
+        <article class="doc-card">
+          <div class="doc-card-icon">🎨</div>
+          <h3>Создание тем UliBlock</h3>
+          <p>Редактор тем в интерфейсе, акцентные цвета и верхняя панель, живые обои Lottie (.lottie / .json), картинки и GIF, выбор шрифтов, замена иконок, Custom CSS и спецификация формата <code>.ulitheme.json</code>.</p>
+          <a class="doc-card-link" href="themes.html">Открыть руководство по темам →</a>
+        </article>
+
+        <article class="doc-card">
+          <div class="doc-card-icon">📡</div>
+          <h3>Uli ABB (Advanced Bluetooth Bridge)</h3>
+          <p>Встроенный Scratch Link для Windows и Linux: ручной выбор устройства, правила фильтрации (<code>ROBOT_XXXX</code>, RegExp), живой журнал пакетов и интеграция через <code>window.UliABB</code> и WebSocket JSON-RPC.</p>
+          <a class="doc-card-link" href="uli-abb.html">Открыть руководство по Uli ABB →</a>
+        </article>
+
+        <article class="doc-card">
+          <div class="doc-card-icon">🔐</div>
+          <h3>UliLock (.ulilk)</h3>
+          <p>Шифрование проектов паролем, подсказки к паролю, безопасное перешифрование при <code>Ctrl+S</code>, а также техническая спецификация бинарного контейнера <code>ULILOCK1</code> (<code>scrypt</code> + <code>AES-256-GCM</code>).</p>
+          <a class="doc-card-link" href="ulilock.html">Открыть руководство по UliLock →</a>
+        </article>
+      </div>
+
+      <div class="callout">
+        <strong>Быстрый доступ внутри редактора</strong>
+        <ul style="margin: 6px 0 0;">
+          <li><strong>Темы:</strong> <code>Настройки</code> → <code>Редактор тем...</code></li>
+          <li><strong>Uli ABB:</strong> <code>Настройки</code> → <code>Uli ABB (Bluetooth Bridge)</code> или кнопка <code>Uli ABB</code> в окне подключения оборудования</li>
+          <li><strong>UliLock:</strong> <code>Файл</code> → <code>Зашифровать и сохранить (.ulilk)...</code></li>
+        </ul>
+      </div>
+    </div>
+
+    <div data-lang-block="en">
+      <h2>Documentation Guides</h2>
+      <div class="cards-grid">
+        <article class="doc-card">
+          <div class="doc-card-icon">🎨</div>
+          <h3>Creating UliBlock Themes</h3>
+          <p>Built-in Theme Editor, accent &amp; menu bar colors, Lottie live wallpapers (.lottie / .json), image/GIF backgrounds, bundled &amp; custom fonts, icon replacement, Custom CSS, and the <code>.ulitheme.json</code> schema.</p>
+          <a class="doc-card-link" href="themes.html">Read the Theme Guide →</a>
+        </article>
+
+        <article class="doc-card">
+          <div class="doc-card-icon">📡</div>
+          <h3>Uli ABB (Advanced Bluetooth Bridge)</h3>
+          <p>Built-in Scratch Link bridge for Windows &amp; Linux: interactive device picker, filter rules (<code>ROBOT_XXXX</code>, RegExp), live packet logging, and extension integration via <code>window.UliABB</code> and WebSocket JSON-RPC.</p>
+          <a class="doc-card-link" href="uli-abb.html">Read the Uli ABB Guide →</a>
+        </article>
+
+        <article class="doc-card">
+          <div class="doc-card-icon">🔐</div>
+          <h3>UliLock (.ulilk)</h3>
+          <p>Password-protected project encryption, optional hints, transparent re-encryption on <code>Ctrl+S</code>, and full binary specification of the <code>ULILOCK1</code> container (<code>scrypt</code> + <code>AES-256-GCM</code>).</p>
+          <a class="doc-card-link" href="ulilock.html">Read the UliLock Guide →</a>
+        </article>
+      </div>
+
+      <div class="callout">
+        <strong>Where to find these tools in UliBlock</strong>
+        <ul style="margin: 6px 0 0;">
+          <li><strong>Themes:</strong> <code>Settings</code> → <code>Theme Editor...</code></li>
+          <li><strong>Uli ABB:</strong> <code>Settings</code> → <code>Uli ABB (Bluetooth Bridge)</code> or the <code>Uli ABB</code> button in the hardware connection modal</li>
+          <li><strong>UliLock:</strong> <code>File</code> → <code>Encrypt &amp; Save (.ulilk)...</code></li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong>UliBlock</strong> — <span data-i18n-ru="документация проекта" data-i18n-en="project documentation">документация проекта</span> ·
+        <a href="https://github.com/123asxcqasdc/uliblock/blob/main/LICENSE" target="_blank" rel="noreferrer">GNU GPL v3.0</a>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n-ru="Главная" data-i18n-en="Home">Главная</a>
+        <a href="themes.html" data-i18n-ru="Темы" data-i18n-en="Themes">Темы</a>
+        <a href="uli-abb.html">Uli ABB</a>
+        <a href="ulilock.html">UliLock</a>
+        <a href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
