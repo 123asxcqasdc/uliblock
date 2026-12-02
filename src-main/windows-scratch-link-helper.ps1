@@ -67,6 +67,10 @@ try {
     $null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
     $null = [Windows.Devices.Enumeration.DeviceInformationCollection, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
     $null = [Windows.Networking.Sockets.StreamSocket, Windows.Networking.Sockets, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.IBuffer, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.Buffer, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.IOutputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
     $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
     $null = [Windows.Storage.Streams.DataWriter, Windows.Storage.Streams, ContentType = WindowsRuntime]
 } catch {
@@ -74,21 +78,60 @@ try {
     throw
 }
 
-# Native C# WinRT event bridge: Windows PowerShell 5.1's Register-ObjectEvent throws
-# "Windows PowerShell cannot subscribe to Windows RT events" on WinRT TypedEventHandler events.
+# Native C# WinRT event & buffer bridge:
+# 1) Windows PowerShell 5.1's Register-ObjectEvent fails on WinRT TypedEventHandler events.
+# 2) Windows PowerShell 5.1 often wraps IBuffer values as System.__ComObject without WinRT projection,
+#    causing DataReader.FromBuffer / WindowsRuntimeBufferExtensions.ToArray to fail with cast errors.
 if (-not ('UliWinRtEventBridge' -as [type])) {
     $bridgeCode = @'
 using System;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 public sealed class UliWinRtEventBridge : IDisposable {
+    [ComImport]
+    [Guid("905a0fe0-bc53-11df-8c49-001e4fc686da")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    private interface INativeIBuffer {
+        uint Capacity { get; }
+        uint Length { get; set; }
+    }
+
+    [ComImport]
+    [Guid("905a0fef-bc53-11df-8c49-001e4fc686da")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IBufferByteAccess {
+        void Buffer(out IntPtr value);
+    }
+
     public sealed class EventItem {
         public string Tag;
         public object Metadata;
         public object Sender;
         public object Args;
+    }
+
+    public static byte[] ReadBuffer(object bufferObj) {
+        if (bufferObj == null) return new byte[0];
+        byte[] direct = bufferObj as byte[];
+        if (direct != null) return direct;
+
+        INativeIBuffer nativeBuf = bufferObj as INativeIBuffer;
+        IBufferByteAccess byteAccess = bufferObj as IBufferByteAccess;
+        if (nativeBuf != null && byteAccess != null) {
+            uint len = nativeBuf.Length;
+            if (len == 0) return new byte[0];
+            IntPtr ptr;
+            byteAccess.Buffer(out ptr);
+            if (ptr == IntPtr.Zero) return new byte[0];
+            byte[] result = new byte[(int)len];
+            Marshal.Copy(ptr, result, 0, (int)len);
+            GC.KeepAlive(bufferObj);
+            return result;
+        }
+        return null;
     }
 
     private readonly object _target;
@@ -237,14 +280,21 @@ function Format-BtAddress {
 
 function Read-IBufferBytes {
     param($Buffer)
-    if ($null -eq $Buffer -or $Buffer.Length -eq 0) {
+    if ($null -eq $Buffer) {
         return [byte[]]@()
     }
     $rawBuffer = if ($Buffer -is [PSObject]) { $Buffer.PSObject.BaseObject } else { $Buffer }
+    $nativeBytes = [UliWinRtEventBridge]::ReadBuffer($rawBuffer)
+    if ($null -ne $nativeBytes) {
+        return $nativeBytes
+    }
+    if ($Buffer.Length -eq 0) {
+        return [byte[]]@()
+    }
     try {
         return [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::ToArray($rawBuffer)
     } catch {
-        $reader = [Windows.Storage.Streams.DataReader]::FromBuffer($Buffer)
+        $reader = [Windows.Storage.Streams.DataReader]::FromBuffer($rawBuffer)
         $bytes = New-Object byte[] $Buffer.Length
         $reader.ReadBytes($bytes)
         try { $reader.Dispose() } catch {}
@@ -646,10 +696,15 @@ function Handle-Connect {
         $sess.btDevice = $btDev
         $sess.rfcommService = $svc
         $sess.streamSocket = $sock
-        $sess.writeStream = $sock.OutputStream.AsStreamForWrite()
+        try {
+            $sess.writeStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForWrite($sock.OutputStream)
+            $readStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($sock.InputStream)
+        } catch {
+            $sess.writeStream = $sock.OutputStream.AsStreamForWrite()
+            $readStream = $sock.InputStream.AsStreamForRead()
+        }
 
         # Start async reader task for RFCOMM stream
-        $readStream = $sock.InputStream.AsStreamForRead()
         $queueRef = $script:RfcommQueue
         $sidCopy = $SessionId
         $readerRs = [runspacefactory]::CreateRunspace()
@@ -766,11 +821,11 @@ function Handle-Write {
     $buffer = $null
     $writer = $null
     try {
-        $buffer = [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::AsBuffer($bytes)
-    } catch {
         $writer = New-Object Windows.Storage.Streams.DataWriter
         $writer.WriteBytes($bytes)
         $buffer = $writer.DetachBuffer()
+    } catch {
+        $buffer = [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]::AsBuffer($bytes)
     }
     $writeOpt = if ($Params.withResponse) {
         [Windows.Devices.Bluetooth.GenericAttributeProfile.GattWriteOption]::WriteWithResponse
@@ -936,7 +991,10 @@ try {
                     $cached.uuids = @($uuidSet)
                     if ($adv.ManufacturerData) {
                         foreach ($md in $adv.ManufacturerData) {
-                            $cached.mfg[[int]$md.CompanyId] = Read-IBufferBytes $md.Data
+                            try {
+                                $cached.mfg[[int]$md.CompanyId] = Read-IBufferBytes $md.Data
+                            } catch {
+                            }
                         }
                     }
 

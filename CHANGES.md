@@ -193,6 +193,12 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.11.2 — Исправление чтения WinRT `IBuffer` (`System.__ComObject`) в Uli ABB на Windows
+
+- **Uli ABB Windows Helper (`src-main/windows-scratch-link-helper.ps1`)**:
+  - Устранена ошибка `System.__ComObject` при преобразовании `IBuffer` (`BluetoothLEManufacturerData.Data`, `GattReadResult.Value`, `CharacteristicValue`) в `Read-IBufferBytes` / `DataReader.FromBuffer`: в `UliWinRtEventBridge` добавлен нативный COM-ридер `ReadBuffer` через `INativeIBuffer` + `IBufferByteAccess` (`Marshal.Copy`) без зависимости от PowerShell WinRT-проекций.
+  - Явно загружены типы `Windows.Storage.Streams.IBuffer`, `Buffer`, `IInputStream`, `IOutputStream`; для Classic BT RFCOMM (`StreamSocket`) добавлен прямой вызов `[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForWrite` / `AsStreamForRead`; в `Handle-Write` основным путём возвращён нативный `DataWriter.DetachBuffer()`, а ошибка чтения отдельного `ManufacturerData` больше не блокирует обнаружение BLE-устройства.
+
 ## v1.11.1 — Исправление подписки на WinRT Bluetooth события на Windows
 
 - **Uli ABB Windows Helper (`src-main/windows-scratch-link-helper.ps1`, `src-main/scratch-link-bridge.js`)**:
