@@ -340,6 +340,9 @@
           <span class="scratch-link-bridge-label"></span>
         </label>
         <div class="scratch-link-bridge-note" style="font-size: 0.85em; opacity: 0.8; margin: 4px 0 8px 22px;"></div>
+        <div style="margin: 0 0 10px 22px;">
+          <button type="button" class="open-abb-button"></button>
+        </div>
       </div>
       <script>
         const scratchLinkSection = document.querySelector('.scratch-link-bridge-section');
@@ -352,6 +355,11 @@
           };
           document.querySelector('.scratch-link-bridge-label').textContent = strings['desktop-settings.scratch-link-bridge'];
           document.querySelector('.scratch-link-bridge-note').textContent = strings['desktop-settings.scratch-link-bridge-note'];
+          const openAbbBtn = document.querySelector('.open-abb-button');
+          openAbbBtn.textContent = strings['desktop-settings.open-abb'];
+          openAbbBtn.addEventListener('click', () => {
+            DesktopSettingsPreload.openABB();
+          });
         }
       </script>
 

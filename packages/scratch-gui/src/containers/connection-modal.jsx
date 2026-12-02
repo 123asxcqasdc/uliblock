@@ -27,16 +27,34 @@ class ConnectionModal extends React.Component {
         this.state = {
             extension: extensionData.find(ext => ext.extensionId === props.extensionId),
             phase: props.vm.getPeripheralIsConnected(props.extensionId) ?
-                PHASES.connected : PHASES.scanning
+                PHASES.connected : PHASES.scanning,
+            abbConfig: null
         };
+        this._unsubAbbStatus = null;
     }
     componentDidMount () {
         this.props.vm.on('PERIPHERAL_CONNECTED', this.handleConnected);
         this.props.vm.on('PERIPHERAL_REQUEST_ERROR', this.handleError);
+        if (typeof window !== 'undefined' && window.UliABB && window.UliABB.getConfig) {
+            window.UliABB.getConfig()
+                .then(cfg => this.setState({abbConfig: cfg}))
+                .catch(() => {});
+            if (window.UliABB.onStatusChanged) {
+                this._unsubAbbStatus = window.UliABB.onStatusChanged(status => {
+                    if (status && status.config) {
+                        this.setState({abbConfig: status.config});
+                    }
+                });
+            }
+        }
     }
     componentWillUnmount () {
         this.props.vm.removeListener('PERIPHERAL_CONNECTED', this.handleConnected);
         this.props.vm.removeListener('PERIPHERAL_REQUEST_ERROR', this.handleError);
+        if (this._unsubAbbStatus) {
+            this._unsubAbbStatus();
+            this._unsubAbbStatus = null;
+        }
     }
     handleScanning () {
         this.setState({
@@ -66,6 +84,9 @@ class ConnectionModal extends React.Component {
             // If we're not connected to a peripheral, close the websocket so we stop scanning.
             if (!this.props.vm.getPeripheralIsConnected(this.props.extensionId)) {
                 this.props.vm.disconnectPeripheral(this.props.extensionId);
+                if (typeof window !== 'undefined' && window.UliABB && window.UliABB.cancelPicker) {
+                    window.UliABB.cancelPicker().catch(() => {});
+                }
             }
         } finally {
             // Close the modal.
@@ -135,6 +156,12 @@ class ConnectionModal extends React.Component {
     }
     render () {
         const canUpdatePeripheral = (this.props.extensionId === 'microbit') && isMicroBitUpdateSupported();
+        const rawUseAutoScan = this.state.extension && this.state.extension.useAutoScan;
+        const forceListSelection = Boolean(
+            this.state.abbConfig &&
+            this.state.abbConfig.enabled &&
+            this.state.abbConfig.selectionMode === 'list'
+        );
         return (
             <ConnectionModalComponent
                 connectingMessage={this.state.extension && this.state.extension.connectingMessage}
@@ -145,7 +172,7 @@ class ConnectionModal extends React.Component {
                 name={this.state.extension && this.state.extension.name}
                 phase={this.state.phase}
                 title={this.props.extensionId}
-                useAutoScan={this.state.extension && this.state.extension.useAutoScan}
+                useAutoScan={forceListSelection ? false : rawUseAutoScan}
                 vm={this.props.vm}
                 onCancel={this.handleCancel}
                 onConnected={this.handleConnected}

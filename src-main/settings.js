@@ -201,6 +201,40 @@ class Settings {
   set scratchLinkBridge (scratchLinkBridge) {
     this.data.scratchLinkBridge = scratchLinkBridge;
   }
+
+  get abbSelectionMode () {
+    const mode = this.data.abbSelectionMode;
+    if (mode === 'picker' || mode === 'list' || mode === 'auto') {
+      return mode;
+    }
+    return 'picker';
+  }
+  set abbSelectionMode (abbSelectionMode) {
+    if (abbSelectionMode === 'picker' || abbSelectionMode === 'list' || abbSelectionMode === 'auto') {
+      this.data.abbSelectionMode = abbSelectionMode;
+    }
+  }
+
+  get abbFilterRule () {
+    return typeof this.data.abbFilterRule === 'string' ? this.data.abbFilterRule : '';
+  }
+  set abbFilterRule (abbFilterRule) {
+    this.data.abbFilterRule = typeof abbFilterRule === 'string' ? abbFilterRule : '';
+  }
+
+  get abbIgnoreExtensionFilters () {
+    return this.data.abbIgnoreExtensionFilters === true;
+  }
+  set abbIgnoreExtensionFilters (abbIgnoreExtensionFilters) {
+    this.data.abbIgnoreExtensionFilters = Boolean(abbIgnoreExtensionFilters);
+  }
+
+  get abbAutoPickSingle () {
+    return this.data.abbAutoPickSingle === true;
+  }
+  set abbAutoPickSingle (abbAutoPickSingle) {
+    this.data.abbAutoPickSingle = Boolean(abbAutoPickSingle);
+  }
 }
 
 module.exports = new Settings();

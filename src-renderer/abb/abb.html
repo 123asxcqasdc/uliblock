@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        --bg: #f5f9f5;
+        --surface: #ffffff;
+        --surface-alt: #f0f5f0;
+        --surface-hover: #e7f4e8;
+        --border: rgba(0, 0, 0, 0.13);
+        --text: #162116;
+        --muted: #586858;
+        --accent: #22a630;
+        --accent-hover: #1b8c27;
+        --accent-soft: rgba(34, 166, 48, 0.13);
+        --warn: #c77d00;
+        --warn-soft: rgba(199, 125, 0, 0.14);
+        --error: #c9302c;
+        --error-soft: rgba(201, 48, 44, 0.14);
+        --tx: #0d6efd;
+        --tx-soft: rgba(13, 110, 253, 0.12);
+        --rx: #198754;
+        --rx-soft: rgba(25, 135, 84, 0.12);
+        --btn-bg: #e8eee8;
+        --btn-hover: #dce4dc;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        color: var(--text);
+        background-color: var(--bg);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111611;
+          --surface: #1a211a;
+          --surface-alt: #141a14;
+          --surface-hover: #212d21;
+          --border: rgba(255, 255, 255, 0.13);
+          --text: #edf4ed;
+          --muted: #9aa99a;
+          --accent-soft: rgba(34, 166, 48, 0.22);
+          --warn: #f0ad4e;
+          --warn-soft: rgba(240, 173, 78, 0.18);
+          --error: #ef6461;
+          --error-soft: rgba(239, 100, 97, 0.18);
+          --tx: #66b2ff;
+          --tx-soft: rgba(102, 178, 255, 0.16);
+          --rx: #5dd39e;
+          --rx-soft: rgba(93, 211, 158, 0.16);
+          --btn-bg: #263026;
+          --btn-hover: #303c30;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; height: 100%; }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 14px 16px;
+        gap: 10px;
+        font-size: 13px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--muted);
+        flex-shrink: 0;
+      }
+      .brand-dot.running { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+      .brand-dot.external { background: var(--warn); }
+      .brand-dot.error { background: var(--error); }
+
+      .brand-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .brand-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 6px;
+      }
+
+      .tab-btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .tab-btn:hover { background: var(--surface-hover); }
+      .tab-btn.active {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--btn-bg);
+        color: var(--text);
+      }
+      .tab-btn.active .badge {
+        background: rgba(255, 255, 255, 0.24);
+        color: #fff;
+      }
+      .badge.ok { background: var(--accent-soft); color: var(--accent); }
+      .badge.warn { background: var(--warn-soft); color: var(--warn); }
+      .badge.err { background: var(--error-soft); color: var(--error); }
+      .badge.tx { background: var(--tx-soft); color: var(--tx); }
+      .badge.rx { background: var(--rx-soft); color: var(--rx); }
+
+      .panel {
+        flex: 1;
+        min-height: 0;
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .panel.active { display: flex; }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .grow { flex: 1; min-width: 0; }
+
+      label {
+        font-size: 12.5px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      input[type="text"], select {
+        background: var(--surface-alt);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 6px 9px;
+        font-size: 12.5px;
+        font-family: inherit;
+      }
+      input[type="text"].mono { font-family: var(--mono); }
+
+      button {
+        border: 1px solid var(--border);
+        background: var(--btn-bg);
+        color: var(--text);
+        border-radius: 7px;
+        padding: 6px 11px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) { background: var(--btn-hover); }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      button.primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+      button.danger {
+        color: var(--error);
+      }
+
+      .picker-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent);
+      }
+      .picker-banner.visible { display: flex; }
+
+      .scroll-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .device-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+      }
+      .device-card.filtered-out {
+        opacity: 0.6;
+        background: var(--surface-alt);
+      }
+      .device-card.connected {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .device-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .device-meta {
+        font-size: 11.5px;
+        color: var(--muted);
+        font-family: var(--mono);
+        margin-top: 3px;
+        word-break: break-all;
+      }
+
+      .empty-state {
+        padding: 28px 16px;
+        text-align: center;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px dashed var(--border);
+        border-radius: 10px;
+      }
+
+      .log-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 6px;
+        font-family: var(--mono);
+        font-size: 11.5px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .log-row {
+        display: grid;
+        grid-template-columns: 80px 52px 62px 1fr;
+        gap: 6px;
+        padding: 4px 6px;
+        border-radius: 5px;
+        align-items: start;
+      }
+      .log-row:hover { background: var(--surface-hover); }
+      .log-time { color: var(--muted); }
+      .log-src { color: var(--muted); font-weight: 600; }
+      .log-msg { word-break: break-word; white-space: pre-wrap; }
+      .log-data {
+        grid-column: 2 / -1;
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 2px;
+        word-break: break-all;
+      }
+
+      .hint {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+
+      .preset-bar {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .preset-btn {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+
+      .api-box {
+        font-family: var(--mono);
+        font-size: 11px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 8px 10px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <div id="status-dot" class="brand-dot"></div>
+        <div>
+          <div class="brand-title" id="title-text">Uli ABB — Advanced Bluetooth Bridge</div>
+          <div class="brand-sub" id="status-sub">Initializing...</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label>
+          <input type="checkbox" id="toggle-enabled">
+          <span id="label-enabled">Bridge Enabled</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="devices">
+        <span id="tab-devices-label">Devices &amp; Picker</span>
+        <span class="badge" id="devices-count">0</span>
+      </button>
+      <button class="tab-btn" data-tab="rules">
+        <span id="tab-rules-label">Filter Rules</span>
+      </button>
+      <button class="tab-btn" data-tab="logs">
+        <span id="tab-logs-label">Live Logs</span>
+        <span class="badge" id="logs-count">0</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: DEVICES & PICKER -->
+    <div class="panel active" id="panel-devices">
+      <div class="picker-banner" id="picker-banner">
+        <div>
+          <strong id="picker-banner-title">Device selection requested</strong>
+          <div class="hint" id="picker-banner-sub">Choose a Bluetooth device below to connect.</div>
+        </div>
+        <div class="row">
+          <button id="btn-rescan" class="primary">Rescan</button>
+          <button id="btn-cancel-picker">Cancel</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <label for="quick-mode">Selection mode:</label>
+          <select id="quick-mode">
+            <option value="picker">Uli ABB Picker Window (choose device)</option>
+            <option value="list">Scratch List (show list without auto-pick)</option>
+            <option value="auto">Auto (connect nearest matching)</option>
+          </select>
+
+          <label class="grow">
+            <span>Filter rule:</span>
+            <input type="text" id="quick-rule" class="mono grow" placeholder="e.g. ROBOT_XXXX, /^BOT_\d+$/i">
+          </label>
+          <button id="btn-apply-quick-rule">Apply</button>
+        </div>
+        <div class="row">
+          <label>
+            <input type="checkbox" id="chk-ignore-ext">
+            <span>Ignore extension UUID/name filters (scan all Bluetooth devices)</span>
+          </label>
+          <label>
+            <input type="checkbox" id="chk-show-filtered" checked>
+            <span>Show filtered-out devices</span>
+          </label>
+          <span class="grow"></span>
+          <span id="quick-rule-status" class="badge">No rule</span>
+        </div>
+      </div>
+
+      <div class="scroll-list" id="sessions-container"></div>
+    </div>
+
+    <!-- TAB 2: FILTER RULES -->
+    <div class="panel" id="panel-rules">
+      <div class="card">
+        <div class="row">
+          <strong id="rules-heading">Device Name / Address Filter Rule</strong>
+          <span id="rules-valid-badge" class="badge">Active</span>
+        </div>
+        <div class="row">
+          <input type="text" id="rule-input" class="mono grow" placeholder="e.g. ROBOT_XXXX or ROBOT_*, ESP32_* or /^ROBOT_\d{4}$/i">
+          <button id="btn-save-rule" class="primary">Save Rule</button>
+          <button id="btn-clear-rule">Clear</button>
+        </div>
+        <div class="preset-bar">
+          <span class="hint">Presets:</span>
+          <button class="preset-btn" data-preset="ROBOT_XXXX">ROBOT_XXXX</button>
+          <button class="preset-btn" data-preset="ROBOT_*">ROBOT_*</button>
+          <button class="preset-btn" data-preset="ESP32_*, Arduino_*">ESP32_*, Arduino_*</button>
+          <button class="preset-btn" data-preset="/^BOT_\d{4}$/i">/^BOT_\d{4}$/i</button>
+        </div>
+        <div class="hint">
+          <div><strong>Mask syntax:</strong> <code>XXXX</code> (2+ consecutive <code>X</code>) or <code>#</code> matches any digit <code>0-9</code>; <code>*</code> matches any characters; <code>?</code> matches any single character.</div>
+          <div><strong>Lists &amp; Regex:</strong> Separate multiple patterns with commas (<code>ROBOT_XXXX, CAR_XXXX</code>), or wrap a JS regular expression in slashes (<code>/^ROBOT_[0-9]{4}$/i</code>). Plain text performs a case-insensitive substring match on name, address, or UUID.</div>
+        </div>
+        <label>
+          <input type="checkbox" id="chk-auto-pick-single">
+          <span>Auto-connect when only 1 matching device is found (after 1.8s)</span>
+        </label>
+      </div>
+
+      <div class="card">
+        <strong>Live Rule Tester</strong>
+        <div class="row">
+          <input type="text" id="test-sample-input" class="mono grow" value="ROBOT_4821" placeholder="Enter sample device name, e.g. ROBOT_4821">
+          <span id="test-result-badge" class="badge">Testing...</span>
+        </div>
+        <div class="hint" id="test-result-reason"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: LIVE LOGS -->
+    <div class="panel" id="panel-logs">
+      <div class="card">
+        <div class="row">
+          <select id="log-filter-level">
+            <option value="all">All levels</option>
+            <option value="packets">RX / TX Data Packets</option>
+            <option value="info">Info / Warn / Error</option>
+            <option value="error">Errors only</option>
+          </select>
+          <input type="text" id="log-search" class="grow" placeholder="Search logs (name, UUID, hex, session)...">
+          <label>
+            <input type="checkbox" id="chk-autoscroll" checked>
+            <span>Auto-scroll</span>
+          </label>
+          <button id="btn-copy-logs">Copy</button>
+          <button id="btn-export-logs">Export</button>
+          <button id="btn-clear-logs" class="danger">Clear</button>
+        </div>
+      </div>
+
+      <div class="log-list" id="log-list"></div>
+
+      <div class="api-box">
+        Extension Developers: read live logs via <code>window.UliABB.getLogs()</code> / <code>window.UliABB.onLog(cb)</code> or WebSocket JSON-RPC <code>abb.subscribeLogs</code> &amp; <code>abb.getLogs</code> on <code>ws://127.0.0.1:20111</code>.
+      </div>
+    </div>
+
+    <script>
+      const api = window.ABBPreload;
+      const initData = api.init();
+
+      let currentStatus = initData.status;
+      let logs = Array.isArray(initData.logs) ? initData.logs.slice() : [];
+      let activeTab = initData.initialTab || 'devices';
+
+      const els = {
+        statusDot: document.getElementById('status-dot'),
+        statusSub: document.getElementById('status-sub'),
+        toggleEnabled: document.getElementById('toggle-enabled'),
+        devicesCount: document.getElementById('devices-count'),
+        logsCount: document.getElementById('logs-count'),
+        pickerBanner: document.getElementById('picker-banner'),
+        pickerBannerTitle: document.getElementById('picker-banner-title'),
+        pickerBannerSub: document.getElementById('picker-banner-sub'),
+        btnRescan: document.getElementById('btn-rescan'),
+        btnCancelPicker: document.getElementById('btn-cancel-picker'),
+        quickMode: document.getElementById('quick-mode'),
+        quickRule: document.getElementById('quick-rule'),
+        btnApplyQuickRule: document.getElementById('btn-apply-quick-rule'),
+        chkIgnoreExt: document.getElementById('chk-ignore-ext'),
+        chkShowFiltered: document.getElementById('chk-show-filtered'),
+        quickRuleStatus: document.getElementById('quick-rule-status'),
+        sessionsContainer: document.getElementById('sessions-container'),
+        ruleInput: document.getElementById('rule-input'),
+        rulesValidBadge: document.getElementById('rules-valid-badge'),
+        btnSaveRule: document.getElementById('btn-save-rule'),
+        btnClearRule: document.getElementById('btn-clear-rule'),
+        chkAutoPickSingle: document.getElementById('chk-auto-pick-single'),
+        testSampleInput: document.getElementById('test-sample-input'),
+        testResultBadge: document.getElementById('test-result-badge'),
+        testResultReason: document.getElementById('test-result-reason'),
+        logFilterLevel: document.getElementById('log-filter-level'),
+        logSearch: document.getElementById('log-search'),
+        chkAutoscroll: document.getElementById('chk-autoscroll'),
+        btnCopyLogs: document.getElementById('btn-copy-logs'),
+        btnExportLogs: document.getElementById('btn-export-logs'),
+        btnClearLogs: document.getElementById('btn-clear-logs'),
+        logList: document.getElementById('log-list')
+      };
+
+      const switchTab = (tabName) => {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tab === tabName);
+        });
+        document.querySelectorAll('.panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.id === `panel-${tabName}`);
+        });
+        if (tabName === 'logs' && els.chkAutoscroll.checked) {
+          els.logList.scrollTop = els.logList.scrollHeight;
+        }
+      };
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      const formatTime = (ts) => {
+        const d = new Date(ts);
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        const ms = String(d.getMilliseconds()).padStart(3, '0');
+        return `${hh}:${mm}:${ss}.${ms}`;
+      };
+
+      const renderStatus = () => {
+        const st = currentStatus;
+        const cfg = st.config || {};
+        els.statusDot.className = `brand-dot ${st.status}`;
+
+        const platformLabel = st.platform === 'win32'
+          ? 'Windows WinRT'
+          : (st.platform === 'linux' ? 'Linux BlueZ' : st.platform);
+        const stateText = st.status === 'running'
+          ? `Listening on 127.0.0.1:${st.port}`
+          : (st.status === 'external'
+            ? `Yielding to external Scratch Link on port ${st.port}`
+            : (st.status === 'error' ? `Error: ${st.lastError || 'unknown'}` : 'Stopped'));
+        els.statusSub.textContent = `${platformLabel} • ${stateText}`;
+
+        els.toggleEnabled.checked = Boolean(st.enabled);
+        els.quickMode.value = cfg.selectionMode || 'picker';
+        if (document.activeElement !== els.quickRule) {
+          els.quickRule.value = cfg.filterRule || '';
+        }
+        if (document.activeElement !== els.ruleInput) {
+          els.ruleInput.value = cfg.filterRule || '';
+        }
+        els.chkIgnoreExt.checked = Boolean(cfg.ignoreExtensionFilters);
+        els.chkAutoPickSingle.checked = Boolean(cfg.autoPickSingle);
+
+        if (!cfg.filterRule) {
+          els.quickRuleStatus.textContent = 'No rule';
+          els.quickRuleStatus.className = 'badge';
+          els.rulesValidBadge.textContent = 'No filter (match all)';
+          els.rulesValidBadge.className = 'badge';
+        } else if (!cfg.filterRuleValid) {
+          els.quickRuleStatus.textContent = 'Invalid rule';
+          els.quickRuleStatus.className = 'badge err';
+          els.rulesValidBadge.textContent = `Invalid: ${cfg.filterRuleError || 'syntax error'}`;
+          els.rulesValidBadge.className = 'badge err';
+        } else {
+          els.quickRuleStatus.textContent = `${cfg.filterRuleKind}: ${cfg.filterRule}`;
+          els.quickRuleStatus.className = 'badge ok';
+          els.rulesValidBadge.textContent = `Valid (${cfg.filterRuleKind})`;
+          els.rulesValidBadge.className = 'badge ok';
+        }
+
+        const pickerSession = (st.sessions || []).find((s) => s.waitingForPick);
+        if (pickerSession) {
+          els.pickerBanner.classList.add('visible');
+          els.pickerBannerTitle.textContent = `Select a ${pickerSession.mode.toUpperCase()} device for session ${pickerSession.sessionId}`;
+          els.pickerBannerSub.textContent = cfg.filterRule
+            ? `Active filter rule: ${cfg.filterRule}`
+            : 'Click "Connect" on the device you want to use.';
+        } else {
+          els.pickerBanner.classList.remove('visible');
+        }
+      };
+
+      const renderSessions = () => {
+        const sessions = (currentStatus && currentStatus.sessions) || [];
+        const showFiltered = els.chkShowFiltered.checked;
+        let totalDevices = 0;
+
+        els.sessionsContainer.textContent = '';
+
+        if (sessions.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          const title = document.createElement('strong');
+          title.textContent = 'No active Bluetooth sessions yet';
+          const p = document.createElement('div');
+          p.className = 'hint';
+          p.style.marginTop = '6px';
+          p.textContent = 'Open a hardware extension (e.g. micro:bit, LEGO, or a custom robot) and start scanning in the editor. Uli ABB will display discovered devices and live packets here.';
+          empty.appendChild(title);
+          empty.appendChild(p);
+          els.sessionsContainer.appendChild(empty);
+          els.devicesCount.textContent = '0';
+          return;
+        }
+
+        for (const sess of sessions) {
+          const card = document.createElement('div');
+          card.className = 'card';
+
+          const header = document.createElement('div');
+          header.className = 'row';
+          const hLeft = document.createElement('div');
+          hLeft.className = 'grow';
+          const hStrong = document.createElement('strong');
+          hStrong.textContent = `Session ${sess.sessionId} (${sess.mode.toUpperCase()})`;
+          const stBadge = document.createElement('span');
+          stBadge.className = `badge ${sess.state === 'connected' ? 'ok' : (sess.waitingForPick ? 'warn' : '')}`;
+          stBadge.style.marginLeft = '8px';
+          stBadge.textContent = sess.state;
+          hLeft.appendChild(hStrong);
+          hLeft.appendChild(stBadge);
+          header.appendChild(hLeft);
+
+          const rescanBtn = document.createElement('button');
+          rescanBtn.textContent = 'Rescan';
+          rescanBtn.addEventListener('click', () => {
+            api.rescan(sess.sessionId).catch(() => {});
+          });
+          header.appendChild(rescanBtn);
+
+          if (sess.connectedPeripheralId) {
+            const discBtn = document.createElement('button');
+            discBtn.className = 'danger';
+            discBtn.textContent = 'Disconnect';
+            discBtn.addEventListener('click', () => {
+              api.disconnectSession(sess.sessionId).catch(() => {});
+            });
+            header.appendChild(discBtn);
+          }
+
+          card.appendChild(header);
+
+          const visibleDevices = (sess.devices || []).filter((d) => showFiltered || d.visibleInPicker);
+          totalDevices += (sess.devices || []).filter((d) => d.visibleInPicker).length;
+
+          if (visibleDevices.length === 0) {
+            const none = document.createElement('div');
+            none.className = 'hint';
+            none.textContent = (sess.devices || []).length > 0
+              ? 'Devices were found, but none match the current filter rule.'
+              : 'Scanning for nearby Bluetooth devices...';
+            card.appendChild(none);
+          } else {
+            for (const dev of visibleDevices) {
+              const isConnected = sess.connectedPeripheralId === dev.peripheralId;
+              const row = document.createElement('div');
+              row.className = 'device-card';
+              if (!dev.visibleInPicker) row.classList.add('filtered-out');
+              if (isConnected) row.classList.add('connected');
+
+              const info = document.createElement('div');
+              info.className = 'grow';
+
+              const nameEl = document.createElement('div');
+              nameEl.className = 'device-name';
+              const nameText = document.createElement('span');
+              nameText.textContent = dev.name || 'Bluetooth Device';
+              nameEl.appendChild(nameText);
+
+              const rssiBadge = document.createElement('span');
+              rssiBadge.className = 'badge';
+              rssiBadge.textContent = `${dev.rssi} dBm`;
+              nameEl.appendChild(rssiBadge);
+
+              if (dev.matchedFilterRule && currentStatus.config && currentStatus.config.filterRule) {
+                const matchBadge = document.createElement('span');
+                matchBadge.className = 'badge ok';
+                matchBadge.textContent = 'Rule match';
+                nameEl.appendChild(matchBadge);
+              } else if (!dev.visibleInPicker) {
+                const filtBadge = document.createElement('span');
+                filtBadge.className = 'badge warn';
+                filtBadge.textContent = 'Filtered';
+                nameEl.appendChild(filtBadge);
+              }
+
+              if (!dev.matchedExtensionFilters) {
+                const extBadge = document.createElement('span');
+                extBadge.className = 'badge';
+                extBadge.textContent = 'Other BLE';
+                nameEl.appendChild(extBadge);
+              }
+
+              if (isConnected) {
+                const connBadge = document.createElement('span');
+                connBadge.className = 'badge ok';
+                connBadge.textContent = 'Connected';
+                nameEl.appendChild(connBadge);
+              }
+
+              const metaEl = document.createElement('div');
+              metaEl.className = 'device-meta';
+              const uuidsText = (dev.serviceUuids && dev.serviceUuids.length)
+                ? ` • UUIDs: ${dev.serviceUuids.join(', ')}`
+                : '';
+              metaEl.textContent = `${dev.address || dev.peripheralId}${uuidsText} • ${dev.filterMatchReason}`;
+
+              info.appendChild(nameEl);
+              info.appendChild(metaEl);
+              row.appendChild(info);
+
+              const actions = document.createElement('div');
+              const connectBtn = document.createElement('button');
+              connectBtn.className = 'primary';
+              connectBtn.textContent = isConnected ? 'Connected' : 'Connect';
+              connectBtn.disabled = isConnected;
+              connectBtn.addEventListener('click', () => {
+                api.selectDevice(sess.sessionId, dev.peripheralId).catch((err) => {
+                  alert(err.message || String(err));
+                });
+              });
+              actions.appendChild(connectBtn);
+              row.appendChild(actions);
+
+              card.appendChild(row);
+            }
+          }
+
+          els.sessionsContainer.appendChild(card);
+        }
+
+        els.devicesCount.textContent = String(totalDevices);
+      };
+
+      const renderLogRow = (entry) => {
+        const row = document.createElement('div');
+        row.className = 'log-row';
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'log-time';
+        timeEl.textContent = formatTime(entry.ts);
+
+        const lvlEl = document.createElement('span');
+        let lvlClass = 'badge';
+        if (entry.level === 'tx') lvlClass = 'badge tx';
+        else if (entry.level === 'rx') lvlClass = 'badge rx';
+        else if (entry.level === 'warn') lvlClass = 'badge warn';
+        else if (entry.level === 'error') lvlClass = 'badge err';
+        else if (entry.level === 'info') lvlClass = 'badge ok';
+        lvlEl.className = lvlClass;
+        lvlEl.textContent = String(entry.level || 'info').toUpperCase();
+
+        const srcEl = document.createElement('span');
+        srcEl.className = 'log-src';
+        srcEl.textContent = entry.sessionId ? `${entry.source}:${entry.sessionId}` : entry.source;
+
+        const msgEl = document.createElement('span');
+        msgEl.className = 'log-msg';
+        msgEl.textContent = entry.message;
+
+        row.appendChild(timeEl);
+        row.appendChild(lvlEl);
+        row.appendChild(srcEl);
+        row.appendChild(msgEl);
+
+        if (entry.data) {
+          const dataEl = document.createElement('div');
+          dataEl.className = 'log-data';
+          dataEl.textContent = JSON.stringify(entry.data);
+          row.appendChild(dataEl);
+        }
+        return row;
+      };
+
+      const logMatchesFilter = (entry) => {
+        const lvlFilter = els.logFilterLevel.value;
+        if (lvlFilter === 'packets' && entry.level !== 'rx' && entry.level !== 'tx') return false;
+        if (lvlFilter === 'info' && !['info', 'warn', 'error'].includes(entry.level)) return false;
+        if (lvlFilter === 'error' && entry.level !== 'error') return false;
+
+        const q = els.logSearch.value.trim().toLowerCase();
+        if (!q) return true;
+        const hay = `${entry.source} ${entry.sessionId || ''} ${entry.message} ${entry.data ? JSON.stringify(entry.data) : ''}`.toLowerCase();
+        return hay.includes(q);
+      };
+
+      const renderLogs = () => {
+        els.logsCount.textContent = String(logs.length);
+        els.logList.textContent = '';
+        const frag = document.createDocumentFragment();
+        for (const entry of logs) {
+          if (logMatchesFilter(entry)) {
+            frag.appendChild(renderLogRow(entry));
+          }
+        }
+        els.logList.appendChild(frag);
+        if (els.chkAutoscroll.checked) {
+          els.logList.scrollTop = els.logList.scrollHeight;
+        }
+      };
+
+      const runLiveRuleTest = async () => {
+        const rule = els.ruleInput.value;
+        const sample = els.testSampleInput.value;
+        try {
+          const res = await api.testFilter(rule, sample);
+          if (!res.valid) {
+            els.testResultBadge.textContent = 'Invalid rule';
+            els.testResultBadge.className = 'badge err';
+          } else if (res.matched) {
+            els.testResultBadge.textContent = 'MATCH';
+            els.testResultBadge.className = 'badge ok';
+          } else {
+            els.testResultBadge.textContent = 'NO MATCH';
+            els.testResultBadge.className = 'badge warn';
+          }
+          els.testResultReason.textContent = res.reason || '';
+        } catch (_e) {
+          // ignore
+        }
+      };
+
+      els.toggleEnabled.addEventListener('change', () => {
+        api.updateConfig({enabled: els.toggleEnabled.checked});
+      });
+
+      els.quickMode.addEventListener('change', () => {
+        api.updateConfig({selectionMode: els.quickMode.value});
+      });
+
+      els.btnApplyQuickRule.addEventListener('click', () => {
+        api.updateConfig({filterRule: els.quickRule.value});
+      });
+      els.quickRule.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          api.updateConfig({filterRule: els.quickRule.value});
+        }
+      });
+
+      els.chkIgnoreExt.addEventListener('change', () => {
+        api.updateConfig({ignoreExtensionFilters: els.chkIgnoreExt.checked});
+      });
+
+      els.chkShowFiltered.addEventListener('change', renderSessions);
+
+      els.btnRescan.addEventListener('click', () => {
+        api.rescan(currentStatus.activePickerSessionId).catch(() => {});
+      });
+      els.btnCancelPicker.addEventListener('click', () => {
+        api.cancelPicker(currentStatus.activePickerSessionId).catch(() => {});
+      });
+
+      els.btnSaveRule.addEventListener('click', () => {
+        api.updateConfig({filterRule: els.ruleInput.value});
+      });
+      els.btnClearRule.addEventListener('click', () => {
+        els.ruleInput.value = '';
+        api.updateConfig({filterRule: ''});
+        runLiveRuleTest();
+      });
+      els.ruleInput.addEventListener('input', runLiveRuleTest);
+      els.testSampleInput.addEventListener('input', runLiveRuleTest);
+      els.chkAutoPickSingle.addEventListener('change', () => {
+        api.updateConfig({autoPickSingle: els.chkAutoPickSingle.checked});
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.preset || '';
+          els.ruleInput.value = val;
+          els.quickRule.value = val;
+          api.updateConfig({filterRule: val});
+          runLiveRuleTest();
+        });
+      });
+
+      els.logFilterLevel.addEventListener('change', renderLogs);
+      els.logSearch.addEventListener('input', renderLogs);
+      els.btnClearLogs.addEventListener('click', () => api.clearLogs());
+      els.btnExportLogs.addEventListener('click', () => api.exportLogs());
+      els.btnCopyLogs.addEventListener('click', async () => {
+        const text = logs
+          .filter(logMatchesFilter)
+          .map((e) => `[${e.iso}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}${e.data ? ' ' + JSON.stringify(e.data) : ''}`)
+          .join('\n');
+        try {
+          await navigator.clipboard.writeText(text);
+          els.btnCopyLogs.textContent = 'Copied!';
+          setTimeout(() => {
+            els.btnCopyLogs.textContent = 'Copy';
+          }, 1200);
+        } catch (_e) {
+          // ignore
+        }
+      });
+
+      api.onStatusChanged((status) => {
+        currentStatus = status;
+        renderStatus();
+        renderSessions();
+      });
+
+      api.onSessionsChanged((sessions) => {
+        currentStatus = Object.assign({}, currentStatus, {sessions});
+        renderStatus();
+        renderSessions();
+      });
+
+      api.onLog((entry) => {
+        logs.push(entry);
+        if (logs.length > 1000) {
+          logs.splice(0, logs.length - 1000);
+        }
+        els.logsCount.textContent = String(logs.length);
+        if (logMatchesFilter(entry)) {
+          els.logList.appendChild(renderLogRow(entry));
+          if (els.chkAutoscroll.checked && activeTab === 'logs') {
+            els.logList.scrollTop = els.logList.scrollHeight;
+          }
+        }
+      });
+
+      api.onLogsCleared(() => {
+        logs = [];
+        renderLogs();
+      });
+
+      api.onFocusTab((tab) => {
+        switchTab(tab);
+      });
+
+      switchTab(activeTab);
+      renderStatus();
+      renderSessions();
+      renderLogs();
+      runLiveRuleTest();
+    </script>
+  </body>
+</html>

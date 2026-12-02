@@ -520,12 +520,28 @@
     "developer_comment": "Context menu item to open detached Chrome DevTools on the clicked element"
   },
   "desktop-settings.scratch-link-bridge": {
-    "string": "Enable built-in Scratch Link bridge (Linux BLE / BT)",
-    "developer_comment": "Desktop settings checkbox on Linux for built-in Scratch Link bridge"
+    "string": "Enable Uli ABB — built-in Scratch Link bridge (Linux & Windows)",
+    "developer_comment": "Desktop settings checkbox for built-in Uli ABB Scratch Link bridge"
   },
   "desktop-settings.scratch-link-bridge-note": {
-    "string": "Listens on 127.0.0.1:20111 for micro:bit, LEGO WeDo 2.0, LEGO BOOST, LEGO EV3, and Go Direct via BlueZ. Yields automatically if an external Scratch Link service is already running.",
-    "developer_comment": "Note under Scratch Link bridge checkbox in desktop settings"
+    "string": "Runs Uli ABB (Advanced Bluetooth Bridge) on 127.0.0.1:20111 for BLE & Bluetooth Classic robots with device picker, filter rules, and live protocol logs. Yields automatically if an external Scratch Link service is running.",
+    "developer_comment": "Note under Uli ABB checkbox in desktop settings"
+  },
+  "desktop-settings.open-abb": {
+    "string": "Open Uli ABB (Device Picker, Filters & Logs)...",
+    "developer_comment": "Button in desktop settings to open Uli ABB window"
+  },
+  "menu.abb": {
+    "string": "Uli ABB (Bluetooth Bridge)",
+    "developer_comment": "Menu item to open Uli ABB window"
+  },
+  "abb.title": {
+    "string": "Uli ABB — Advanced Bluetooth Bridge",
+    "developer_comment": "Title of Uli ABB window"
+  },
+  "abb.export-logs-title": {
+    "string": "Export Uli ABB Logs",
+    "developer_comment": "Save dialog title when exporting Uli ABB logs"
   },
   "ulilock.filter-name": {
     "string": "UliLock Encrypted Project",

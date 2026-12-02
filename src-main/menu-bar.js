@@ -6,6 +6,7 @@ const AbstractWindow = require('./windows/abstract');
 const AboutWindow = require('./windows/about');
 const DesktopSettingsWindow = require('./windows/desktop-settings');
 const AddonsWindow = require('./windows/addons');
+const ABBWindow = require('./windows/abb');
 const EditorWindow = require('./windows/editor');
 const PackagerWindow = require('./windows/packager');
 
@@ -35,6 +36,12 @@ const rebuildMenuBar = () => {
             label: translate('menu.addons'),
             click: () => {
               AddonsWindow.show();
+            }
+          },
+          {
+            label: translate('menu.abb'),
+            click: () => {
+              ABBWindow.show();
             }
           },
           {

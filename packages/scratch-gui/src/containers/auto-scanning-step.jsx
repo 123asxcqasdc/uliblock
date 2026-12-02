@@ -10,18 +10,69 @@ class AutoScanningStep extends React.Component {
         bindAll(this, [
             'handlePeripheralListUpdate',
             'handlePeripheralScanTimeout',
+            'handlePickerCancelled',
+            'handleOpenABB',
             'handleStartScan',
             'handleRefresh'
         ]);
         this.state = {
-            phase: PHASES.prescan
+            phase: PHASES.prescan,
+            abbPickerActive: false
         };
+        this._unsubAbbStatus = null;
+        this._unsubAbbCancel = null;
+    }
+    componentDidMount () {
+        if (typeof window !== 'undefined' && window.UliABB) {
+            if (window.UliABB.getConfig) {
+                window.UliABB.getConfig()
+                    .then(cfg => this.setState({
+                        abbPickerActive: Boolean(cfg && cfg.enabled && cfg.selectionMode === 'picker')
+                    }))
+                    .catch(() => {});
+            }
+            if (window.UliABB.onStatusChanged) {
+                this._unsubAbbStatus = window.UliABB.onStatusChanged(status => {
+                    const cfg = status && status.config;
+                    this.setState({
+                        abbPickerActive: Boolean(cfg && cfg.enabled && cfg.selectionMode === 'picker')
+                    });
+                });
+            }
+            if (window.UliABB.onPickerCancelled) {
+                this._unsubAbbCancel = window.UliABB.onPickerCancelled(this.handlePickerCancelled);
+            }
+        }
     }
     componentWillUnmount () {
         // @todo: stop the peripheral scan here
         this.unbindPeripheralUpdates();
+        if (this._unsubAbbStatus) {
+            this._unsubAbbStatus();
+            this._unsubAbbStatus = null;
+        }
+        if (this._unsubAbbCancel) {
+            this._unsubAbbCancel();
+            this._unsubAbbCancel = null;
+        }
+    }
+    handlePickerCancelled () {
+        if (this.state.phase === PHASES.pressbutton) {
+            this.setState({
+                phase: PHASES.notfound
+            });
+            this.unbindPeripheralUpdates();
+        }
+    }
+    handleOpenABB () {
+        if (typeof window !== 'undefined' && window.UliABB && window.UliABB.openWindow) {
+            window.UliABB.openWindow({focusTab: 'devices'});
+        }
     }
     handlePeripheralScanTimeout () {
+        if (this.state.abbPickerActive) {
+            return;
+        }
         this.setState({
             phase: PHASES.notfound
         });
@@ -51,6 +102,9 @@ class AutoScanningStep extends React.Component {
     handleRefresh () {
         // @todo: stop the peripheral scan here, it is more important for auto scan
         // due to timeout and cancellation
+        if (typeof window !== 'undefined' && window.UliABB && window.UliABB.cancelPicker) {
+            window.UliABB.cancelPicker().catch(() => {});
+        }
         this.setState({
             phase: PHASES.prescan
         });
@@ -70,6 +124,11 @@ class AutoScanningStep extends React.Component {
                 connectionTipIconURL={this.props.connectionTipIconURL}
                 phase={this.state.phase}
                 title={this.props.extensionId}
+                onOpenABB={
+                    typeof window !== 'undefined' && window.UliABB && window.UliABB.openWindow ?
+                        this.handleOpenABB :
+                        null
+                }
                 onRefresh={this.handleRefresh}
                 onStartScan={this.handleStartScan}
                 onUpdatePeripheral={this.props.onUpdatePeripheral}

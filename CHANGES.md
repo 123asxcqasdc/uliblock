@@ -193,6 +193,20 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.11.0 — Uli ABB (Advanced Bluetooth Bridge)
+
+- **Встроенный кроссплатформенный мост Uli ABB (Linux и Windows из коробки)**:
+  - `src-main/scratch-link-bridge.js`, `src-main/windows-scratch-link-helper.ps1`, `src-main/linux-scratch-link-helper.py`: расширенный встроенный Scratch Link (`ws://127.0.0.1:20111/scratch/ble` и `/scratch/bt`) работает без установки внешнего Scratch Link и на Linux (BlueZ `PyGObject` / `gdbus` + RFCOMM), и на Windows 10/11 (встроенный PowerShell 5.1 + WinRT `BluetoothLEAdvertisementWatcher`, `GattDeviceService`, `RfcommDeviceService`, `StreamSocket`). Автоматически уступает порт при обнаружении внешнего Scratch Link (`EADDRINUSE`).
+- **Выбор конкретного устройства вместо автоподключения к ближайшему**:
+  - `src-main/windows/abb.js`, `src-preload/abb.js`, `src-renderer/abb/abb.html`, `src-main/protocols.js` (`tw-abb://`): новое окно **Uli ABB** со списком найденных устройств (имя, MAC/ID, RSSI, Service UUIDs, статус фильтра), ручным выбором устройства (`picker`), режимом списка без автоподключения (`list`) или классическим режимом (`auto`).
+  - `packages/scratch-gui/src/containers/{connection-modal,scanning-step,auto-scanning-step}.jsx`, `components/connection-modal/{scanning-step,auto-scanning-step}.jsx`, `components/menu-bar/{settings-menu,menu-bar}.jsx`: отключено слепое подключение к `peripheralArray[0]` при выборе через Uli ABB, снято ограничение 15-секундного таймаута при ручном выборе, добавлены кнопка **Uli ABB** в модалке подключения и пункт меню в настройках редактора.
+- **Фильтрация устройств по правилам для разработчиков робототехники**:
+  - `src-main/abb-filter.js`, `src-main/settings.js`: поддержка масок (`ROBOT_XXXX` — `X{2+}` и `#` как цифры `0-9`, `*`, `?`), списков через запятую (`ESP32_*, Arduino_*`), регулярных выражений (`/pattern/flags`, `regex:...`), подстрок и режима игнорирования фильтров расширения с интерактивным тестером правил.
+- **Живое логирование и доставка логов в расширения**:
+  - Кольцевой буфер до 1000 записей (события сканирования, фильтры, GATT-операции, hex/ASCII превью RX/TX пакетов, ошибки) с просмотром, поиском и экспортом `.json`/`.txt` в окне Uli ABB.
+  - Программный доступ из пользовательских расширений: `window.UliABB` (`getLogs`, `onLog`, `getStatus`, `setFilterRule`, `getDevices`, `selectDevice`, `openWindow`) через `src-preload/editor.js` и `src-main/windows/project-running-window.js`, а также JSON-RPC методы `abb.getStatus`, `abb.getLogs`, `abb.clearLogs`, `abb.subscribeLogs` (`abb.didLog`), `abb.setFilterRule`, `abb.getDevices`, `abb.selectDevice` по WebSocket.
+  - Автоматическое тестирование: `scripts/test-abb.cjs`.
+
 ## v1.10.3 — Сворачивание категорий блоков в расширениях
 
 - **Сворачиваемые секции палитры блоков для расширений (`packages/scratch-gui/src/lib/uli-collapsible-extension-categories.js`, `packages/scratch-gui/src/containers/blocks.jsx`)**:

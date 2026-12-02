@@ -8,6 +8,7 @@ const settings = require('../settings');
 const {isUpdateCheckerAllowed} = require('../update-checker');
 const RichPresence = require('../rich-presence');
 const scratchLinkBridge = require('../scratch-link-bridge');
+const ABBWindow = require('./abb');
 
 class DesktopSettingsWindow extends AbstractWindow {
   constructor () {
@@ -33,7 +34,7 @@ class DesktopSettingsWindow extends AbstractWindow {
           exitFullscreenOnEscape: settings.exitFullscreenOnEscape,
           richPresenceAvailable: RichPresence.isAvailable(),
           richPresence: settings.richPresence,
-          scratchLinkBridgeSupported: process.platform === 'linux',
+          scratchLinkBridgeSupported: scratchLinkBridge.isSupported(),
           scratchLinkBridge: settings.scratchLinkBridge,
           scratchLinkBridgeStatus: scratchLinkBridge.getStatus(),
           crashDumps: settings.crashDumps
@@ -110,13 +111,11 @@ class DesktopSettingsWindow extends AbstractWindow {
     });
 
     this.ipc.handle('set-scratch-link-bridge', async (event, enabled) => {
-      settings.scratchLinkBridge = Boolean(enabled);
-      if (settings.scratchLinkBridge) {
-        scratchLinkBridge.start();
-      } else {
-        scratchLinkBridge.stop();
-      }
-      await settings.save();
+      scratchLinkBridge.updateConfig({enabled: Boolean(enabled)});
+    });
+
+    this.ipc.handle('open-abb', async () => {
+      ABBWindow.show();
     });
 
     this.ipc.handle('open-user-data', async () => {
