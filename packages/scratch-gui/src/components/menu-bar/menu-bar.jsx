@@ -229,6 +229,7 @@ class MenuBar extends React.Component {
             'handleClickSaveAsCopy',
             'handleClickPackager',
             'handleClickDesktopSettings',
+            'handleClickABB',
             'handleClickDevTools',
             'handleClickRestorePoints',
             'handleClickSb3Explorer',
@@ -286,6 +287,16 @@ class MenuBar extends React.Component {
     }
     handleClickDesktopSettings () {
         this.props.onClickDesktopSettings();
+        this.props.onRequestCloseSettings();
+    }
+    handleClickABB () {
+        if (typeof window !== 'undefined') {
+            if (window.UliABB && window.UliABB.openWindow) {
+                window.UliABB.openWindow();
+            } else if (window.EditorPreload && window.EditorPreload.openABB) {
+                window.EditorPreload.openABB();
+            }
+        }
         this.props.onRequestCloseSettings();
     }
     handleClickDevTools () {
@@ -579,6 +590,12 @@ class MenuBar extends React.Component {
                             canChangeLanguage={this.props.canChangeLanguage}
                             canChangeTheme={this.props.canChangeTheme}
                             isRtl={this.props.isRtl}
+                            onClickABB={
+                                typeof window !== 'undefined' &&
+                                (window.UliABB || (window.EditorPreload && window.EditorPreload.openABB)) ?
+                                    this.handleClickABB :
+                                    null
+                            }
                             onClickDesktopSettings={
                                 this.props.onClickDesktopSettings &&
                                 this.handleClickDesktopSettings

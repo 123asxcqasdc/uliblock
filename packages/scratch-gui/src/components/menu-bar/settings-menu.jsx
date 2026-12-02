@@ -24,6 +24,7 @@ const SettingsMenu = ({
     canChangeLanguage,
     canChangeTheme,
     isRtl,
+    onClickABB,
     onClickDesktopSettings,
     onClickDevTools,
     onOpenCustomSettings,
@@ -75,6 +76,23 @@ const SettingsMenu = ({
                 )}
                 <UliAnimationsMenuItem />
                 {onClickDesktopSettings && <TWDesktopSettings onClick={onClickDesktopSettings} />}
+                {onClickABB && (
+                    <MenuItem onClick={onClickABB}>
+                        <div className={styles.option}>
+                            <span
+                                aria-hidden="true"
+                                style={{width: 24, textAlign: 'center', fontSize: 15}}
+                            >
+                                {'📡'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Uli ABB (Bluetooth Bridge)"
+                                description="Button in settings menu to open Uli ABB window"
+                                id="uliblock.menuBar.abb"
+                            />
+                        </div>
+                    </MenuItem>
+                )}
                 {onClickDevTools && (
                     <MenuItem onClick={onClickDevTools}>
                         <div className={styles.option}>
@@ -101,6 +119,7 @@ SettingsMenu.propTypes = {
     canChangeLanguage: PropTypes.bool,
     canChangeTheme: PropTypes.bool,
     isRtl: PropTypes.bool,
+    onClickABB: PropTypes.func,
     onClickDesktopSettings: PropTypes.func,
     onClickDevTools: PropTypes.func,
     onOpenCustomSettings: PropTypes.func,

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('DesktopSettingsPreload', {
   setExitFullscreenOnEscape: (exitFullscreenOnEscape) => ipcRenderer.invoke('set-exit-fullscreen-on-escape', exitFullscreenOnEscape),
   setRichPresence: (richPresence) => ipcRenderer.invoke('set-rich-presence', richPresence),
   setScratchLinkBridge: (enabled) => ipcRenderer.invoke('set-scratch-link-bridge', enabled),
+  openABB: () => ipcRenderer.invoke('open-abb'),
   setCrashDumps: (crashDumps) => ipcRenderer.invoke('set-crash-dumps', crashDumps),
   openUserData: () => ipcRenderer.invoke('open-user-data'),
   openCrashDumps: () => ipcRenderer.invoke('open-crash-dumps')

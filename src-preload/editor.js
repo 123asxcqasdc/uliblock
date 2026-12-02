@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('EditorPreload', {
   openPrivacy: () => ipcRenderer.invoke('open-privacy'),
   openAbout: () => ipcRenderer.invoke('open-about'),
   openDevTools: () => ipcRenderer.invoke('open-devtools'),
+  openABB: (options) => ipcRenderer.invoke('abb:open-window', options),
   ulilock: {
     decrypt: (params) => ipcRenderer.invoke('ulilock:decrypt', params),
     encryptAndSave: (params) => ipcRenderer.invoke('ulilock:encrypt-and-save', params)
@@ -84,6 +85,45 @@ ipcRenderer.on('enumerate-media-devices', (e) => {
         error: `${error}`
       });
     });
+});
+
+contextBridge.exposeInMainWorld('UliABB', {
+  getStatus: () => ipcRenderer.invoke('abb:get-status'),
+  getConfig: () => ipcRenderer.invoke('abb:get-config'),
+  updateConfig: (patch) => ipcRenderer.invoke('abb:update-config', patch),
+  setFilterRule: (filterRule) => ipcRenderer.invoke('abb:update-config', {filterRule}),
+  getLogs: (options) => ipcRenderer.invoke('abb:get-logs', options),
+  clearLogs: () => ipcRenderer.invoke('abb:clear-logs'),
+  getDevices: (sessionId) => ipcRenderer.invoke('abb:get-devices', sessionId),
+  selectDevice: (sessionId, peripheralId) => ipcRenderer.invoke('abb:select-device', {sessionId, peripheralId}),
+  cancelPicker: (sessionId) => ipcRenderer.invoke('abb:cancel-picker', sessionId),
+  rescan: (sessionId) => ipcRenderer.invoke('abb:rescan', sessionId),
+  openWindow: (options) => ipcRenderer.invoke('abb:open-window', options),
+  onLog: (callback) => {
+    const handler = (_event, entry) => callback(entry);
+    ipcRenderer.on('abb:log', handler);
+    return () => ipcRenderer.removeListener('abb:log', handler);
+  },
+  onStatusChanged: (callback) => {
+    const handler = (_event, status) => callback(status);
+    ipcRenderer.on('abb:status-changed', handler);
+    return () => ipcRenderer.removeListener('abb:status-changed', handler);
+  },
+  onSessionsChanged: (callback) => {
+    const handler = (_event, sessions) => callback(sessions);
+    ipcRenderer.on('abb:sessions-changed', handler);
+    return () => ipcRenderer.removeListener('abb:sessions-changed', handler);
+  },
+  onPickerCancelled: (callback) => {
+    const handler = (_event, info) => callback(info);
+    ipcRenderer.on('abb:picker-cancelled', handler);
+    return () => ipcRenderer.removeListener('abb:picker-cancelled', handler);
+  },
+  onPickerResolved: (callback) => {
+    const handler = (_event, info) => callback(info);
+    ipcRenderer.on('abb:picker-resolved', handler);
+    return () => ipcRenderer.removeListener('abb:picker-resolved', handler);
+  }
 });
 
 contextBridge.exposeInMainWorld('PromptsPreload', {

@@ -107,6 +107,18 @@ const ScanningStep = props => {
                         draggable={false}
                     />
                 </button>
+                {props.onOpenABB && (
+                    <button
+                        className={styles.connectionButton}
+                        onClick={props.onOpenABB}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Uli ABB"
+                            description="Button to open Uli ABB Bluetooth Bridge window"
+                            id="uliblock.connection.openABB"
+                        />
+                    </button>
+                )}
                 {showUpdate && (
                     <button
                         className={styles.connectionButton}
@@ -132,6 +144,7 @@ const ScanningStep = props => {
 ScanningStep.propTypes = {
     connectionSmallIconURL: PropTypes.string,
     onConnecting: PropTypes.func,
+    onOpenABB: PropTypes.func,
     onRefresh: PropTypes.func,
     onUpdatePeripheral: PropTypes.func,
     peripheralList: PropTypes.arrayOf(PropTypes.shape({

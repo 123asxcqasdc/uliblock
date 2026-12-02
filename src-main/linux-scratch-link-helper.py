@@ -36,6 +36,20 @@ def emit(obj):
         sys.stdout.flush()
 
 
+def emit_log(level='info', source='helper', message='', data=None, session_id=''):
+    payload = {
+        'event': 'helperLog',
+        'level': level,
+        'source': source,
+        'message': str(message),
+    }
+    if session_id:
+        payload['sessionId'] = session_id
+    if data is not None:
+        payload['data'] = data
+    emit(payload)
+
+
 def normalize_uuid(val):
     if val is None:
         return ''
@@ -209,19 +223,30 @@ class BlueZGiBackend:
 
     def _maybe_emit_device(self, session_id, sess, dev_path, props):
         mode = sess['mode']
+        ignore_ext = bool(sess.get('ignoreExtensionFilters'))
         if mode == 'ble':
-            if not match_ble_filters(props, sess.get('filters')):
-                return
+            matched_ext = match_ble_filters(props, sess.get('filters'))
         else:
-            if not match_bt_filters(props, sess.get('params') or {}):
-                return
+            matched_ext = match_bt_filters(props, sess.get('params') or {})
 
-        sent = self.discovered_sent.setdefault(session_id, set())
-        if dev_path in sent:
+        if not ignore_ext and not matched_ext:
             return
-        sent.add(dev_path)
 
-        name = props.get('Name') or props.get('Alias') or props.get('Address') or 'Bluetooth Device'
+        name = str(props.get('Name') or props.get('Alias') or props.get('Address') or 'Bluetooth Device')
+        address = str(props.get('Address') or '')
+        uuids = sorted({normalize_uuid(u) for u in (props.get('UUIDs') or []) if u})
+        sig = f"{name}|{','.join(uuids)}"
+
+        sent = self.discovered_sent.setdefault(session_id, {})
+        if isinstance(sent, set):
+            sent = {}
+            self.discovered_sent[session_id] = sent
+        prev_sig = sent.get(dev_path)
+        if prev_sig == sig:
+            return
+        is_update = prev_sig is not None
+        sent[dev_path] = sig
+
         rssi = props.get('RSSI')
         if rssi is None:
             rssi = -60
@@ -230,8 +255,13 @@ class BlueZGiBackend:
             'sessionId': session_id,
             'peripheral': {
                 'peripheralId': dev_path,
-                'name': str(name),
+                'name': name,
+                'address': address,
                 'rssi': int(rssi),
+                'transport': mode,
+                'serviceUuids': uuids,
+                'matchedExtensionFilters': bool(matched_ext),
+                'updated': is_update,
             },
         })
 
@@ -279,6 +309,7 @@ class BlueZGiBackend:
 
     def handle_discover(self, session_id, params):
         mode = params.get('mode', 'ble')
+        ignore_ext = bool(params.get('ignoreExtensionFilters'))
         adapter_path = self._get_adapter_path()
 
         with self.lock:
@@ -286,9 +317,12 @@ class BlueZGiBackend:
             sess['mode'] = mode
             sess['filters'] = params.get('filters') or []
             sess['params'] = params
+            sess['ignoreExtensionFilters'] = ignore_ext
             sess['discovering'] = True
             sess['adapterPath'] = adapter_path
-            self.discovered_sent[session_id] = set()
+            self.discovered_sent[session_id] = {}
+
+        emit_log('debug', mode, f'BlueZ adapter {adapter_path} starting {mode.upper()} discovery', session_id=session_id)
 
         transport = 'le' if mode == 'ble' else 'bredr'
         try:
@@ -316,6 +350,18 @@ class BlueZGiBackend:
                     self._maybe_emit_device(session_id, sess, obj_path, dev_props)
         return None
 
+    def handle_stop_discover(self, session_id):
+        adapter_path = None
+        with self.lock:
+            sess = self.sessions.get(session_id)
+            if sess:
+                sess['discovering'] = False
+                adapter_path = sess.get('adapterPath')
+            still_discovering = any(s.get('discovering') for s in self.sessions.values())
+        if adapter_path and not still_discovering:
+            self._stop_discovery(adapter_path)
+        return None
+
     def _stop_discovery(self, adapter_path):
         if not adapter_path:
             return
@@ -328,10 +374,13 @@ class BlueZGiBackend:
         objs = self._get_managed_objects()
         services_by_path = {}
         chars_by_key = {}
+        svc_summary = {}
         for obj_path, ifaces in objs.items():
             svc = ifaces.get('org.bluez.GattService1')
             if svc and svc.get('Device') == dev_path:
-                services_by_path[obj_path] = normalize_uuid(svc.get('UUID'))
+                suuid = normalize_uuid(svc.get('UUID'))
+                services_by_path[obj_path] = suuid
+                svc_summary.setdefault(suuid, [])
         for obj_path, ifaces in objs.items():
             ch = ifaces.get('org.bluez.GattCharacteristic1')
             if ch:
@@ -340,10 +389,18 @@ class BlueZGiBackend:
                     suuid = services_by_path[svc_path]
                     cuuid = normalize_uuid(ch.get('UUID'))
                     chars_by_key[(suuid, cuuid)] = obj_path
+                    svc_summary.setdefault(suuid, []).append(cuuid)
         with self.lock:
             sess = self.sessions.get(session_id)
             if sess:
                 sess['chars'] = chars_by_key
+        emit_log(
+            'debug',
+            'ble',
+            f'Resolved {len(svc_summary)} GATT service(s) and {len(chars_by_key)} characteristic(s)',
+            data={'services': [{'service': k, 'characteristics': v} for k, v in svc_summary.items()]},
+            session_id=session_id,
+        )
         return chars_by_key
 
     def _find_char_path(self, session_id, service_id, char_id):
@@ -590,6 +647,7 @@ class BlueZGdbusFallbackBackend:
 
     def handle_discover(self, session_id, params):
         mode = params.get('mode', 'ble')
+        ignore_ext = bool(params.get('ignoreExtensionFilters'))
         adapter_path, _, _, _ = self._find_adapter_and_devices()
         if not adapter_path:
             raise RuntimeError('No Bluetooth adapter found in BlueZ')
@@ -599,9 +657,12 @@ class BlueZGdbusFallbackBackend:
             sess['mode'] = mode
             sess['filters'] = params.get('filters') or []
             sess['params'] = params
+            sess['ignoreExtensionFilters'] = ignore_ext
             sess['discovering'] = True
             sess['adapterPath'] = adapter_path
-            self.discovered_sent[session_id] = set()
+            self.discovered_sent[session_id] = {}
+
+        emit_log('debug', mode, f'gdbus fallback adapter {adapter_path} starting {mode.upper()} discovery', session_id=session_id)
 
         transport = 'le' if mode == 'ble' else 'bredr'
         try:
@@ -632,20 +693,30 @@ class BlueZGdbusFallbackBackend:
                 try:
                     _, devices, _, _ = self._find_adapter_and_devices()
                     for dev_path, props in devices.items():
-                        ok = match_ble_filters(props, sess.get('filters')) if mode == 'ble' else match_bt_filters(props, params)
-                        if not ok:
+                        matched_ext = match_ble_filters(props, sess.get('filters')) if mode == 'ble' else match_bt_filters(props, params)
+                        if not ignore_ext and not matched_ext:
                             continue
-                        sent = self.discovered_sent.setdefault(session_id, set())
-                        if dev_path in sent:
+                        name = str(props.get('Name') or props.get('Alias') or props.get('Address') or 'Bluetooth Device')
+                        uuids = sorted({normalize_uuid(u) for u in (props.get('UUIDs') or []) if u})
+                        sig = f"{name}|{','.join(uuids)}"
+                        sent = self.discovered_sent.setdefault(session_id, {})
+                        prev_sig = sent.get(dev_path)
+                        if prev_sig == sig:
                             continue
-                        sent.add(dev_path)
+                        is_update = prev_sig is not None
+                        sent[dev_path] = sig
                         emit({
                             'event': 'didDiscoverPeripheral',
                             'sessionId': session_id,
                             'peripheral': {
                                 'peripheralId': dev_path,
-                                'name': props.get('Name') or props.get('Alias') or props.get('Address') or 'Bluetooth Device',
+                                'name': name,
+                                'address': str(props.get('Address') or ''),
                                 'rssi': int(props.get('RSSI') or -60),
+                                'transport': mode,
+                                'serviceUuids': uuids,
+                                'matchedExtensionFilters': bool(matched_ext),
+                                'updated': is_update,
                             },
                         })
                 except Exception:
@@ -653,6 +724,25 @@ class BlueZGdbusFallbackBackend:
                 time.sleep(0.8)
 
         threading.Thread(target=poll_loop, daemon=True).start()
+        return None
+
+    def handle_stop_discover(self, session_id):
+        adapter_path = None
+        with self.lock:
+            sess = self.sessions.get(session_id)
+            if sess:
+                sess['discovering'] = False
+                adapter_path = sess.get('adapterPath')
+            still_discovering = any(s.get('discovering') for s in self.sessions.values())
+        if adapter_path and not still_discovering:
+            try:
+                self._gdbus([
+                    'call', '--system', '--dest', 'org.bluez',
+                    '--object-path', adapter_path,
+                    '--method', 'org.bluez.Adapter1.StopDiscovery',
+                ], timeout=3)
+            except Exception:
+                pass
         return None
 
     def _find_char_path(self, session_id, service_id, char_id):
@@ -885,6 +975,8 @@ def main():
                 result = {'pong': True, 'hasGi': HAS_GI}
             elif cmd == 'discover':
                 result = backend.handle_discover(session_id, params)
+            elif cmd == 'stopDiscover':
+                result = backend.handle_stop_discover(session_id)
             elif cmd == 'connect':
                 result = backend.handle_connect(session_id, params)
             elif cmd == 'startNotifications':

@@ -165,6 +165,18 @@ const AutoScanningStep = props => {
                         />
                     </button>
                 )}
+                {props.onOpenABB && (
+                    <button
+                        className={classNames(styles.bottomAreaItem, styles.connectionButton)}
+                        onClick={props.onOpenABB}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Uli ABB"
+                            description="Button to open Uli ABB Bluetooth Bridge window"
+                            id="uliblock.connection.openABB"
+                        />
+                    </button>
+                )}
                 {showUpdate && (
                     <button
                         className={classNames(styles.bottomAreaItem, styles.connectionButton)}
@@ -189,6 +201,7 @@ const AutoScanningStep = props => {
 
 AutoScanningStep.propTypes = {
     connectionTipIconURL: PropTypes.string,
+    onOpenABB: PropTypes.func,
     onRefresh: PropTypes.func,
     onStartScan: PropTypes.func,
     onUpdatePeripheral: PropTypes.func,

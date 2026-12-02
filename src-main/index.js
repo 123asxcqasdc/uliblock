@@ -19,6 +19,7 @@ const AbstractWindow = require('./windows/abstract');
 const ProjectRunningWindow = require('./windows/project-running-window');
 const EditorWindow = require('./windows/editor');
 const SerialPortPickerWindow = require('./windows/serial-port-picker');
+const ABBWindow = require('./windows/abb');
 const UpdateWindow = require('./windows/update');
 const {checkForUpdates} = require('./update-checker');
 const {hasPendingDeferredUpdate, launchDeferredUpdateBeforeQuit} = require('./auto-updater');
@@ -26,6 +27,7 @@ const {tranlateOrNull} = require('./l10n');
 const migrate = require('./migrate');
 const framelessPermissions = require('./frameless-permissions');
 const scratchLinkBridge = require('./scratch-link-bridge');
+const {matchesDeviceFilterRule} = require('./abb-filter');
 require('./protocols');
 require('./context-menu');
 require('./menu-bar');
@@ -120,10 +122,34 @@ app.on('session-created', (session) => {
   });
 
   session.setDevicePermissionHandler((details) => {
-    if (details && details.deviceType === 'serial') {
+    if (details && (details.deviceType === 'serial' || details.deviceType === 'bluetooth')) {
       return true;
     }
     return false;
+  });
+
+  session.on('select-bluetooth-device', (event, deviceList, callback) => {
+    event.preventDefault();
+    const rule = settings.abbFilterRule;
+    for (const d of deviceList) {
+      const res = matchesDeviceFilterRule({
+        name: d.deviceName || '',
+        address: d.deviceId || ''
+      }, rule);
+      if (res.matched) {
+        scratchLinkBridge.addLog(
+          'info',
+          'web-bt',
+          `Web Bluetooth matched "${d.deviceName || d.deviceId}" [${res.reason}]`,
+          {deviceId: d.deviceId, deviceName: d.deviceName}
+        );
+        callback(d.deviceId);
+        return;
+      }
+    }
+    if (!rule && deviceList.length > 0) {
+      callback(deviceList[0].deviceId);
+    }
   });
 
   session.on('select-serial-port', (event, portList, webContents, callback) => {
@@ -353,6 +379,9 @@ app.on('will-quit', () => {
 
 app.whenReady().then(() => {
   AbstractWindow.settingsChanged();
+  scratchLinkBridge.on('picker-requested', () => {
+    ABBWindow.showForPicker();
+  });
   scratchLinkBridge.start();
 
   migratePromise = migrate().then((shouldContinue) => {

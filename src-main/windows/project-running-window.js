@@ -5,6 +5,8 @@ const settings = require('../settings');
 const askForMediaAccess = require('../media-permissions');
 const SecurityPromptWindow = require('./security-prompt');
 const {extensionCache} = require('../extension-cache');
+const scratchLinkBridge = require('../scratch-link-bridge');
+const ABBWindow = require('./abb');
 
 const listLocalFiles = async () => {
   const files = await fsPromises.readdir(path.join(__dirname, '../../dist-library-files/'));
@@ -38,6 +40,52 @@ const getProtocol = url => {
 const WEB_PROTOCOLS = ['http:', 'https:'];
 
 class ProjectRunningWindow extends AbtractWindow {
+  constructor (options = {}) {
+    super(options);
+
+    this.ipc.handle('abb:get-status', () => scratchLinkBridge.getStatus());
+    this.ipc.handle('abb:get-config', () => scratchLinkBridge.getConfig());
+    this.ipc.handle('abb:update-config', (_event, patch) => scratchLinkBridge.updateConfig(patch || {}));
+    this.ipc.handle('abb:get-logs', (_event, opts) => scratchLinkBridge.getLogs(opts || {}));
+    this.ipc.handle('abb:clear-logs', () => scratchLinkBridge.clearLogs());
+    this.ipc.handle('abb:get-devices', (_event, sessionId) => scratchLinkBridge.getDevices(sessionId || null));
+    this.ipc.handle('abb:select-device', (_event, {sessionId, peripheralId}) =>
+      scratchLinkBridge.selectDevice(sessionId, peripheralId)
+    );
+    this.ipc.handle('abb:cancel-picker', (_event, sessionId) => scratchLinkBridge.cancelPicker(sessionId));
+    this.ipc.handle('abb:rescan', (_event, sessionId) => scratchLinkBridge.rescan(sessionId));
+    this.ipc.handle('abb:open-window', (_event, opts) => {
+      ABBWindow.show(opts || {});
+      return true;
+    });
+
+    const safeSend = (channel, payload) => {
+      if (!this.window.isDestroyed() && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send(channel, payload);
+      }
+    };
+
+    const onLog = (entry) => safeSend('abb:log', entry);
+    const onStatus = (status) => safeSend('abb:status-changed', status);
+    const onSessions = (sessions) => safeSend('abb:sessions-changed', sessions);
+    const onPickerCancelled = (info) => safeSend('abb:picker-cancelled', info);
+    const onPickerResolved = (info) => safeSend('abb:picker-resolved', info);
+
+    scratchLinkBridge.on('log', onLog);
+    scratchLinkBridge.on('status-changed', onStatus);
+    scratchLinkBridge.on('sessions-changed', onSessions);
+    scratchLinkBridge.on('picker-cancelled', onPickerCancelled);
+    scratchLinkBridge.on('picker-resolved', onPickerResolved);
+
+    this.window.on('closed', () => {
+      scratchLinkBridge.off('log', onLog);
+      scratchLinkBridge.off('status-changed', onStatus);
+      scratchLinkBridge.off('sessions-changed', onSessions);
+      scratchLinkBridge.off('picker-cancelled', onPickerCancelled);
+      scratchLinkBridge.off('picker-resolved', onPickerResolved);
+    });
+  }
+
   handlePermissionCheck (permission, details) {
     return (
       // Autoplay audio and media device enumeration
@@ -54,7 +102,11 @@ class ProjectRunningWindow extends AbtractWindow {
       permission === 'local-fonts' ||
 
       // Web Serial API (Arduino, ESP32, etc.)
-      permission === 'serial'
+      permission === 'serial' ||
+
+      // Web Bluetooth API
+      permission === 'bluetooth' ||
+      permission === 'bluetoothScanning'
     );
   }
 
@@ -100,7 +152,11 @@ class ProjectRunningWindow extends AbtractWindow {
       permission === 'persistent-storage' ||
 
       // Web Serial API (Arduino, ESP32, etc.)
-      permission === 'serial'
+      permission === 'serial' ||
+
+      // Web Bluetooth API
+      permission === 'bluetooth' ||
+      permission === 'bluetoothScanning'
     );
   }
 
