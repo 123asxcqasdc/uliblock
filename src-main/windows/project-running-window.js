@@ -7,6 +7,11 @@ const SecurityPromptWindow = require('./security-prompt');
 const {extensionCache} = require('../extension-cache');
 const scratchLinkBridge = require('../scratch-link-bridge');
 const ABBWindow = require('./abb');
+const {
+  getDeferredUpdateSnapshot,
+  onDeferredUpdateProgress,
+  dismissDeferredUpdateError
+} = require('../auto-updater');
 
 const listLocalFiles = async () => {
   const files = await fsPromises.readdir(path.join(__dirname, '../../dist-library-files/'));
@@ -59,6 +64,8 @@ class ProjectRunningWindow extends AbtractWindow {
       ABBWindow.show(opts || {});
       return true;
     });
+    this.ipc.handle('update:get-deferred-state', () => getDeferredUpdateSnapshot());
+    this.ipc.handle('update:dismiss-deferred-error', () => dismissDeferredUpdateError());
 
     const safeSend = (channel, payload) => {
       if (!this.window.isDestroyed() && !this.window.webContents.isDestroyed()) {
@@ -71,6 +78,9 @@ class ProjectRunningWindow extends AbtractWindow {
     const onSessions = (sessions) => safeSend('abb:sessions-changed', sessions);
     const onPickerCancelled = (info) => safeSend('abb:picker-cancelled', info);
     const onPickerResolved = (info) => safeSend('abb:picker-resolved', info);
+    const unsubscribeDeferredUpdate = onDeferredUpdateProgress((snapshot) => {
+      safeSend('update:deferred-progress', snapshot);
+    });
 
     scratchLinkBridge.on('log', onLog);
     scratchLinkBridge.on('status-changed', onStatus);
@@ -84,6 +94,7 @@ class ProjectRunningWindow extends AbtractWindow {
       scratchLinkBridge.off('sessions-changed', onSessions);
       scratchLinkBridge.off('picker-cancelled', onPickerCancelled);
       scratchLinkBridge.off('picker-resolved', onPickerResolved);
+      unsubscribeDeferredUpdate();
     });
   }
 

@@ -1,0 +1,121 @@
+.container {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 1.875rem;
+    margin: 0 0.375rem;
+    padding: 0 0.625rem;
+    border-radius: 0.4375rem;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    user-select: none;
+    cursor: default;
+    gap: 0.375rem;
+}
+
+.ready {
+    background: rgba(34, 197, 94, 0.28);
+    border-color: rgba(134, 239, 172, 0.58);
+}
+
+.error {
+    background: rgba(239, 68, 68, 0.34);
+    border-color: rgba(252, 165, 165, 0.65);
+}
+
+.progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.20);
+    transition: width 0.18s ease-out;
+    pointer-events: none;
+}
+
+.progress-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.18);
+    pointer-events: none;
+}
+
+.progress-bar {
+    height: 100%;
+    background: #86efac;
+    transition: width 0.18s ease-out;
+}
+
+.indeterminate {
+    width: 40% !important;
+    animation: uliUpdateSlide 1.2s ease-in-out infinite;
+}
+
+@keyframes uliUpdateSlide {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(350%);
+    }
+}
+
+:global(html.uli-no-animations) .progress-fill,
+:global(html.uli-no-animations) .progress-bar {
+    transition: none;
+}
+
+:global(html.uli-no-animations) .indeterminate {
+    animation: none;
+    width: 100% !important;
+}
+
+.content {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
+.label {
+    letter-spacing: 0.01em;
+}
+
+.dismiss-button {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-left: 0.125rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: 0.875rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.dismiss-button:hover {
+    background: rgba(255, 255, 255, 0.32);
+}

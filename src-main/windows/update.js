@@ -68,38 +68,26 @@ class UpdateWindow extends AbstractWindow {
       }
     });
 
-    this.ipc.handle('schedule-update-after-work', async () => {
+    this.ipc.handle('schedule-update-after-work', () => {
       if (this.isUpdating || this.isDeferred) {
-        return {ok: true};
+        if (!this.window.isDestroyed()) {
+          this.window.destroy();
+        }
+        return {ok: true, closed: true};
       }
       this.isDeferred = true;
 
-      try {
-        await scheduleUpdateAfterWork({
-          version: latestVersion,
-          tag: tag || `v${latestVersion}`,
-          onStatus: (status) => {
-            sendProgress({status});
-          },
-          onProgress: (progress) => {
-            sendProgress(progress);
-          }
-        });
-        const isRu = String(getLocale() || '').toLowerCase().startsWith('ru');
-        sendProgress({
-          status: isRu ?
-            'Установщик скачан! Он запустится автоматически, когда вы закроете все окна UliBlock.' :
-            'Installer downloaded! It will launch automatically when all UliBlock windows are closed.',
-          percent: 100,
-          deferredReady: true
-        });
-        return {ok: true};
-      } catch (err) {
-        this.isDeferred = false;
-        const message = err && err.message ? err.message : String(err);
-        sendProgress({error: message});
-        return {ok: false, error: message};
+      scheduleUpdateAfterWork({
+        version: latestVersion,
+        tag: tag || `v${latestVersion}`
+      }).catch((err) => {
+        console.error('Deferred update download failed:', err);
+      });
+
+      if (!this.window.isDestroyed()) {
+        this.window.destroy();
       }
+      return {ok: true, closed: true};
     });
 
     this.ipc.handle('open-release-page', () => {
