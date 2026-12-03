@@ -193,6 +193,27 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.0 — Исправление совета по очистке кода и анимация анализа проекта UliBlock
+
+- **Исправлен ложный совет по очистке кода после «Улитки-уборщицы» (`packages/scratch-gui/src/lib/uli-project-cleanup.js`, `uli-resource-optimizer.js`)**:
+  - Унифицирована логика проверки шапок и мёртвого кода через единую функцию `inspectTargetCodeCleanup` (включая шапки расширений в `runtime._blockInfo`, вызовы `procedures_definition` и активный Blockly `workspace`), благодаря чему Ресурс-оптимизатор и Улитка-уборщица полностью согласованы.
+  - Усилена надёжность `cleanAllProjectTargets`: добавлено ожидание инициализации `Blockly` при переключении вкладок, синхронное ожидание `workspaceUpdate` при смене спрайта и контрольная верификация/доочистка оставшихся бесшапочных/пустых блоков и осиротевших `procedures_prototype` напрямую в VM.
+  - В совете «Мёртвый/отключённый код» теперь выводятся имена конкретных спрайтов с оставшимися блоками.
+- **Плавная анимация анализа проекта в духе UliBlock (`packages/scratch-gui/src/components/uli-resource-optimizer/resource-optimizer-modal.jsx`, `resource-optimizer-modal.css`, `containers/uli-resource-optimizer-modal.jsx`)**:
+  - При анализе проекта в Ресурс-оптимизаторе добавлена фирменная сцена сканера UliBlock с маскотом улитки (`uli-snail.svg`), радарными волнами, орбитой проверяемых ресурсов, пошаговым прогрессом (`.sb3` → код → костюмы и звуки → советы), плавным скелетоном сводки и каскадным появлением результатов (с учётом настройки отключения анимаций `uli-no-animations` и `prefers-reduced-motion`).
+
+## v1.11.3 — Независимый Uli ABB и компактное окно подключения (Web Serial style)
+
+- **Независимость от Scratch Link (`src-main/scratch-link-bridge.js`, `src-renderer/abb/abb.html`)**:
+  - Uli ABB перенесён на собственный порт `ws://127.0.0.1:20112` с маршрутами `/abb/ble` и `/abb/bt` (а также `/scratch/ble`, `/scratch/bt` на том же порту `20112` для совместимости) — больше не заменяет и не перехватывает стандартный Scratch Link на порту `20111`.
+- **Компактное окно подключения при вызове из расширений (`src-main/windows/abb-picker.js`, `src-preload/abb-picker.js`, `src-renderer/abb-picker/abb-picker.html`, `src-main/protocols.js`, `src-main/index.js`)**:
+  - Когда любое расширение вызывает ABB (`discover` по WebSocket или новый метод `window.UliABB.requestDevice()`), открывается только компактное окно выбора Bluetooth-устройства (в стиле Web Serial: список устройств, RSSI/адрес, «Обновить», «Отмена», «Подключить»), без логов и вкладок отладчика.
+  - Полное окно отладчика и настроек Uli ABB (`ABBWindow`) осталось отдельным инструментом в меню настроек редактора и в настройках приложения.
+- **Очистка UI стандартных расширений Scratch (`packages/scratch-gui`)**:
+  - Удалена кнопка `Uli ABB` и привязки к ABB из модального окна подключения стандартных расширений (`scanning-step.jsx`, `auto-scanning-step.jsx`, `connection-modal.jsx`).
+- **Обновление локализации и документации**:
+  - Обновлены `src-main/l10n/{en.json,generated-translations.json}`, `docs/uli-abb.html`, `docs/docs.html`, `docs/index.html` и тесты `scripts/test-abb.cjs`.
+
 ## v1.11.2 — Исправление чтения WinRT `IBuffer` (`System.__ComObject`) в Uli ABB на Windows
 
 - **Uli ABB Windows Helper (`src-main/windows-scratch-link-helper.ps1`)**:

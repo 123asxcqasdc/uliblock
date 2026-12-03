@@ -631,3 +631,354 @@
     opacity: 0.55;
     cursor: default;
 }
+
+/* UliBlock smooth project analysis animation */
+@keyframes uli-snail-float {
+    0%, 100% {
+        transform: translateY(0px) rotate(-1.5deg) scale(1);
+    }
+    50% {
+        transform: translateY(-7px) rotate(1.5deg) scale(1.03);
+    }
+}
+
+@keyframes uli-radar-pulse {
+    0% {
+        transform: scale(0.72);
+        opacity: 0.72;
+    }
+    100% {
+        transform: scale(1.38);
+        opacity: 0;
+    }
+}
+
+@keyframes uli-orbit-spin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes uli-orbit-counter {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(-360deg);
+    }
+}
+
+@keyframes uli-shimmer {
+    0% {
+        background-position: -220% 0;
+    }
+    100% {
+        background-position: 220% 0;
+    }
+}
+
+@keyframes uli-reveal-up {
+    0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.99);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.summary-skeleton {
+    display: inline-block;
+    height: 18px;
+    width: 84px;
+    border-radius: 6px;
+    background: linear-gradient(
+        90deg,
+        rgba(128, 128, 128, 0.14) 20%,
+        rgba(43, 182, 59, 0.22) 50%,
+        rgba(128, 128, 128, 0.14) 80%
+    );
+    background-size: 200% 100%;
+    animation: uli-shimmer 1.4s ease-in-out infinite;
+}
+
+.analyzer-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 26px 20px 24px;
+    border-radius: 14px;
+    border: 1px solid rgba(43, 182, 59, 0.28);
+    background: radial-gradient(circle at 50% 35%, rgba(43, 182, 59, 0.11), var(--ui-secondary) 72%);
+    overflow: hidden;
+    text-align: center;
+    animation: uli-reveal-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.analyzer-radar {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.radar-pulse {
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    border: 2px solid rgba(43, 182, 59, 0.55);
+    animation: uli-radar-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    pointer-events: none;
+}
+
+.radar-pulse-delay {
+    animation-delay: 1.1s;
+    border-color: rgba(15, 189, 140, 0.48);
+}
+
+.radar-ring {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 2.5px solid transparent;
+    border-top-color: #2bb63b;
+    border-right-color: rgba(15, 189, 140, 0.65);
+    animation: uli-orbit-spin 2.1s linear infinite;
+    pointer-events: none;
+}
+
+.radar-orbit {
+    position: absolute;
+    inset: -2px;
+    animation: uli-orbit-spin 8.5s linear infinite;
+    pointer-events: none;
+}
+
+.orbit-icon {
+    position: absolute;
+    font-size: 15px;
+    line-height: 1;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--ui-modal-background);
+    border: 1px solid rgba(43, 182, 59, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: uli-orbit-counter 8.5s linear infinite;
+}
+
+.orbit-icon-1 { top: -8px; left: calc(50% - 12px); }
+.orbit-icon-2 { top: calc(50% - 12px); right: -8px; }
+.orbit-icon-3 { bottom: -8px; left: calc(50% - 12px); }
+.orbit-icon-4 { top: calc(50% - 12px); left: -8px; }
+
+.snail-mascot-wrap {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: var(--ui-modal-background);
+    border: 1px solid rgba(43, 182, 59, 0.3);
+    box-shadow: 0 8px 22px rgba(31, 154, 44, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+}
+
+.snail-mascot {
+    width: 60px;
+    height: 52px;
+    object-fit: contain;
+    animation: uli-snail-float 2.4s ease-in-out infinite;
+    user-select: none;
+    pointer-events: none;
+}
+
+.analyzer-text-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 440px;
+}
+
+.analyzer-title {
+    font-size: 15.5px;
+    font-weight: 700;
+}
+
+.analyzer-detail {
+    font-size: 12.5px;
+    opacity: 0.78;
+    min-height: 18px;
+}
+
+.analyzer-progress-wrap {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.analyzer-progress-track {
+    flex: 1;
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.18);
+    overflow: hidden;
+    border: 1px solid var(--ui-black-transparent);
+}
+
+.analyzer-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1f9a2c, #2bb63b, #0fbd8c, #2bb63b);
+    background-size: 200% 100%;
+    transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: uli-shimmer 1.8s linear infinite;
+}
+
+.analyzer-progress-pct {
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 36px;
+    text-align: right;
+    color: #1f9a2c;
+}
+
+.analyzer-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.analyzer-step {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ui-black-transparent);
+    background: var(--ui-modal-background);
+    opacity: 0.58;
+    transition: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.analyzer-step-active {
+    opacity: 1;
+    border-color: #2bb63b;
+    background: rgba(43, 182, 59, 0.14);
+    color: #1f9a2c;
+    transform: translateY(-1px);
+}
+
+.analyzer-step-done {
+    opacity: 0.92;
+    border-color: rgba(15, 189, 140, 0.45);
+    color: #0b9d73;
+}
+
+.rescan-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(43, 182, 59, 0.1);
+    border: 1px solid rgba(43, 182, 59, 0.32);
+    animation: uli-reveal-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rescan-snail {
+    width: 24px;
+    height: 22px;
+    object-fit: contain;
+    animation: uli-snail-float 1.6s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+.rescan-text {
+    font-size: 12.5px;
+    font-weight: 600;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rescan-bar {
+    width: 120px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.2);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.rescan-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1f9a2c, #0fbd8c);
+    transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dimmed-during-rescan {
+    opacity: 0.65;
+    transition: opacity 220ms ease;
+    pointer-events: none;
+}
+
+.reveal-block {
+    animation: uli-reveal-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-item {
+    animation: uli-reveal-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .summary-skeleton,
+    .analyzer-stage,
+    .radar-pulse,
+    .radar-ring,
+    .radar-orbit,
+    .orbit-icon,
+    .snail-mascot,
+    .analyzer-progress-fill,
+    .rescan-banner,
+    .rescan-snail,
+    .reveal-block,
+    .reveal-item {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+:global(html.uli-no-animations) .summary-skeleton,
+:global(html.uli-no-animations) .analyzer-stage,
+:global(html.uli-no-animations) .radar-pulse,
+:global(html.uli-no-animations) .radar-ring,
+:global(html.uli-no-animations) .radar-orbit,
+:global(html.uli-no-animations) .orbit-icon,
+:global(html.uli-no-animations) .snail-mascot,
+:global(html.uli-no-animations) .analyzer-progress-fill,
+:global(html.uli-no-animations) .rescan-banner,
+:global(html.uli-no-animations) .rescan-snail,
+:global(html.uli-no-animations) .reveal-block,
+:global(html.uli-no-animations) .reveal-item {
+    animation: none !important;
+    transition: none !important;
+}

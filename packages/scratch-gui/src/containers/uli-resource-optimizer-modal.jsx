@@ -17,7 +17,10 @@ import {
     inspectExtensionUsage,
     removeExtensionFromProject
 } from '../lib/uli-resource-optimizer';
+import {isUliReducedMotion} from '../lib/uli-animations';
 import ResourceOptimizerModalComponent from '../components/uli-resource-optimizer/resource-optimizer-modal.jsx';
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 class UliResourceOptimizerModal extends React.Component {
     constructor (props) {
@@ -26,6 +29,12 @@ class UliResourceOptimizerModal extends React.Component {
             loading: true,
             busyActionId: '',
             analysis: null,
+            analysisStage: {
+                phase: 'snapshot',
+                progress: 10,
+                detail: ''
+            },
+            revealKey: 0,
             activeTab: 'recommendations',
             selectedCategory: 'all',
             statusMessage: '',
@@ -65,15 +74,45 @@ class UliResourceOptimizerModal extends React.Component {
 
     async runAnalysis () {
         if (!this.mounted) return;
-        this.setState({loading: true, errorMessage: ''});
+        const isRu = this.isRu();
+        const startedAt = Date.now();
+        this.setState({
+            loading: true,
+            errorMessage: '',
+            analysisStage: {
+                phase: 'snapshot',
+                progress: 10,
+                detail: isRu ? 'Подготовка анализа проекта...' : 'Preparing project scan...'
+            }
+        });
         try {
-            const analysis = await analyzeProjectResources(this.props.vm, this.isRu());
+            const analysis = await analyzeProjectResources(this.props.vm, isRu, {
+                onProgress: stage => {
+                    if (!this.mounted) return;
+                    this.setState({analysisStage: stage});
+                }
+            });
             if (!this.mounted) return;
+            if (!isUliReducedMotion()) {
+                const elapsed = Date.now() - startedAt;
+                if (elapsed < 650) {
+                    this.setState({
+                        analysisStage: {
+                            phase: 'done',
+                            progress: 100,
+                            detail: isRu ? 'Готово! Формируем отчёт...' : 'Ready! Preparing report...'
+                        }
+                    });
+                    await sleep(Math.min(320, 650 - elapsed));
+                    if (!this.mounted) return;
+                }
+            }
             this.setState(prev => ({
                 loading: false,
                 analysis,
+                revealKey: prev.revealKey + 1,
                 extensionInspector: prev.extensionInspector ?
-                    inspectExtensionUsage(this.props.vm, prev.extensionInspector.extId, this.isRu()) :
+                    inspectExtensionUsage(this.props.vm, prev.extensionInspector.extId, isRu) :
                     null
             }));
         } catch (err) {
@@ -348,12 +387,14 @@ class UliResourceOptimizerModal extends React.Component {
             <ResourceOptimizerModalComponent
                 activeTab={this.state.activeTab}
                 analysis={this.state.analysis}
+                analysisStage={this.state.analysisStage}
                 busyActionId={this.state.busyActionId}
                 errorMessage={this.state.errorMessage}
                 extensionInspector={this.state.extensionInspector}
                 isRu={this.isRu()}
                 loading={this.state.loading}
                 preserveRestOfScripts={this.state.preserveRestOfScripts}
+                revealKey={this.state.revealKey}
                 selectedCategory={this.state.selectedCategory}
                 statusMessage={this.state.statusMessage}
                 onApplyRecommendation={this.handleApplyRecommendation}

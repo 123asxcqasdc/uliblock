@@ -8,6 +8,7 @@ import {
     formatBytes,
     formatDuration
 } from '../../lib/uli-resource-optimizer';
+import uliSnailIcon from '../../lib/default-project/uli-snail.svg';
 import styles from './resource-optimizer-modal.css';
 
 const CATEGORY_META = {
@@ -48,6 +49,8 @@ const ResourceOptimizerModalComponent = ({
     loading,
     busyActionId,
     analysis,
+    analysisStage,
+    revealKey,
     activeTab,
     selectedCategory,
     statusMessage,
@@ -315,6 +318,81 @@ const ResourceOptimizerModalComponent = ({
         return '';
     };
 
+    const renderAnalysisShowcase = () => {
+        const pct = Math.max(6, Math.min(100, Number(analysisStage && analysisStage.progress) || 12));
+        const phase = (analysisStage && analysisStage.phase) || 'snapshot';
+        const detail = (analysisStage && analysisStage.detail) || (
+            isRu ? 'Изучаем спрайты, костюмы, звуки и код...' : 'Inspecting sprites, costumes, sounds, and code...'
+        );
+        const steps = [
+            {key: 'snapshot', label: isRu ? '📦 Снимок .sb3' : '📦 .sb3 snapshot'},
+            {key: 'code', label: isRu ? '🧩 Код и блоки' : '🧩 Code & blocks'},
+            {key: 'assets', label: isRu ? '🖼️ Костюмы и звуки' : '🖼️ Costumes & sounds'},
+            {key: 'recommendations', label: isRu ? '✨ Советы' : '✨ Tips'}
+        ];
+        const phaseOrder = {snapshot: 0, code: 1, assets: 2, recommendations: 3, done: 4};
+        const currentIdx = phaseOrder[phase] !== undefined ? phaseOrder[phase] : 0;
+
+        return (
+            <div className={styles.analyzerStage}>
+                <div className={styles.analyzerRadar}>
+                    <span className={styles.radarPulse} />
+                    <span className={classNames(styles.radarPulse, styles.radarPulseDelay)} />
+                    <span className={styles.radarRing} />
+                    <div className={styles.radarOrbit}>
+                        <span className={classNames(styles.orbitIcon, styles.orbitIcon1)}>🖼️</span>
+                        <span className={classNames(styles.orbitIcon, styles.orbitIcon2)}>🔊</span>
+                        <span className={classNames(styles.orbitIcon, styles.orbitIcon3)}>🧩</span>
+                        <span className={classNames(styles.orbitIcon, styles.orbitIcon4)}>📦</span>
+                    </div>
+                    <div className={styles.snailMascotWrap}>
+                        <img
+                            alt={isRu ? 'Улитка-анализатор UliBlock' : 'UliBlock analyzer snail'}
+                            className={styles.snailMascot}
+                            draggable={false}
+                            src={uliSnailIcon}
+                        />
+                    </div>
+                </div>
+
+                <div className={styles.analyzerTextGroup}>
+                    <div className={styles.analyzerTitle}>
+                        {isRu ? 'Анализируем проект в UliBlock...' : 'Analyzing project in UliBlock...'}
+                    </div>
+                    <div className={styles.analyzerDetail}>{detail}</div>
+                </div>
+
+                <div className={styles.analyzerProgressWrap}>
+                    <div className={styles.analyzerProgressTrack}>
+                        <div
+                            className={styles.analyzerProgressFill}
+                            style={{width: `${pct}%`}}
+                        />
+                    </div>
+                    <span className={styles.analyzerProgressPct}>{pct}%</span>
+                </div>
+
+                <div className={styles.analyzerSteps}>
+                    {steps.map((step, idx) => {
+                        const isDone = idx < currentIdx || phase === 'done';
+                        const isActive = idx === currentIdx && phase !== 'done';
+                        return (
+                            <span
+                                key={step.key}
+                                className={classNames(styles.analyzerStep, {
+                                    [styles.analyzerStepActive]: isActive,
+                                    [styles.analyzerStepDone]: isDone
+                                })}
+                            >
+                                {isDone ? '✓ ' : ''}{step.label}
+                            </span>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    };
+
     return (
         <Modal
             className={styles.modalContent}
@@ -329,12 +407,12 @@ const ResourceOptimizerModalComponent = ({
                             {isRu ? 'Размер файла .sb3' : '.sb3 file size'}
                         </span>
                         <span className={styles.summaryValue}>
-                            {analysis ? formatBytes(analysis.sb3TotalBytes, isRu) : '—'}
+                            {analysis ? formatBytes(analysis.sb3TotalBytes, isRu) : <span className={styles.summarySkeleton} />}
                         </span>
                         <span className={styles.summarySub}>
                             {analysis ?
                                 `${isRu ? 'Без сжатия' : 'Uncompressed'}: ${formatBytes(analysis.totalRawBytes, isRu)}` :
-                                (isRu ? 'Сканирование...' : 'Scanning...')}
+                                (isRu ? 'Подсчёт размера...' : 'Measuring size...')}
                         </span>
                     </div>
 
@@ -343,12 +421,12 @@ const ResourceOptimizerModalComponent = ({
                             {isRu ? 'Потенциал экономии' : 'Potential savings'}
                         </span>
                         <span className={styles.summaryValue}>
-                            {analysis ? `~ ${formatBytes(analysis.potentialSavingsBytes, isRu)}` : '—'}
+                            {analysis ? `~ ${formatBytes(analysis.potentialSavingsBytes, isRu)}` : <span className={styles.summarySkeleton} />}
                         </span>
                         <span className={styles.summarySub}>
                             {analysis ?
                                 (isRu ? `Найдено советов: ${recs.length}` : `Opportunities: ${recs.length}`) :
-                                ''}
+                                (isRu ? 'Поиск оптимизаций...' : 'Finding opportunities...')}
                         </span>
                     </div>
 
@@ -357,14 +435,14 @@ const ResourceOptimizerModalComponent = ({
                             {isRu ? 'Оценка оптимизации' : 'Optimization score'}
                         </span>
                         <span className={classNames(styles.summaryValue, healthClass)}>
-                            {analysis ? `${healthScore} / 100` : '—'}
+                            {analysis ? `${healthScore} / 100` : <span className={styles.summarySkeleton} />}
                         </span>
                         <span className={styles.summarySub}>
                             {analysis ?
                                 (healthScore >= 80 ?
                                     (isRu ? 'Проект хорошо оптимизирован' : 'Well optimized') :
                                     (isRu ? 'Есть тяжёлые ресурсы' : 'Heavy resources found')) :
-                                ''}
+                                (isRu ? 'Расчёт оценки...' : 'Calculating score...')}
                         </span>
                     </div>
 
@@ -387,10 +465,36 @@ const ResourceOptimizerModalComponent = ({
                     <div className={styles.errorBanner}>{errorMessage}</div>
                 ) : null}
 
-                {extensionInspector ? renderExtensionInspector() : (
-                    <React.Fragment>
+                {loading && analysis && !extensionInspector ? (
+                    <div className={styles.rescanBanner}>
+                        <img
+                            alt=""
+                            className={styles.rescanSnail}
+                            draggable={false}
+                            src={uliSnailIcon}
+                        />
+                        <span className={styles.rescanText}>
+                            {(analysisStage && analysisStage.detail) ||
+                                (isRu ? 'Повторный анализ проекта...' : 'Re-scanning project...')}
+                        </span>
+                        <div className={styles.rescanBar}>
+                            <div
+                                className={styles.rescanBarFill}
+                                style={{
+                                    width: `${Math.max(8, Math.min(100, Number(analysisStage && analysisStage.progress) || 20))}%`
+                                }}
+                            />
+                        </div>
+                    </div>
+                ) : null}
+
+                {extensionInspector ? renderExtensionInspector() : (loading && !analysis) ? renderAnalysisShowcase() : (
+                    <div className={classNames({[styles.dimmedDuringRescan]: loading && Boolean(analysis)})}>
                         {analysis ? (
-                    <div className={styles.breakdownBox}>
+                    <div
+                        key={`breakdown-${revealKey}`}
+                        className={classNames(styles.breakdownBox, styles.revealBlock)}
+                    >
                         <div className={styles.stackedBar}>
                             {CATEGORIES.map(catKey => {
                                 const stat = analysis.categoryStats[catKey];
@@ -510,15 +614,16 @@ const ResourceOptimizerModalComponent = ({
                                     '🎉 Отлично! В этой категории не найдено тяжёлых или избыточных ресурсов для оптимизации.' :
                                     '🎉 Great! No heavy or redundant resources found to optimize in this category.'}
                             </div>
-                        ) : filteredRecs.map(rec => {
+                        ) : filteredRecs.map((rec, idx) => {
                             const isBusy = busyActionId === rec.id;
                             const tierCls = rec.valueTier === 'high' ?
                                 styles.tierHigh :
                                 (rec.valueTier === 'medium' ? styles.tierMedium : styles.tierLow);
                             return (
                                 <div
-                                    key={rec.id}
-                                    className={styles.recCard}
+                                    key={`${revealKey}-${rec.id}`}
+                                    className={classNames(styles.recCard, styles.revealItem)}
+                                    style={{animationDelay: `${Math.min(idx, 10) * 32}ms`}}
                                 >
                                     <div className={styles.recTop}>
                                         <div className={styles.recTitleWrap}>
@@ -601,13 +706,14 @@ const ResourceOptimizerModalComponent = ({
                                 <div className={styles.emptyState}>
                                     {isRu ? 'В этой категории пока нет ресурсов.' : 'No resources in this category.'}
                                 </div>
-                            ) : activeItems.map(item => {
+                            ) : activeItems.map((item, idx) => {
                             const fillPct = Math.max(3, Math.min(100, ((item.rawBytes || 0) / maxItemBytes) * 100));
                             const canJump = item.category === 'costumes' || item.category === 'sounds' || item.category === 'code';
                             return (
                                 <div
-                                    key={item.id}
-                                    className={styles.resourceRow}
+                                    key={`${revealKey}-${item.id}`}
+                                    className={classNames(styles.resourceRow, styles.revealItem)}
+                                    style={{animationDelay: `${Math.min(idx, 12) * 24}ms`}}
                                 >
                                     <div
                                         className={styles.resName}
@@ -681,7 +787,7 @@ const ResourceOptimizerModalComponent = ({
                         </div>
                     </React.Fragment>
                 )}
-                    </React.Fragment>
+                    </div>
                 )}
             </Box>
         </Modal>
@@ -698,6 +804,11 @@ ResourceOptimizerModalComponent.propTypes = {
         categoryStats: PropTypes.objectOf(PropTypes.object),
         itemsByCategory: PropTypes.objectOf(PropTypes.array),
         recommendations: PropTypes.arrayOf(PropTypes.object)
+    }),
+    analysisStage: PropTypes.shape({
+        phase: PropTypes.string,
+        progress: PropTypes.number,
+        detail: PropTypes.string
     }),
     busyActionId: PropTypes.string,
     errorMessage: PropTypes.string,
@@ -727,6 +838,7 @@ ResourceOptimizerModalComponent.propTypes = {
     onSelectTab: PropTypes.func.isRequired,
     onTogglePreserveScripts: PropTypes.func.isRequired,
     preserveRestOfScripts: PropTypes.bool.isRequired,
+    revealKey: PropTypes.number,
     selectedCategory: PropTypes.string.isRequired,
     statusMessage: PropTypes.string
 };

@@ -98,6 +98,7 @@ contextBridge.exposeInMainWorld('UliABB', {
   selectDevice: (sessionId, peripheralId) => ipcRenderer.invoke('abb:select-device', {sessionId, peripheralId}),
   cancelPicker: (sessionId) => ipcRenderer.invoke('abb:cancel-picker', sessionId),
   rescan: (sessionId) => ipcRenderer.invoke('abb:rescan', sessionId),
+  requestDevice: (options) => ipcRenderer.invoke('abb:request-device', options),
   openWindow: (options) => ipcRenderer.invoke('abb:open-window', options),
   onLog: (callback) => {
     const handler = (_event, entry) => callback(entry);

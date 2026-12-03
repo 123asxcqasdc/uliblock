@@ -1,5 +1,15 @@
 import JSZip from '@turbowarp/jszip';
 import {Mp3Encoder} from '@breezystack/lamejs';
+import AddonHooks from '../addons/hooks';
+import {inspectTargetCodeCleanup, isVmHatBlock} from './uli-project-cleanup';
+
+const yieldAnalysisFrame = () => new Promise(resolve => {
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+    } else {
+        setTimeout(resolve, 0);
+    }
+});
 
 const textEncoder = new TextEncoder();
 
@@ -91,20 +101,12 @@ const getExtensionIdForOpcode = opcode => {
     return prefix;
 };
 
-const isVmHatBlock = (runtime, vmBlock) => {
-    if (!vmBlock) return false;
-    if (runtime && typeof runtime.getIsHat === 'function' && runtime.getIsHat(vmBlock.opcode)) {
-        return true;
-    }
-    return vmBlock.opcode === 'procedures_definition';
-};
-
-const collectTargetCodeUsage = (target, runtime) => {
+const collectTargetCodeUsage = (target, runtime, {workspace = null} = {}) => {
     const blocksObj = (target && target.blocks && target.blocks._blocks) ? target.blocks._blocks : {};
     const blockIds = Object.keys(blocksObj);
     const scriptIds = (target && target.blocks && typeof target.blocks.getScripts === 'function') ?
         target.blocks.getScripts() :
-        blockIds.filter(id => blocksObj[id] && blocksObj[id].topLevel);
+        blockIds.filter(id => blocksObj[id] && blocksObj[id].topLevel && !blocksObj[id].shadow);
 
     const usedCostumes = new Set();
     const usedBackdrops = new Set();
@@ -115,18 +117,10 @@ const collectTargetCodeUsage = (target, runtime) => {
     let hasDynamicCostumeSwitch = false;
     let hasDynamicBackdropSwitch = false;
     let hasDynamicSoundPlay = false;
-    let hatlessCount = 0;
-    let emptyHatCount = 0;
 
-    for (const sid of scriptIds) {
-        const b = blocksObj[sid];
-        if (!b) continue;
-        if (!isVmHatBlock(runtime, b)) {
-            hatlessCount++;
-        } else if (!b.next && b.opcode !== 'procedures_definition') {
-            emptyHatCount++;
-        }
-    }
+    const cleanupCheck = inspectTargetCodeCleanup(target, runtime, {workspace});
+    const hatlessCount = cleanupCheck.hatlessIds.length;
+    const emptyHatCount = cleanupCheck.emptyHatIds.length;
 
     for (const id of blockIds) {
         const b = blocksObj[id];
@@ -245,10 +239,20 @@ const getTierFromScore = score => {
     return 'low';
 };
 
-const analyzeProjectResources = async (vm, isRu = false) => {
+const analyzeProjectResources = async (vm, isRu = false, options = {}) => {
     if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets)) {
         throw new Error(isRu ? 'Среда выполнения проекта недоступна' : 'Project runtime is unavailable');
     }
+
+    const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+    const emitProgress = (phase, progress, detail = '') => {
+        if (onProgress) {
+            onProgress({phase, progress, detail});
+        }
+    };
+
+    emitProgress('snapshot', 12, isRu ? 'Сборка снимка проекта (.sb3)...' : 'Creating project snapshot (.sb3)...');
+    await yieldAnalysisFrame();
 
     let sb3Bytes = null;
     let zip = null;
@@ -258,6 +262,8 @@ const analyzeProjectResources = async (vm, isRu = false) => {
 
     if (typeof vm.saveProjectSb3 === 'function') {
         sb3Bytes = await vm.saveProjectSb3('uint8array');
+        emitProgress('snapshot', 26, isRu ? 'Чтение структуры архива...' : 'Inspecting archive layout...');
+        await yieldAnalysisFrame();
         zip = await JSZip.loadAsync(sb3Bytes);
         const pjFile = zip.file('project.json');
         if (pjFile) {
@@ -281,6 +287,11 @@ const analyzeProjectResources = async (vm, isRu = false) => {
     const runtime = vm.runtime;
     const targets = runtime.targets.filter(t => t && t.isOriginal);
     const jsonTargets = Array.isArray(projectJson.targets) ? projectJson.targets : [];
+    const activeTargetId = vm.editingTarget ? vm.editingTarget.id : null;
+    const activeWorkspace = AddonHooks.blocklyWorkspace || null;
+
+    emitProgress('code', 38, isRu ? 'Проверка скриптов и связей блоков...' : 'Checking scripts and block references...');
+    await yieldAnalysisFrame();
 
     // Analyze each target's usage in code first
     const targetUsageMap = new Map();
@@ -290,7 +301,9 @@ const analyzeProjectResources = async (vm, isRu = false) => {
     let globalHasDynamicBackdrop = false;
 
     targets.forEach(target => {
-        const usage = collectTargetCodeUsage(target, runtime);
+        const usage = collectTargetCodeUsage(target, runtime, {
+            workspace: target.id === activeTargetId ? activeWorkspace : null
+        });
         targetUsageMap.set(target.id, usage);
         usage.usedVarIds.forEach(vid => globalUsedVarIds.add(vid));
         usage.usedExtIds.forEach(eid => globalUsedExtIds.add(eid));
@@ -341,6 +354,17 @@ const analyzeProjectResources = async (vm, isRu = false) => {
     for (let idx = 0; idx < targets.length; idx++) {
         const target = targets[idx];
         const targetName = getTargetDisplayName(target, idx);
+        const targetPct = 42 + Math.round(((idx + 1) / Math.max(1, targets.length)) * 34);
+        emitProgress(
+            'assets',
+            targetPct,
+            isRu ?
+                `Сканируем «${targetName}» (${idx + 1}/${targets.length})...` :
+                `Scanning "${targetName}" (${idx + 1}/${targets.length})...`
+        );
+        if (idx % 3 === 0) {
+            await yieldAnalysisFrame();
+        }
         const usage = targetUsageMap.get(target.id);
         const jt = jsonTargets.find(
             j => j && Boolean(j.isStage) === Boolean(target.isStage) && j.name === targetName
@@ -682,6 +706,9 @@ const analyzeProjectResources = async (vm, isRu = false) => {
         healthScore: 100
     };
 
+    emitProgress('recommendations', 88, isRu ? 'Подготовка советов и оценки оптимизации...' : 'Building optimization tips...');
+    await yieldAnalysisFrame();
+
     analysis.recommendations = buildOptimizationRecommendations(analysis, vm, isRu);
     analysis.potentialSavingsBytes = analysis.recommendations.reduce(
         (acc, rec) => acc + (rec.excludeFromTotalSavings ? 0 : (rec.estimatedSavingsBytes || 0)),
@@ -694,6 +721,8 @@ const analyzeProjectResources = async (vm, isRu = false) => {
         10,
         Math.min(100, Math.round(100 - (wasteRatio * 65) - (highCount * 6)))
     );
+
+    emitProgress('done', 100, isRu ? 'Анализ завершён!' : 'Analysis complete!');
 
     return analysis;
 };
@@ -1079,6 +1108,16 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
             effort: 'easy',
             bonus: 8
         });
+        const spriteSummary = dirtyTargets.slice(0, 4).map(t => {
+            const parts = [];
+            if (t.hatlessCount > 0) {
+                parts.push(isRu ? `${t.hatlessCount} без шапки` : `${t.hatlessCount} hatless`);
+            }
+            if (t.emptyHatCount > 0) {
+                parts.push(isRu ? `${t.emptyHatCount} пуст.` : `${t.emptyHatCount} empty`);
+            }
+            return `${t.targetName} (${parts.join(', ')})`;
+        }).join(', ') + (dirtyTargets.length > 4 ? (isRu ? ` и ещё ${dirtyTargets.length - 4}` : ` +${dirtyTargets.length - 4} more`) : '');
         recs.push({
             id: 'rec:unused-code',
             kind: 'unused-code',
@@ -1091,8 +1130,8 @@ const buildOptimizationRecommendations = (analysis, vm, isRu = false) => {
                 `Мёртвый/отключённый код (${totalHatless} бесшапочных, ${totalEmpty} пустых шапок)` :
                 `Dead/disconnected code (${totalHatless} hatless, ${totalEmpty} empty hats)`,
             description: isRu ?
-                `Найдено ${dirtyTargets.length} спрайт(ов) с отключёнными стеками и пустыми шапками, которые никогда не запускаются.` :
-                `Found ${dirtyTargets.length} sprite(s) with disconnected stacks or empty hat blocks that never run.`,
+                `Найдено ${dirtyTargets.length} спрайт(ов) с отключёнными стеками и пустыми шапками: ${spriteSummary}.` :
+                `Found ${dirtyTargets.length} sprite(s) with disconnected stacks or empty hat blocks: ${spriteSummary}.`,
             actionHint: isRu ?
                 'Используйте «Очистка кода (все спрайты)» для безопасного удаления отключённых блоков.' :
                 'Use "Clean up code (all sprites)" to safely remove disconnected blocks.',

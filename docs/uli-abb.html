@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Uli ABB (Advanced Bluetooth Bridge) — Документация UliBlock</title>
-  <meta name="description" content="Документация Uli ABB (Advanced Bluetooth Bridge): встроенный Scratch Link для Windows и Linux, ручной выбор устройства, правила фильтрации ROBOT_XXXX и API логов для расширений.">
+  <meta name="description" content="Документация Uli ABB (Advanced Bluetooth Bridge): отдельный Bluetooth-мост для Windows и Linux на ws://127.0.0.1:20112, компактное окно подключения, правила фильтрации ROBOT_XXXX и API для расширений.">
   <meta name="theme-color" content="#1f9a2c">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="alternate icon" href="favicon.ico">
@@ -46,9 +46,9 @@
           <span>Uli ABB</span>
         </div>
         <h1 data-i18n-ru="Uli ABB — Advanced Bluetooth Bridge" data-i18n-en="Uli ABB — Advanced Bluetooth Bridge">Uli ABB — Advanced Bluetooth Bridge</h1>
-        <p data-i18n-ru="Встроенный Scratch Link-совместимый Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux с выбором устройства, фильтрацией по маскам/RegExp и доставкой логов в расширения."
-           data-i18n-en="Built-in Scratch Link-compatible Bluetooth bridge (BLE & Classic RFCOMM) for Windows and Linux with manual device selection, mask/RegExp filtering, and log delivery to extensions.">
-          Встроенный Scratch Link-совместимый Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux с выбором устройства, фильтрацией по маскам/RegExp и доставкой логов в расширения.
+        <p data-i18n-ru="Отдельный Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux на ws://127.0.0.1:20112 с компактным окном подключения, фильтрацией по маскам/RegExp и доставкой логов в расширения."
+           data-i18n-en="Standalone Bluetooth bridge (BLE & Classic RFCOMM) for Windows and Linux on ws://127.0.0.1:20112 with a compact connection dialog, mask/RegExp filtering, and log delivery to extensions.">
+          Отдельный Bluetooth-мост (BLE и Classic RFCOMM) для Windows и Linux на ws://127.0.0.1:20112 с компактным окном подключения, фильтрацией по маскам/RegExp и доставкой логов в расширения.
         </p>
       </div>
     </div>
@@ -78,23 +78,18 @@
         <div data-lang-block="ru">
           <section id="overview">
             <h2>1. Что такое Uli ABB</h2>
-            <p>Обычный Scratch Link подключается автоматически к первому/ближайшему устройству и не даёт выбрать конкретного робота в классе, не фильтрует устройства по имени и не показывает журнал обмена байтами. <strong>Uli ABB</strong> (появился в <strong>v1.11.0</strong>) решает все эти задачи прямо внутри UliBlock:</p>
+            <p><strong>Uli ABB (Advanced Bluetooth Bridge)</strong> — это <strong>отдельный</strong> системный Bluetooth-компонент UliBlock (BLE и Classic RFCOMM) для собственных и сторонних аппаратных расширений. Он <strong>не заменяет Scratch Link</strong> и не вмешивается в стандартные расширения Scratch (micro:bit, LEGO, Go Direct и т.д. продолжают работать через обычный Scratch Link на порту <code>20111</code>).</p>
             <ul>
-              <li><strong>Осознанный выбор устройства:</strong> окно Uli ABB показывает все найденные устройства с именем, адресом/ID, уровнем сигнала RSSI (дБм), Service UUID и статусом фильтра.</li>
+              <li><strong>Компактное окно подключения (как Web Serial):</strong> когда любое расширение вызывает Uli ABB, пользователю открывается только аккуратное диалоговое окно выбора Bluetooth-устройства (имя, адрес, RSSI, Service UUID, кнопки «Обновить», «Отмена», «Подключить») — без логов и сложных вкладок.</li>
+              <li><strong>Отдельное окно отладчика и настроек:</strong> полное окно Uli ABB с правилами фильтрации и журналом пакетов открывается только по запросу — через меню <strong>Настройки</strong> → <strong>Uli ABB (Bluetooth-мост)</strong>, в <strong>Настройках приложения</strong> (Desktop Settings) или вызовом <code>window.UliABB.openWindow()</code>.</li>
               <li><strong>Фильтрация по правилам:</strong> показывайте только нужных роботов (например, по маске <code>ROBOT_XXXX</code>).</li>
               <li><strong>Живые логи с доставкой в расширения:</strong> запись всех событий BLE/BT и RX/TX пакетов с hex/ASCII превью, экспорт и подписка из кода самого расширения.</li>
-            </ul>
-            <p>Открыть окно можно тремя способами:</p>
-            <ul>
-              <li>В редакторе: <strong>Настройки</strong> → <strong>Uli ABB (Bluetooth Bridge)</strong>.</li>
-              <li>В окне подключения оборудования (micro:bit, LEGO, кастомный робот): кнопка <strong>Uli ABB</strong>.</li>
-              <li>Через <strong>Настройки приложения</strong> (Desktop Settings) → <strong>Open Uli ABB...</strong>.</li>
             </ul>
           </section>
 
           <section id="platforms">
             <h2>2. Работа из коробки на Windows и Linux</h2>
-            <p>Uli ABB поднимает локальный WebSocket-сервер на <code>ws://127.0.0.1:20111</code> с маршрутами <code>/scratch/ble</code> и <code>/scratch/bt</code>. Если в системе уже запущен внешний Scratch Link (порт <code>20111</code> занят), Uli ABB автоматически уступает порт без ошибок.</p>
+            <p>Uli ABB поднимает собственный локальный WebSocket-сервер на <code>ws://127.0.0.1:20112</code> с маршрутами <code>/abb/ble</code> и <code>/abb/bt</code> (для совместимости также принимаются <code>/scratch/ble</code> и <code>/scratch/bt</code> на этом же порту <code>20112</code>). Стандартный порт Scratch Link <code>20111</code> полностью свободен.</p>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -126,23 +121,23 @@
                 <tbody>
                   <tr>
                     <td><code>picker</code> (по умолчанию)</td>
-                    <td>При запуске поиска открывается окно Uli ABB. В Scratch устройство не отправляется, пока пользователь не нажмёт <strong>Connect</strong> на конкретном устройстве. 15-секундный таймаут модалки при этом не срывает выбор.</td>
-                    <td>Классы с несколькими роботами, разработка и отладка расширений</td>
+                    <td>При вызове сканирования (<code>discover</code> или <code>window.UliABB.requestDevice()</code>) мгновенно открывается компактное окно подключения Bluetooth-устройства (подобное диалогу Web Serial). Устройство передаётся расширению только после нажатия <strong>Подключить</strong>.</td>
+                    <td>Классы с несколькими роботами, выбор конкретного устройства пользователем</td>
                   </tr>
                   <tr>
                     <td><code>list</code></td>
-                    <td>Все подходящие под правило устройства передаются в стандартную модалку Scratch, но автоподключение к ближайшему (<code>peripheralArray[0]</code>) отключается — показывается список выбора.</td>
-                    <td>Удобно, если хотите выбирать прямо внутри стандартного окна Scratch</td>
+                    <td>Подходящие под правило устройства сразу передаются в клиентское расширение по WebSocket (<code>didDiscoverPeripheral</code>), если расширение само рисует собственный список выбора.</td>
+                    <td>Расширения со встроенным кастомным списком устройств</td>
                   </tr>
                   <tr>
                     <td><code>auto</code></td>
-                    <td>Классическое поведение Scratch Link (подключение к первому найденному устройству), но с учётом правил фильтрации Uli ABB и полным логированием.</td>
+                    <td>Автоматическая передача первого подходящего устройства с учётом правил фильтрации Uli ABB и полным логированием.</td>
                     <td>Один робот на столе, нужен максимально быстрый старт</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p>Также доступна опция <strong>Auto-connect when only 1 matching device is found</strong> — если в режиме <code>picker</code> через 1.8 секунды найдено ровно одно подходящее устройство, Uli ABB подключит его автоматически.</p>
+            <p>Также доступна опция <strong>Auto-connect when only 1 matching device is found</strong> — если в режиме <code>picker</code> через 1.8 секунды найдено ровно одно подходящее устройство, Uli ABB выберет его автоматически.</p>
           </section>
 
           <section id="filters">
@@ -210,26 +205,26 @@
             <p>Все пользовательские расширения в UliBlock работают в режиме <code>unsandboxed</code> и имеют прямой доступ к глобальному объекту <code>window.UliABB</code> (проброшен через <code>contextBridge</code>):</p>
 <pre><code>// Проверка наличия Uli ABB
 if (typeof window !== 'undefined' && window.UliABB) {
-  // 1. Получить статус и текущие настройки
+  // 1. Открыть компактное окно подключения (как Web Serial) и дождаться выбора
+  const device = await window.UliABB.requestDevice({
+    mode: 'ble',
+    filters: [{ services: ['f005'] }]
+  });
+  console.log('Выбрано устройство:', device.name, device.peripheralId, device.wsUrl);
+
+  // 2. Получить статус и текущие настройки
   const status = await window.UliABB.getStatus();
-  console.log('ABB status:', status.status, status.config);
+  console.log('ABB status:', status.status, status.wsUrl);
 
-  // 2. Установить правило фильтрации из самого расширения
+  // 3. Установить правило фильтрации из самого расширения
   await window.UliABB.setFilterRule('ROBOT_XXXX');
-
-  // 3. Получить накопленные логи (например, последние 100 записей)
-  const { logs, lastId } = await window.UliABB.getLogs({ limit: 100 });
 
   // 4. Подписаться на живой поток логов и пакетов RX/TX
   const unsubscribe = window.UliABB.onLog((entry) => {
-    // entry: { id, ts, iso, level, source, sessionId, message, data }
     if (entry.level === 'rx' || entry.level === 'tx') {
       console.log(`[${entry.level.toUpperCase()}]`, entry.data?.hex, entry.data?.ascii);
     }
   });
-
-  // Позже можно отписаться:
-  // unsubscribe();
 }</code></pre>
             <div class="table-wrap">
               <table>
@@ -237,7 +232,8 @@ if (typeof window !== 'undefined' && window.UliABB) {
                   <tr><th>Метод <code>window.UliABB</code></th><th>Аргументы / возврат</th><th>Назначение</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td><code>getStatus()</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Текущий статус моста, платформа, настройки и активные сессии</td></tr>
+                  <tr><td><code>requestDevice(options?)</code></td><td><code>{mode?, filters?, acceptAllDevices?}</code> → <code>Promise&lt;Device&gt;</code></td><td>Открывает компактное окно подключения Uli ABB и возвращает выбранное устройство (или отклоняет промис при отмене)</td></tr>
+                  <tr><td><code>getStatus()</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Текущий статус моста, <code>wsUrl</code> (<code>ws://127.0.0.1:20112</code>), платформа, настройки и сессии</td></tr>
                   <tr><td><code>getConfig()</code></td><td><code>Promise&lt;Config&gt;</code></td><td>Конфигурация (<code>enabled</code>, <code>selectionMode</code>, <code>filterRule</code>, <code>ignoreExtensionFilters</code>, <code>autoPickSingle</code>)</td></tr>
                   <tr><td><code>updateConfig(patch)</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Обновление настроек моста с сохранением на диск</td></tr>
                   <tr><td><code>setFilterRule(rule)</code></td><td><code>Promise&lt;Status&gt;</code></td><td>Быстрая установка правила фильтрации (например <code>'ROBOT_XXXX'</code>)</td></tr>
@@ -246,7 +242,7 @@ if (typeof window !== 'undefined' && window.UliABB) {
                   <tr><td><code>getDevices(sessionId?)</code></td><td><code>Promise&lt;Device[]&gt;</code></td><td>Список устройств текущей или указанной сессии</td></tr>
                   <tr><td><code>selectDevice(sessionId, peripheralId)</code></td><td><code>Promise&lt;Result&gt;</code></td><td>Программный выбор устройства для подключения</td></tr>
                   <tr><td><code>rescan(sessionId?)</code> / <code>cancelPicker(sessionId?)</code></td><td><code>Promise</code></td><td>Перезапуск сканирования / отмена выбора</td></tr>
-                  <tr><td><code>openWindow({focusTab?})</code></td><td><code>'devices' | 'rules' | 'logs'</code></td><td>Открыть окно Uli ABB на нужной вкладке</td></tr>
+                  <tr><td><code>openWindow({focusTab?})</code></td><td><code>'devices' | 'rules' | 'logs'</code></td><td>Открыть полное окно отладчика и настроек Uli ABB</td></tr>
                   <tr><td><code>onLog(cb)</code>, <code>onStatusChanged(cb)</code>, <code>onSessionsChanged(cb)</code>, <code>onPickerResolved(cb)</code>, <code>onPickerCancelled(cb)</code></td><td>Возвращает функцию отписки</td><td>Подписка на события в реальном времени</td></tr>
                 </tbody>
               </table>
@@ -255,12 +251,12 @@ if (typeof window !== 'undefined' && window.UliABB) {
 
           <section id="api-rpc">
             <h2>7. WebSocket JSON-RPC 2.0: методы <code>abb.*</code></h2>
-            <p>Если расширение подключается к <code>ws://127.0.0.1:20111/scratch/ble</code> или <code>/scratch/bt</code> напрямую по WebSocket (включая окружения без <code>window.UliABB</code>), доступны расширенные JSON-RPC методы:</p>
+            <p>Если расширение подключается к <code>ws://127.0.0.1:20112/abb/ble</code> или <code>/abb/bt</code> напрямую по WebSocket (включая окружения без <code>window.UliABB</code>), доступны расширенные JSON-RPC методы:</p>
             <ul>
               <li><code>abb.getStatus</code>, <code>abb.getLogs</code>, <code>abb.clearLogs</code>, <code>abb.setFilterRule</code> (<code>{rule}</code>), <code>abb.getDevices</code>, <code>abb.selectDevice</code>.</li>
               <li><code>abb.subscribeLogs</code> / <code>abb.unsubscribeLogs</code> — включает push-уведомления <code>{"jsonrpc":"2.0","method":"abb.didLog","params":{...}}</code> (или подключитесь с query-параметром <code>?abbLogs=1</code>).</li>
             </ul>
-<pre><code>const ws = new WebSocket('ws://127.0.0.1:20111/scratch/ble?abbLogs=1');
+<pre><code>const ws = new WebSocket('ws://127.0.0.1:20112/abb/ble?abbLogs=1');
 ws.addEventListener('message', (event) => {
   const msg = JSON.parse(event.data);
   if (msg.method === 'abb.didLog') {
@@ -281,18 +277,18 @@ ws.addEventListener('open', () => {
         <div data-lang-block="en">
           <section id="overview">
             <h2>1. What is Uli ABB?</h2>
-            <p>Standard Scratch Link blindly connects to the nearest peripheral, lacks device filtering, and hides raw protocol traffic. <strong>Uli ABB</strong> (introduced in <strong>v1.11.0</strong>) solves this directly inside UliBlock:</p>
+            <p><strong>Uli ABB (Advanced Bluetooth Bridge)</strong> is a <strong>standalone</strong> Bluetooth component (BLE and Classic RFCOMM) for custom and hardware extensions in UliBlock. It does <strong>not replace Scratch Link</strong> and does not interfere with standard Scratch hardware extensions (which continue using Scratch Link on port <code>20111</code>).</p>
             <ul>
-              <li><strong>Manual device selection:</strong> inspect all discovered peripherals (name, address/ID, RSSI, Service UUIDs, filter match reason) and choose the exact robot to connect to.</li>
+              <li><strong>Compact connection dialog (Web Serial style):</strong> whenever any extension invokes Uli ABB, only a clean Bluetooth device-picker popup appears (device name, address, RSSI, Service UUIDs, Refresh / Cancel / Connect) — without logs or settings tabs.</li>
+              <li><strong>Separate Debugger &amp; Settings window:</strong> open the full Uli ABB window with filter rules and live logs only when needed via <strong>Settings → Uli ABB (Bluetooth Bridge)</strong>, Desktop Settings, or <code>window.UliABB.openWindow()</code>.</li>
               <li><strong>Rule-based device filtering:</strong> keep only matching robots (e.g. <code>ROBOT_XXXX</code>).</li>
               <li><strong>Live protocol logging &amp; extension delivery:</strong> capture BLE/BT events and RX/TX hex/ASCII payloads, export logs, or stream them directly into your extension.</li>
             </ul>
-            <p>Open Uli ABB from <strong>Settings → Uli ABB (Bluetooth Bridge)</strong>, via the <strong>Uli ABB</strong> button in the hardware connection modal, or from Desktop Settings.</p>
           </section>
 
           <section id="platforms">
             <h2>2. Out-of-the-Box Windows &amp; Linux Support</h2>
-            <p>Uli ABB listens on <code>ws://127.0.0.1:20111</code> (<code>/scratch/ble</code> and <code>/scratch/bt</code>) and automatically yields if an external Scratch Link service is already running.</p>
+            <p>Uli ABB listens on its own dedicated WebSocket server at <code>ws://127.0.0.1:20112</code> (<code>/abb/ble</code> and <code>/abb/bt</code>, plus <code>/scratch/ble</code> and <code>/scratch/bt</code> on port <code>20112</code>), leaving standard Scratch Link port <code>20111</code> untouched.</p>
             <ul>
               <li><strong>Windows 10 / 11:</strong> native PowerShell 5.1 + WinRT (<code>BluetoothLEAdvertisementWatcher</code>, <code>GattDeviceService</code>, <code>RfcommDeviceService</code>, <code>StreamSocket</code>) — zero external drivers or installs.</li>
               <li><strong>Linux:</strong> BlueZ D-Bus (<code>python3</code> + <code>PyGObject</code> or <code>gdbus</code> fallback + <code>AF_BLUETOOTH</code> RFCOMM).</li>
@@ -302,9 +298,9 @@ ws.addEventListener('open', () => {
           <section id="modes">
             <h2>3. Selection Modes</h2>
             <ul>
-              <li><code>picker</code> (default): opens the Uli ABB window on scan and waits until you click <strong>Connect</strong> on a specific device (immune to the 15-second Scratch VM discover timeout).</li>
-              <li><code>list</code>: forwards matching devices to Scratch's modal list while disabling automatic connection to <code>peripheralArray[0]</code>.</li>
-              <li><code>auto</code>: classic Scratch Link auto-connect behavior, with Uli ABB filtering and logging active.</li>
+              <li><code>picker</code> (default): opens the compact Uli ABB connection picker popup when an extension scans (<code>discover</code> or <code>window.UliABB.requestDevice()</code>) and forwards the device only after the user clicks <strong>Connect</strong>.</li>
+              <li><code>list</code>: forwards matching devices directly to the client extension over WebSocket (<code>didDiscoverPeripheral</code>).</li>
+              <li><code>auto</code>: automatically selects the first matching device, with Uli ABB filtering and logging active.</li>
             </ul>
           </section>
 
@@ -329,12 +325,13 @@ ws.addEventListener('open', () => {
 
           <section id="logs">
             <h2>5. Live Logs &amp; RX/TX Packets</h2>
-            <p>Uli ABB keeps a 1,000-entry ring buffer with <code>byteLength</code>, 48-byte <code>hex</code>, and <code>ascii</code> previews for every GATT/RFCOMM packet. Use the <strong>Live Logs</strong> tab to filter, search, copy, or export to <code>.json</code> / <code>.txt</code>.</p>
+            <p>Uli ABB keeps a 1,000-entry ring buffer with <code>byteLength</code>, 48-byte <code>hex</code>, and <code>ascii</code> previews for every GATT/RFCOMM packet. Open the debugger window and switch to <strong>Live Logs</strong> to filter, search, copy, or export to <code>.json</code> / <code>.txt</code>.</p>
           </section>
 
           <section id="api-window">
             <h2>6. Extension API: <code>window.UliABB</code></h2>
 <pre><code>if (typeof window !== 'undefined' && window.UliABB) {
+  const device = await window.UliABB.requestDevice({ mode: 'ble', acceptAllDevices: true });
   await window.UliABB.setFilterRule('ROBOT_XXXX');
   const { logs } = await window.UliABB.getLogs({ limit: 100 });
   const unsubscribe = window.UliABB.onLog((entry) => {
@@ -347,7 +344,7 @@ ws.addEventListener('open', () => {
 
           <section id="api-rpc">
             <h2>7. WebSocket JSON-RPC 2.0 (<code>abb.*</code>)</h2>
-            <p>Clients connecting directly to <code>ws://127.0.0.1:20111/scratch/ble?abbLogs=1</code> can call <code>abb.getStatus</code>, <code>abb.getLogs</code>, <code>abb.clearLogs</code>, <code>abb.subscribeLogs</code> (emits <code>abb.didLog</code>), <code>abb.unsubscribeLogs</code>, <code>abb.setFilterRule</code>, <code>abb.getDevices</code>, and <code>abb.selectDevice</code>.</p>
+            <p>Clients connecting directly to <code>ws://127.0.0.1:20112/abb/ble?abbLogs=1</code> (or <code>/abb/bt</code>) can call <code>abb.getStatus</code>, <code>abb.getLogs</code>, <code>abb.clearLogs</code>, <code>abb.subscribeLogs</code> (emits <code>abb.didLog</code>), <code>abb.unsubscribeLogs</code>, <code>abb.setFilterRule</code>, <code>abb.getDevices</code>, and <code>abb.selectDevice</code>.</p>
           </section>
         </div>
       </div>

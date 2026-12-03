@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      :root {
+        --bg: #f6faf6;
+        --surface: #ffffff;
+        --surface-hover: #eef8ee;
+        --surface-selected: #e2f5e4;
+        --border: rgba(0, 0, 0, 0.14);
+        --text: #182218;
+        --muted: #5a6a5a;
+        --accent: #22a630;
+        --accent-hover: #1b8b27;
+        --btn-bg: #e9eee9;
+        --btn-hover: #dce4dc;
+        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        color: var(--text);
+        background-color: var(--bg);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121712;
+          --surface: #1b221b;
+          --surface-hover: #222e22;
+          --surface-selected: #1b381f;
+          --border: rgba(255, 255, 255, 0.14);
+          --text: #eef4ee;
+          --muted: #9eb09e;
+          --btn-bg: #262e26;
+          --btn-hover: #303a30;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 16px 18px;
+        gap: 12px;
+      }
+
+      .header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .title {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .subtitle {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .filter-note {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .device-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 2px;
+      }
+
+      .device-item {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+        transition: background-color 0.12s ease, border-color 0.12s ease;
+      }
+
+      .device-item:hover {
+        background: var(--surface-hover);
+      }
+
+      .device-item.selected {
+        background: var(--surface-selected);
+        border-color: var(--accent);
+      }
+
+      .device-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        background: rgba(34, 166, 48, 0.14);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+
+      .device-info {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .device-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .device-meta {
+        font-size: 11.5px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .device-rssi {
+        font-size: 11.5px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        flex-shrink: 0;
+      }
+
+      .empty-state {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px 16px;
+        border: 1.5px dashed var(--border);
+        border-radius: 10px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+        gap: 6px;
+      }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 4px;
+      }
+
+      .footer-right {
+        display: flex;
+        gap: 8px;
+      }
+
+      .btn {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--btn-bg);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--btn-hover);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+
+      .btn:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1 class="title" id="title"></h1>
+      <p class="subtitle" id="subtitle"></p>
+      <p class="filter-note" id="filter-note" hidden></p>
+    </div>
+
+    <div class="device-list" id="device-list" role="listbox"></div>
+
+    <div class="footer">
+      <button type="button" class="btn" id="rescan-btn"></button>
+      <div class="footer-right">
+        <button type="button" class="btn" id="cancel-btn"></button>
+        <button type="button" class="btn btn-primary" id="connect-btn" disabled></button>
+      </div>
+    </div>
+
+    <script>
+      const {locale, mode, config: initialConfig, devices: initialDevices} = ABBPickerPreload.init();
+      const isRu = String(locale || '').toLowerCase().startsWith('ru');
+      document.documentElement.lang = locale || 'en';
+
+      const titleEl = document.getElementById('title');
+      const subtitleEl = document.getElementById('subtitle');
+      const filterNoteEl = document.getElementById('filter-note');
+      const listEl = document.getElementById('device-list');
+      const rescanBtn = document.getElementById('rescan-btn');
+      const cancelBtn = document.getElementById('cancel-btn');
+      const connectBtn = document.getElementById('connect-btn');
+
+      titleEl.textContent = isRu ? 'Подключение Bluetooth-устройства' : 'Connect Bluetooth Device';
+      subtitleEl.textContent = isRu ?
+        'Выберите устройство для подключения через Uli ABB.' :
+        'Select a Bluetooth device to connect via Uli ABB.';
+      rescanBtn.textContent = isRu ? 'Обновить' : 'Rescan';
+      cancelBtn.textContent = isRu ? 'Отмена' : 'Cancel';
+      connectBtn.textContent = isRu ? 'Подключить' : 'Connect';
+
+      let devices = Array.isArray(initialDevices) ? initialDevices : [];
+      let config = initialConfig || {};
+      let selectedPeripheralId = devices[0] ? devices[0].peripheralId : '';
+
+      const updateFilterNote = () => {
+        if (config && config.filterRule) {
+          filterNoteEl.hidden = false;
+          filterNoteEl.textContent = isRu
+            ? `Фильтр: ${config.filterRule}`
+            : `Filter: ${config.filterRule}`;
+        } else {
+          filterNoteEl.hidden = true;
+          filterNoteEl.textContent = '';
+        }
+      };
+
+      const formatMeta = (dev) => {
+        const parts = [];
+        if (dev.address) {
+          parts.push(dev.address);
+        } else if (dev.peripheralId) {
+          parts.push(dev.peripheralId);
+        }
+        if (Array.isArray(dev.serviceUuids) && dev.serviceUuids.length > 0) {
+          parts.push(dev.serviceUuids.slice(0, 2).join(', '));
+        }
+        return parts.join(' · ') || (mode === 'bt' ? 'Bluetooth Classic' : 'Bluetooth LE');
+      };
+
+      const render = () => {
+        updateFilterNote();
+        if (!devices.some((d) => d.peripheralId === selectedPeripheralId)) {
+          selectedPeripheralId = devices[0] ? devices[0].peripheralId : '';
+        }
+
+        listEl.innerHTML = '';
+        connectBtn.disabled = !selectedPeripheralId;
+
+        if (devices.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          const strong = document.createElement('strong');
+          strong.textContent = isRu ? 'Поиск Bluetooth-устройств...' : 'Scanning for Bluetooth devices...';
+          const hint = document.createElement('span');
+          hint.textContent = isRu ?
+            'Включите устройство поблизости — оно появится в этом списке автоматически.' :
+            'Turn on a nearby device and it will appear in this list automatically.';
+          empty.appendChild(strong);
+          empty.appendChild(hint);
+          listEl.appendChild(empty);
+          return;
+        }
+
+        for (const dev of devices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'device-item' + (dev.peripheralId === selectedPeripheralId ? ' selected' : '');
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', dev.peripheralId === selectedPeripheralId ? 'true' : 'false');
+
+          const icon = document.createElement('div');
+          icon.className = 'device-icon';
+          icon.textContent = (dev.transport || mode || 'ble').toUpperCase();
+
+          const info = document.createElement('div');
+          info.className = 'device-info';
+
+          const name = document.createElement('div');
+          name.className = 'device-name';
+          name.textContent = dev.name || dev.address || dev.peripheralId;
+
+          const meta = document.createElement('div');
+          meta.className = 'device-meta';
+          meta.textContent = formatMeta(dev);
+
+          info.appendChild(name);
+          info.appendChild(meta);
+
+          const rssi = document.createElement('div');
+          rssi.className = 'device-rssi';
+          rssi.textContent = typeof dev.rssi === 'number' ? `${dev.rssi} dBm` : '';
+
+          btn.appendChild(icon);
+          btn.appendChild(info);
+          btn.appendChild(rssi);
+
+          btn.addEventListener('click', () => {
+            selectedPeripheralId = dev.peripheralId;
+            render();
+          });
+          btn.addEventListener('dblclick', () => {
+            ABBPickerPreload.select(dev.peripheralId);
+          });
+
+          listEl.appendChild(btn);
+        }
+      };
+
+      connectBtn.addEventListener('click', () => {
+        if (selectedPeripheralId) {
+          ABBPickerPreload.select(selectedPeripheralId);
+        }
+      });
+
+      rescanBtn.addEventListener('click', () => {
+        ABBPickerPreload.rescan();
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        ABBPickerPreload.cancel();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          ABBPickerPreload.cancel();
+        } else if (e.key === 'Enter' && selectedPeripheralId) {
+          ABBPickerPreload.select(selectedPeripheralId);
+        }
+      });
+
+      ABBPickerPreload.onDevicesUpdated((payload) => {
+        if (payload && Array.isArray(payload.devices)) {
+          devices = payload.devices;
+        }
+        if (payload && payload.config) {
+          config = payload.config;
+        }
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

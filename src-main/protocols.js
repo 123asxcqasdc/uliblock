@@ -81,6 +81,10 @@ const FILE_SCHEMES = {
     root: path.resolve(__dirname, '../src-renderer/serial-port-picker'),
     csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
   },
+  'tw-abb-picker': {
+    root: path.resolve(__dirname, '../src-renderer/abb-picker'),
+    csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"
+  },
   'tw-abb': {
     root: path.resolve(__dirname, '../src-renderer/abb'),
     csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"

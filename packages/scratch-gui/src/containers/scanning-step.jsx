@@ -10,17 +10,12 @@ class ScanningStep extends React.Component {
         bindAll(this, [
             'handlePeripheralListUpdate',
             'handlePeripheralScanTimeout',
-            'handlePickerCancelled',
-            'handleOpenABB',
             'handleRefresh'
         ]);
         this.state = {
             scanning: true,
-            peripheralList: [],
-            abbPickerActive: false
+            peripheralList: []
         };
-        this._unsubAbbStatus = null;
-        this._unsubAbbCancel = null;
     }
     componentDidMount () {
         this.props.vm.scanForPeripheral(this.props.extensionId);
@@ -28,27 +23,6 @@ class ScanningStep extends React.Component {
             'PERIPHERAL_LIST_UPDATE', this.handlePeripheralListUpdate);
         this.props.vm.on(
             'PERIPHERAL_SCAN_TIMEOUT', this.handlePeripheralScanTimeout);
-
-        if (typeof window !== 'undefined' && window.UliABB) {
-            if (window.UliABB.getConfig) {
-                window.UliABB.getConfig()
-                    .then(cfg => this.setState({
-                        abbPickerActive: Boolean(cfg && cfg.enabled && cfg.selectionMode === 'picker')
-                    }))
-                    .catch(() => {});
-            }
-            if (window.UliABB.onStatusChanged) {
-                this._unsubAbbStatus = window.UliABB.onStatusChanged(status => {
-                    const cfg = status && status.config;
-                    this.setState({
-                        abbPickerActive: Boolean(cfg && cfg.enabled && cfg.selectionMode === 'picker')
-                    });
-                });
-            }
-            if (window.UliABB.onPickerCancelled) {
-                this._unsubAbbCancel = window.UliABB.onPickerCancelled(this.handlePickerCancelled);
-            }
-        }
     }
     componentWillUnmount () {
         // @todo: stop the peripheral scan here
@@ -56,30 +30,8 @@ class ScanningStep extends React.Component {
             'PERIPHERAL_LIST_UPDATE', this.handlePeripheralListUpdate);
         this.props.vm.removeListener(
             'PERIPHERAL_SCAN_TIMEOUT', this.handlePeripheralScanTimeout);
-        if (this._unsubAbbStatus) {
-            this._unsubAbbStatus();
-            this._unsubAbbStatus = null;
-        }
-        if (this._unsubAbbCancel) {
-            this._unsubAbbCancel();
-            this._unsubAbbCancel = null;
-        }
-    }
-    handlePickerCancelled () {
-        this.setState({
-            scanning: false,
-            peripheralList: []
-        });
-    }
-    handleOpenABB () {
-        if (typeof window !== 'undefined' && window.UliABB && window.UliABB.openWindow) {
-            window.UliABB.openWindow({focusTab: 'devices'});
-        }
     }
     handlePeripheralScanTimeout () {
-        if (this.state.abbPickerActive) {
-            return;
-        }
         this.setState({
             scanning: false,
             peripheralList: []
@@ -109,11 +61,6 @@ class ScanningStep extends React.Component {
                 title={this.props.extensionId}
                 onConnected={this.props.onConnected}
                 onConnecting={this.props.onConnecting}
-                onOpenABB={
-                    typeof window !== 'undefined' && window.UliABB && window.UliABB.openWindow ?
-                        this.handleOpenABB :
-                        null
-                }
                 onRefresh={this.handleRefresh}
                 onUpdatePeripheral={this.props.onUpdatePeripheral}
             />
