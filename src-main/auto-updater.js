@@ -405,12 +405,78 @@ const startSelfUpdate = async ({version, tag, onStatus, onProgress}) => {
 /**
  * @type {{
  *   status: 'downloading' | 'ready' | 'launched' | 'error',
+ *   version: string,
+ *   tag: string,
+ *   statusText: string,
+ *   percent: number | null,
+ *   received: number,
+ *   total: number,
+ *   errorMessage: string | null,
  *   promise: Promise<any>,
  *   prepared: any,
  *   error: Error | null
  * } | null}
  */
 let deferredUpdateState = null;
+
+/** @type {Set<(snapshot: any) => void>} */
+const deferredUpdateListeners = new Set();
+
+const getDeferredUpdateSnapshot = () => {
+  if (!deferredUpdateState) {
+    return {
+      active: false,
+      status: 'idle',
+      version: '',
+      tag: '',
+      statusText: '',
+      percent: null,
+      received: 0,
+      total: 0,
+      error: null
+    };
+  }
+  return {
+    active: true,
+    status: deferredUpdateState.status,
+    version: deferredUpdateState.version,
+    tag: deferredUpdateState.tag,
+    statusText: deferredUpdateState.statusText,
+    percent: deferredUpdateState.percent,
+    received: deferredUpdateState.received,
+    total: deferredUpdateState.total,
+    error: deferredUpdateState.errorMessage
+  };
+};
+
+const emitDeferredUpdateSnapshot = () => {
+  const snapshot = getDeferredUpdateSnapshot();
+  for (const listener of deferredUpdateListeners) {
+    try {
+      listener(snapshot);
+    } catch (_e) {
+      // ignore
+    }
+  }
+};
+
+const onDeferredUpdateProgress = (listener) => {
+  if (typeof listener !== 'function') {
+    return () => {};
+  }
+  deferredUpdateListeners.add(listener);
+  return () => {
+    deferredUpdateListeners.delete(listener);
+  };
+};
+
+const dismissDeferredUpdateError = () => {
+  if (deferredUpdateState && deferredUpdateState.status === 'error') {
+    deferredUpdateState = null;
+    emitDeferredUpdateSnapshot();
+  }
+  return getDeferredUpdateSnapshot();
+};
 
 /**
  * Downloads the installer in the background and marks it to launch once all
@@ -421,30 +487,78 @@ const scheduleUpdateAfterWork = ({version, tag, onStatus, onProgress}) => {
     return deferredUpdateState.promise;
   }
 
+  const cleanVersion = String(version || '').replace(/^v/i, '');
+  const releaseTag = tag || (cleanVersion ? `v${cleanVersion}` : '');
   const state = {
     status: 'downloading',
+    version: cleanVersion,
+    tag: releaseTag,
+    statusText: isRuLocale() ? 'Подготовка загрузки обновления...' : 'Preparing update download...',
+    percent: 0,
+    received: 0,
+    total: 0,
+    errorMessage: null,
     promise: null,
     prepared: null,
     error: null
   };
   deferredUpdateState = state;
+  emitDeferredUpdateSnapshot();
 
-  state.promise = prepareSelfUpdate({version, tag, onStatus, onProgress})
+  let lastEmitAt = 0;
+  let lastPercent = 0;
+
+  state.promise = prepareSelfUpdate({
+    version,
+    tag,
+    onStatus: (msg) => {
+      state.statusText = msg;
+      emitDeferredUpdateSnapshot();
+      if (onStatus) {
+        onStatus(msg);
+      }
+    },
+    onProgress: (progress) => {
+      const nextPercent = typeof progress.percent === 'number' ? progress.percent : null;
+      state.received = Number(progress.received) || 0;
+      state.total = Number(progress.total) || 0;
+      state.percent = nextPercent;
+
+      const now = Date.now();
+      const percentChanged = nextPercent !== null && nextPercent !== lastPercent;
+      if (percentChanged || now - lastEmitAt >= 120) {
+        lastEmitAt = now;
+        if (nextPercent !== null) {
+          lastPercent = nextPercent;
+        }
+        emitDeferredUpdateSnapshot();
+      }
+      if (onProgress) {
+        onProgress(progress);
+      }
+    }
+  })
     .then((prepared) => {
       state.prepared = prepared;
       if (state.status !== 'launched') {
         state.status = 'ready';
       }
+      state.percent = 100;
+      const readyText = isRuLocale() ?
+        'Установщик скачан! Установка запустится после закрытия всех окон UliBlock.' :
+        'Installer downloaded! Installation will start once all UliBlock windows are closed.';
+      state.statusText = readyText;
+      emitDeferredUpdateSnapshot();
       if (onStatus) {
-        onStatus(isRuLocale() ?
-          'Установщик скачан! Установка запустится после закрытия всех окон UliBlock.' :
-          'Installer downloaded! Installation will start once all UliBlock windows are closed.');
+        onStatus(readyText);
       }
       return prepared;
     })
     .catch((err) => {
       state.error = err;
       state.status = 'error';
+      state.errorMessage = err && err.message ? err.message : String(err);
+      emitDeferredUpdateSnapshot();
       throw err;
     });
 
@@ -473,6 +587,7 @@ const launchDeferredUpdateBeforeQuit = async () => {
   }
   if (deferredUpdateState.status === 'ready' && deferredUpdateState.prepared) {
     deferredUpdateState.status = 'launched';
+    emitDeferredUpdateSnapshot();
     launchPreparedUpdate(deferredUpdateState.prepared, {relaunch: false});
     return true;
   }
@@ -487,5 +602,8 @@ module.exports = {
   scheduleUpdateAfterWork,
   hasPendingDeferredUpdate,
   getDeferredUpdatePreparedSync,
-  launchDeferredUpdateBeforeQuit
+  launchDeferredUpdateBeforeQuit,
+  getDeferredUpdateSnapshot,
+  onDeferredUpdateProgress,
+  dismissDeferredUpdateError
 };

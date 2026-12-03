@@ -19,6 +19,13 @@ contextBridge.exposeInMainWorld('EditorPreload', {
   openAbout: () => ipcRenderer.invoke('open-about'),
   openDevTools: () => ipcRenderer.invoke('open-devtools'),
   openABB: (options) => ipcRenderer.invoke('abb:open-window', options),
+  getDeferredUpdateState: () => ipcRenderer.invoke('update:get-deferred-state'),
+  dismissDeferredUpdateError: () => ipcRenderer.invoke('update:dismiss-deferred-error'),
+  onDeferredUpdateProgress: (callback) => {
+    const listener = (_event, snapshot) => callback(snapshot);
+    ipcRenderer.on('update:deferred-progress', listener);
+    return () => ipcRenderer.removeListener('update:deferred-progress', listener);
+  },
   ulilock: {
     decrypt: (params) => ipcRenderer.invoke('ulilock:decrypt', params),
     encryptAndSave: (params) => ipcRenderer.invoke('ulilock:encrypt-and-save', params)

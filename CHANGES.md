@@ -193,6 +193,12 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.2 — Фоновое скачивание обновления и индикатор прогресса в редакторе
+
+- **Мгновенное закрытие окна обновления и прогресс в меню-баре (`src-main/auto-updater.js`, `src-main/windows/{update,project-running-window}.js`, `src-preload/editor.js`, `packages/scratch-gui/src/components/menu-bar/{menu-bar.jsx,uli-deferred-update-status.{jsx,css}}`)**:
+  - При нажатии «Обновить после работы» (`Update after work`) окно обновления сразу закрывается, а загрузка установщика продолжается в главном процессе.
+  - Актуальное состояние и прогресс скачивания (процент, объём, готовность к установке или ошибка) синхронизируются по IPC и отображаются во всех открытых окнах редактора (включая вновь открытые) в верхней панели меню рядом с кнопкой «Сохранить».
+
 ## v1.12.1 — Исправление отступов кнопок в окне Ресурс-оптимизатора
 
 - **Верстка Ресурс-оптимизатора (`packages/scratch-gui/src/components/uli-resource-optimizer/resource-optimizer-modal.{css,jsx}`)**:
