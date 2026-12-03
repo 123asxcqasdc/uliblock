@@ -26,6 +26,25 @@ const getBlockHeightWidthSafe = block => {
     return {width: 0, height: 0};
 };
 
+const isExtensionHatInRuntime = (runtime, opcode) => {
+    if (!runtime || !Array.isArray(runtime._blockInfo) || !opcode) return false;
+    const opStr = String(opcode);
+    const sep = opStr.indexOf('_');
+    if (sep <= 0) return false;
+    const extId = opStr.slice(0, sep);
+    for (const cat of runtime._blockInfo) {
+        if (!cat || cat.id !== extId || !Array.isArray(cat.blocks)) continue;
+        for (const entry of cat.blocks) {
+            if (!entry || !entry.info) continue;
+            const fullOp = (entry.json && entry.json.type) || `${extId}_${entry.info.opcode}`;
+            if (fullOp !== opStr) continue;
+            const bt = String(entry.info.blockType || '').toLowerCase();
+            if (bt === 'hat' || bt === 'event') return true;
+        }
+    }
+    return false;
+};
+
 const isVmHatBlock = (runtime, vmBlock) => {
     if (!vmBlock) return false;
     if (runtime && typeof runtime.getIsHat === 'function' && runtime.getIsHat(vmBlock.opcode)) {
@@ -34,16 +53,25 @@ const isVmHatBlock = (runtime, vmBlock) => {
     if (vmBlock.opcode === 'procedures_definition') {
         return true;
     }
+    if (isExtensionHatInRuntime(runtime, vmBlock.opcode)) {
+        return true;
+    }
     return false;
 };
 
 const isBlocklyHatBlock = (runtime, block) => {
     if (!block) return false;
     const opcode = block.type;
+    if (opcode === 'procedures_prototype') {
+        return false;
+    }
     if (runtime && typeof runtime.getIsHat === 'function' && runtime.getIsHat(opcode)) {
         return true;
     }
     if (opcode === 'procedures_definition') {
+        return true;
+    }
+    if (isExtensionHatInRuntime(runtime, opcode)) {
         return true;
     }
     return (
@@ -92,6 +120,96 @@ const getCalledProcCodesInTargetVm = (target, excludedTopIds) => {
     return called;
 };
 
+const getVmBlockSafe = (blocksContainer, blockId) => {
+    if (!blocksContainer || !blockId) return null;
+    if (typeof blocksContainer.getBlock === 'function') {
+        return blocksContainer.getBlock(blockId);
+    }
+    return blocksContainer._blocks ? blocksContainer._blocks[blockId] || null : null;
+};
+
+const inspectTargetCodeCleanup = (target, runtime, {workspace = null} = {}) => {
+    const res = {
+        totalScripts: 0,
+        hatlessIds: [],
+        emptyHatIds: [],
+        unusedLocalVarIds: [],
+        unusedLocalListIds: []
+    };
+    if (!target || !target.blocks) return res;
+
+    const blocksObj = target.blocks._blocks || {};
+    const scriptIds = typeof target.blocks.getScripts === 'function' ?
+        target.blocks.getScripts() :
+        Object.keys(blocksObj).filter(id => blocksObj[id] && blocksObj[id].topLevel && !blocksObj[id].shadow);
+
+    res.totalScripts = scriptIds.length;
+
+    const isHatId = id => {
+        const b = getVmBlockSafe(target.blocks, id);
+        if (!b || b.shadow) return true;
+        if (isVmHatBlock(runtime, b)) return true;
+        if (workspace && typeof workspace.getBlockById === 'function') {
+            const wb = workspace.getBlockById(id);
+            if (wb && !isBlockDisposed(wb) && isBlocklyHatBlock(runtime, wb)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const hatlessSet = new Set();
+    for (const id of scriptIds) {
+        const b = getVmBlockSafe(target.blocks, id);
+        if (!b || b.shadow) continue;
+        if (!isHatId(id)) {
+            hatlessSet.add(id);
+            res.hatlessIds.push(id);
+        }
+    }
+
+    const calledProcCodes = getCalledProcCodesInTargetVm(target, hatlessSet);
+
+    for (const id of scriptIds) {
+        const b = getVmBlockSafe(target.blocks, id);
+        if (!b || b.shadow || hatlessSet.has(id)) continue;
+        const nextBlock = b.next ? getVmBlockSafe(target.blocks, b.next) : null;
+        if (!nextBlock) {
+            if (b.opcode === 'procedures_definition') {
+                const customInput = b.inputs && b.inputs.custom_block;
+                const proto = customInput && customInput.block ?
+                    getVmBlockSafe(target.blocks, customInput.block) :
+                    null;
+                const procCode = proto && proto.mutation ? proto.mutation.proccode : null;
+                if (!procCode || !calledProcCodes.has(procCode)) {
+                    res.emptyHatIds.push(id);
+                }
+            } else {
+                res.emptyHatIds.push(id);
+            }
+        }
+    }
+
+    const allRefs = typeof target.blocks.getAllVariableAndListReferences === 'function' ?
+        target.blocks.getAllVariableAndListReferences() :
+        {};
+    const variables = target.variables || {};
+    for (const varId of Object.keys(variables)) {
+        const v = variables[varId];
+        if (!v || !v.isLocal) continue;
+        const refs = allRefs[varId];
+        if (!refs || refs.length === 0) {
+            if (v.type === 'list') {
+                res.unusedLocalListIds.push(varId);
+            } else {
+                res.unusedLocalVarIds.push(varId);
+            }
+        }
+    }
+
+    return res;
+};
+
 const scanProjectCleanupStats = vm => {
     const stats = {
         targetCount: 0,
@@ -108,58 +226,19 @@ const scanProjectCleanupStats = vm => {
     const targets = runtime.targets.filter(t => t && t.isOriginal);
     stats.targetCount = targets.length;
 
+    const activeTargetId = vm.editingTarget ? vm.editingTarget.id : null;
+    const activeWorkspace = AddonHooks.blocklyWorkspace || null;
+
     for (const target of targets) {
         if (!target.blocks) continue;
-        const scriptIds = typeof target.blocks.getScripts === 'function' ? target.blocks.getScripts() : [];
-        stats.totalScripts += scriptIds.length;
-
-        const hatlessIds = new Set();
-        for (const id of scriptIds) {
-            const b = target.blocks.getBlock(id);
-            if (!b) continue;
-            if (!isVmHatBlock(runtime, b)) {
-                hatlessIds.add(id);
-                stats.hatlessScripts++;
-            }
-        }
-
-        const calledProcCodes = getCalledProcCodesInTargetVm(target, hatlessIds);
-
-        for (const id of scriptIds) {
-            const b = target.blocks.getBlock(id);
-            if (!b || !isVmHatBlock(runtime, b)) continue;
-            if (b.next === null) {
-                if (b.opcode === 'procedures_definition') {
-                    const customInput = b.inputs && b.inputs.custom_block;
-                    const proto = customInput && customInput.block ?
-                        target.blocks.getBlock(customInput.block) :
-                        null;
-                    const procCode = proto && proto.mutation ? proto.mutation.proccode : null;
-                    if (!procCode || !calledProcCodes.has(procCode)) {
-                        stats.emptyHats++;
-                    }
-                } else {
-                    stats.emptyHats++;
-                }
-            }
-        }
-
-        const allRefs = typeof target.blocks.getAllVariableAndListReferences === 'function' ?
-            target.blocks.getAllVariableAndListReferences() :
-            {};
-        const variables = target.variables || {};
-        for (const varId of Object.keys(variables)) {
-            const v = variables[varId];
-            if (!v || !v.isLocal) continue;
-            const refs = allRefs[varId];
-            if (!refs || refs.length === 0) {
-                if (v.type === 'list') {
-                    stats.unusedLocalLists++;
-                } else {
-                    stats.unusedLocalVars++;
-                }
-            }
-        }
+        const inspected = inspectTargetCodeCleanup(target, runtime, {
+            workspace: target.id === activeTargetId ? activeWorkspace : null
+        });
+        stats.totalScripts += inspected.totalScripts;
+        stats.hatlessScripts += inspected.hatlessIds.length;
+        stats.emptyHats += inspected.emptyHatIds.length;
+        stats.unusedLocalVars += inspected.unusedLocalVarIds.length;
+        stats.unusedLocalLists += inspected.unusedLocalListIds.length;
     }
 
     return stats;
@@ -594,6 +673,141 @@ const flushBlocklyEvents = ScratchBlocks => {
     }
 };
 
+const waitForBlocklyWorkspace = async (ScratchBlocks, timeoutMs = 1500) => {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+        const ws = AddonHooks.blocklyWorkspace ||
+            (ScratchBlocks && ScratchBlocks.getMainWorkspace && ScratchBlocks.getMainWorkspace());
+        if (ws && !ws.isDisposed) {
+            await nextFrame();
+            await nextTick(20);
+            return ws;
+        }
+        await nextTick(30);
+    }
+    return AddonHooks.blocklyWorkspace ||
+        (ScratchBlocks && ScratchBlocks.getMainWorkspace && ScratchBlocks.getMainWorkspace()) ||
+        null;
+};
+
+const switchEditingTargetAndWait = async (vm, targetId) => {
+    if (!vm || !targetId) return;
+    if (vm.editingTarget && vm.editingTarget.id === targetId) return;
+
+    let resolved = false;
+    let onWsUpdate = null;
+    const wsPromise = new Promise(resolve => {
+        onWsUpdate = () => {
+            if (!resolved) {
+                resolved = true;
+                resolve();
+            }
+        };
+        if (typeof vm.addListener === 'function') {
+            vm.addListener('workspaceUpdate', onWsUpdate);
+        } else if (typeof vm.on === 'function') {
+            vm.on('workspaceUpdate', onWsUpdate);
+        } else {
+            resolved = true;
+            resolve();
+        }
+        setTimeout(() => {
+            if (!resolved) {
+                resolved = true;
+                resolve();
+            }
+        }, 120);
+    });
+
+    vm.setEditingTarget(targetId);
+    await wsPromise;
+    if (onWsUpdate) {
+        if (typeof vm.removeListener === 'function') {
+            vm.removeListener('workspaceUpdate', onWsUpdate);
+        } else if (typeof vm.off === 'function') {
+            vm.off('workspaceUpdate', onWsUpdate);
+        }
+    }
+    await nextFrame();
+    await nextTick(15);
+};
+
+const deleteVmBlockTreeSafe = (target, blockId) => {
+    if (!target || !target.blocks || !blockId) return false;
+    const exists = getVmBlockSafe(target.blocks, blockId);
+    if (!exists) return false;
+    if (typeof target.blocks.deleteBlock === 'function') {
+        target.blocks.deleteBlock(blockId);
+        return true;
+    }
+    if (target.blocks._blocks && target.blocks._blocks[blockId]) {
+        delete target.blocks._blocks[blockId];
+        return true;
+    }
+    return false;
+};
+
+const cleanTargetVmLeftovers = (target, runtime, workspace, cleanupOpts) => {
+    const extra = {
+        hatlessRemoved: 0,
+        emptyHatsRemoved: 0,
+        varsRemoved: 0,
+        listsRemoved: 0
+    };
+    if (!target || !target.blocks) return extra;
+
+    const inspected = inspectTargetCodeCleanup(target, runtime, {workspace});
+
+    if (cleanupOpts.removeHatless) {
+        for (const id of inspected.hatlessIds) {
+            if (deleteVmBlockTreeSafe(target, id)) {
+                extra.hatlessRemoved++;
+            }
+        }
+    }
+
+    if (cleanupOpts.removeEmptyHats) {
+        for (const id of inspected.emptyHatIds) {
+            if (deleteVmBlockTreeSafe(target, id)) {
+                extra.emptyHatsRemoved++;
+            }
+        }
+    }
+
+    // Also remove any orphaned procedures_prototype blocks detached from parent
+    const blocksObj = target.blocks._blocks || {};
+    for (const id of Object.keys(blocksObj)) {
+        const b = blocksObj[id];
+        if (b && b.opcode === 'procedures_prototype' && !b.parent) {
+            deleteVmBlockTreeSafe(target, id);
+        }
+    }
+
+    if (cleanupOpts.removeUnusedLocals) {
+        const recheck = inspectTargetCodeCleanup(target, runtime, {workspace});
+        for (const varId of recheck.unusedLocalVarIds) {
+            if (typeof target.deleteVariable === 'function') {
+                target.deleteVariable(varId);
+                extra.varsRemoved++;
+            } else if (target.variables && target.variables[varId]) {
+                delete target.variables[varId];
+                extra.varsRemoved++;
+            }
+        }
+        for (const listId of recheck.unusedLocalListIds) {
+            if (typeof target.deleteVariable === 'function') {
+                target.deleteVariable(listId);
+                extra.listsRemoved++;
+            } else if (target.variables && target.variables[listId]) {
+                delete target.variables[listId];
+                extra.listsRemoved++;
+            }
+        }
+    }
+
+    return extra;
+};
+
 const cleanAllProjectTargets = async ({
     vm,
     activeTabIndex = 0,
@@ -622,11 +836,9 @@ const cleanAllProjectTargets = async ({
 
     if (switchedTab) {
         onActivateTab(0);
-        await nextFrame();
-        await nextTick(60);
     }
 
-    const workspace = AddonHooks.blocklyWorkspace || (ScratchBlocks && ScratchBlocks.getMainWorkspace && ScratchBlocks.getMainWorkspace());
+    const workspace = await waitForBlocklyWorkspace(ScratchBlocks, switchedTab ? 1500 : 250);
     if (!workspace) {
         if (switchedTab) {
             onActivateTab(activeTabIndex);
@@ -644,6 +856,8 @@ const cleanAllProjectTargets = async ({
         runCleanUpPlus: options.runCleanUpPlus !== false,
         longestRight: options.longestRight !== false
     };
+
+    let anyVmDirectFix = false;
 
     try {
         for (let i = 0; i < targets.length; i++) {
@@ -664,11 +878,7 @@ const cleanAllProjectTargets = async ({
                 continue;
             }
 
-            if (!vm.editingTarget || vm.editingTarget.id !== target.id) {
-                vm.setEditingTarget(target.id);
-                await nextFrame();
-                await nextTick(10);
-            }
+            await switchEditingTargetAndWait(vm, target.id);
 
             const res = cleanCurrentWorkspaceBlocks(Object.assign({
                 workspace,
@@ -676,31 +886,47 @@ const cleanAllProjectTargets = async ({
                 animateDust: target.id === originalTargetId
             }, cleanupOpts));
             flushBlocklyEvents(ScratchBlocks);
-            await nextTick(15);
+            await nextTick(20);
+
+            const extra = cleanTargetVmLeftovers(target, vm.runtime, workspace, cleanupOpts);
+            if (
+                extra.hatlessRemoved > 0 ||
+                extra.emptyHatsRemoved > 0 ||
+                extra.varsRemoved > 0 ||
+                extra.listsRemoved > 0
+            ) {
+                anyVmDirectFix = true;
+            }
+
+            const totalHatless = res.hatlessRemoved + extra.hatlessRemoved;
+            const totalEmptyHats = res.emptyHatsRemoved + extra.emptyHatsRemoved;
+            const totalVars = res.varsRemoved + extra.varsRemoved;
+            const totalLists = res.listsRemoved + extra.listsRemoved;
 
             const targetChanged = (
-                res.hatlessRemoved > 0 ||
-                res.emptyHatsRemoved > 0 ||
+                totalHatless > 0 ||
+                totalEmptyHats > 0 ||
                 res.orphansRemoved > 0 ||
-                res.varsRemoved > 0 ||
-                res.listsRemoved > 0 ||
+                totalVars > 0 ||
+                totalLists > 0 ||
                 (cleanupOpts.runCleanUpPlus && blockCount > 0)
             );
             if (targetChanged) {
                 summary.targetsModified++;
             }
 
-            summary.hatlessRemoved += res.hatlessRemoved;
-            summary.emptyHatsRemoved += res.emptyHatsRemoved;
+            summary.hatlessRemoved += totalHatless;
+            summary.emptyHatsRemoved += totalEmptyHats;
             summary.orphansRemoved += res.orphansRemoved;
-            summary.varsRemoved += res.varsRemoved;
-            summary.listsRemoved += res.listsRemoved;
+            summary.varsRemoved += totalVars;
+            summary.listsRemoved += totalLists;
         }
     } finally {
         if (originalTargetId && vm.runtime.getTargetById(originalTargetId)) {
-            vm.setEditingTarget(originalTargetId);
-            await nextFrame();
-            await nextTick(15);
+            await switchEditingTargetAndWait(vm, originalTargetId);
+        }
+        if (anyVmDirectFix && typeof vm.emitWorkspaceUpdate === 'function') {
+            vm.emitWorkspaceUpdate();
         }
         if (switchedTab) {
             onActivateTab(activeTabIndex);
@@ -719,6 +945,7 @@ const cleanAllProjectTargets = async ({
 export {
     isVmHatBlock,
     isBlocklyHatBlock,
+    inspectTargetCodeCleanup,
     scanProjectCleanupStats,
     getOrderedTopBlockColumns,
     deleteUnusedLocalsSilently,

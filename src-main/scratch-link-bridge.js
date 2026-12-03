@@ -10,7 +10,7 @@ const {parseDeviceFilterRule, matchesDeviceFilterRule} = require('./abb-filter')
 const packageJSON = require('../package.json');
 
 const BRIDGE_HOST = '127.0.0.1';
-const BRIDGE_PORT = 20111;
+const BRIDGE_PORT = 20112;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_LOG_ENTRIES = 1000;
 const AUTO_PICK_SINGLE_DELAY_MS = 1800;
@@ -289,6 +289,11 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
       enabled: settings.scratchLinkBridge,
       status: this.status,
       port: BRIDGE_PORT,
+      wsUrl: `ws://${BRIDGE_HOST}:${BRIDGE_PORT}`,
+      endpoints: {
+        ble: `ws://${BRIDGE_HOST}:${BRIDGE_PORT}/abb/ble`,
+        bt: `ws://${BRIDGE_HOST}:${BRIDGE_PORT}/abb/bt`
+      },
       lastError: this.lastError,
       config: this.getConfig(),
       activePickerSessionId: this.activePickerSessionId,
@@ -805,6 +810,22 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
     sess.forwardedPeripherals.add(dev.peripheralId);
     this._sendPeripheralToWs(sess, dev);
 
+    if (sess.isVirtualRequest && sess._pickerResolve) {
+      const resolve = sess._pickerResolve;
+      sess._pickerResolve = null;
+      sess._pickerReject = null;
+      this.sessions.delete(sess.sessionId);
+      resolve({
+        peripheralId: dev.peripheralId,
+        name: dev.name,
+        address: dev.address,
+        rssi: dev.rssi,
+        transport: dev.transport,
+        serviceUuids: dev.serviceUuids || [],
+        wsUrl: `ws://${BRIDGE_HOST}:${BRIDGE_PORT}/abb/${sess.mode}`
+      });
+    }
+
     this._emitSessionsChanged();
     this._emitStatusChanged();
     this.emit('picker-resolved', {sessionId: sess.sessionId, peripheral: dev});
@@ -833,10 +854,119 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
       this._callHelper('stopDiscover', sess.sessionId, {}).catch(() => {});
     }
 
+    if (sess.isVirtualRequest && sess._pickerReject) {
+      const reject = sess._pickerReject;
+      sess._pickerResolve = null;
+      sess._pickerReject = null;
+      this.sessions.delete(sess.sessionId);
+      reject(new Error('User cancelled Bluetooth device selection'));
+    }
+
     this._emitSessionsChanged();
     this._emitStatusChanged();
     this.emit('picker-cancelled', {sessionId: sess.sessionId});
     return {cancelled: true, sessionId: sess.sessionId};
+  }
+
+  /**
+   * High-level device picker API for extensions (similar to navigator.bluetooth.requestDevice).
+   * Opens the compact Bluetooth device picker window without replacing Scratch Link.
+   * @param {object} [options]
+   * @returns {Promise<object>}
+   */
+  requestDevice (options = {}) {
+    if (!this.isSupported()) {
+      return Promise.reject(new Error(`Uli ABB is not supported on ${process.platform}`));
+    }
+    if (!settings.scratchLinkBridge) {
+      return Promise.reject(new Error('Uli ABB is disabled in Desktop Settings'));
+    }
+    if (this.status === 'stopped') {
+      this.start();
+    }
+
+    const mode = options.mode === 'bt' ? 'bt' : 'ble';
+    const filters = Array.isArray(options.filters) ? options.filters : [];
+    const sessionId = `s${this.nextSessionId++}`;
+    const parsedRule = parseDeviceFilterRule(settings.abbFilterRule);
+    const ignoreExt = Boolean(
+      options.acceptAllDevices ||
+      options.ignoreExtensionFilters ||
+      settings.abbIgnoreExtensionFilters ||
+      parsedRule.active
+    );
+
+    const discoverParams = {
+      filters,
+      majorDeviceClass: options.majorDeviceClass,
+      minorDeviceClass: options.minorDeviceClass
+    };
+
+    return new Promise((resolve, reject) => {
+      const sess = {
+        sessionId,
+        ws: {
+          closed: false,
+          sendJSON: () => {},
+          close: () => {}
+        },
+        mode,
+        state: 'picking',
+        waitingForPick: true,
+        pickedPeripheralId: null,
+        connectedPeripheralId: null,
+        connectedPeripheralName: null,
+        discoverParams,
+        devices: new Map(),
+        forwardedPeripherals: new Set(),
+        logsSubscribed: false,
+        autoPickTimer: null,
+        startedAt: Date.now(),
+        isVirtualRequest: true,
+        _pickerResolve: resolve,
+        _pickerReject: reject
+      };
+      this.sessions.set(sessionId, sess);
+      this.activePickerSessionId = sessionId;
+
+      this.addLog(
+        'info',
+        'rpc',
+        `requestDevice(${mode}) rule=${settings.abbFilterRule ? `"${settings.abbFilterRule}"` : '(none)'}`,
+        {
+          ignoreExtensionFilters: ignoreExt,
+          extensionFilters: filters
+        },
+        sessionId
+      );
+
+      this._emitSessionsChanged();
+      this._emitStatusChanged();
+      this.emit('picker-requested', {
+        sessionId,
+        mode,
+        filters
+      });
+
+      this._callHelper('discover', sessionId, Object.assign({
+        mode,
+        ignoreExtensionFilters: ignoreExt
+      }, discoverParams)).catch((err) => {
+        if (sess._pickerReject) {
+          const rej = sess._pickerReject;
+          sess._pickerResolve = null;
+          sess._pickerReject = null;
+          this.sessions.delete(sessionId);
+          if (this.activePickerSessionId === sessionId) {
+            this.activePickerSessionId = null;
+          }
+          this._emitSessionsChanged();
+          this._emitStatusChanged();
+          this.emit('picker-cancelled', {sessionId});
+          rej(err);
+        }
+      });
+    });
   }
 
   async rescan (sessionId = null) {
@@ -974,12 +1104,6 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
           sessionId
         );
 
-        const result = await this._callHelper('discover', sessionId, Object.assign({
-          mode,
-          ignoreExtensionFilters: ignoreExt
-        }, p));
-        reply(result);
-
         if (sess && sess.waitingForPick) {
           this._emitSessionsChanged();
           this._emitStatusChanged();
@@ -990,6 +1114,27 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
           });
         } else {
           this._emitSessionsChanged();
+        }
+
+        try {
+          const result = await this._callHelper('discover', sessionId, Object.assign({
+            mode,
+            ignoreExtensionFilters: ignoreExt
+          }, p));
+          reply(result);
+        } catch (err) {
+          if (sess && sess.waitingForPick) {
+            this._clearSessionAutoPickTimer(sess);
+            sess.waitingForPick = false;
+            sess.state = 'idle';
+            if (this.activePickerSessionId === sessionId) {
+              this.activePickerSessionId = null;
+            }
+            this._emitSessionsChanged();
+            this._emitStatusChanged();
+            this.emit('picker-cancelled', {sessionId});
+          }
+          throw err;
         }
         return;
       }
@@ -1132,9 +1277,9 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
       const rawUrl = req.url || '';
       const [reqPath, queryString = ''] = rawUrl.split('?');
       let mode = null;
-      if (reqPath === '/scratch/ble') {
+      if (reqPath === '/abb/ble' || reqPath === '/scratch/ble') {
         mode = 'ble';
-      } else if (reqPath === '/scratch/bt') {
+      } else if (reqPath === '/abb/bt' || reqPath === '/scratch/bt') {
         mode = 'bt';
       } else {
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
@@ -1206,9 +1351,9 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
 
     server.on('error', (err) => {
       if (err && err.code === 'EADDRINUSE') {
-        this.status = 'external';
-        this.lastError = null;
-        this.addLog('warn', 'abb', `Port ${BRIDGE_PORT} already in use by external Scratch Link`);
+        this.status = 'error';
+        this.lastError = `Port ${BRIDGE_PORT} is already in use`;
+        this.addLog('error', 'abb', `Port ${BRIDGE_PORT} is already in use`);
       } else {
         this.status = 'error';
         this.lastError = err ? err.message : String(err);
@@ -1233,7 +1378,18 @@ class UliAdvancedBluetoothBridge extends EventEmitter {
   stop () {
     for (const sess of this.sessions.values()) {
       this._clearSessionAutoPickTimer(sess);
-      sess.ws.close();
+      if (sess.isVirtualRequest && sess._pickerReject) {
+        try {
+          sess._pickerReject(new Error('Uli ABB stopped'));
+        } catch (_e) {
+          // ignore
+        }
+        sess._pickerResolve = null;
+        sess._pickerReject = null;
+      }
+      if (sess.ws && typeof sess.ws.close === 'function') {
+        sess.ws.close();
+      }
     }
     this.sessions.clear();
     this.activePickerSessionId = null;

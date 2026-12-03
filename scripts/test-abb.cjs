@@ -142,6 +142,8 @@ const runBridgeTest = async () => {
       bridge.start();
     });
     assert.strictEqual(bridge.status, 'running', `Expected running status, got ${bridge.status}: ${bridge.lastError}`);
+    assert.strictEqual(bridge.getStatus().port, 20112);
+    assert.strictEqual(bridge.getStatus().wsUrl, 'ws://127.0.0.1:20112');
 
     let pickerRequestedCount = 0;
     bridge.on('picker-requested', () => {
@@ -150,11 +152,11 @@ const runBridgeTest = async () => {
 
     // Connect a minimal WebSocket client
     const ws = await new Promise((resolve, reject) => {
-      const sock = net.createConnection({host: '127.0.0.1', port: 20111}, () => {
+      const sock = net.createConnection({host: '127.0.0.1', port: 20112}, () => {
         const key = crypto.randomBytes(16).toString('base64');
         sock.write(
-          'GET /scratch/ble?abbLogs=1 HTTP/1.1\r\n' +
-          'Host: 127.0.0.1:20111\r\n' +
+          'GET /abb/ble?abbLogs=1 HTTP/1.1\r\n' +
+          'Host: 127.0.0.1:20112\r\n' +
           'Upgrade: websocket\r\n' +
           'Connection: Upgrade\r\n' +
           `Sec-WebSocket-Key: ${key}\r\n` +
@@ -306,7 +308,19 @@ const runBridgeTest = async () => {
     assert(logsResp.result.logs.some((l) => l.level === 'rx' && l.message.includes('DE AD BE EF')));
 
     ws.close();
-    console.log('[PASS] Uli ABB WebSocket + picker + filter + log delivery integration tests');
+
+    // Test high-level window.UliABB.requestDevice() picker flow
+    const reqPromise = bridge.requestDevice({mode: 'ble', acceptAllDevices: true});
+    await new Promise((r) => setTimeout(r, 40));
+    const reqSession = bridge.getSessions().find((s) => s.isVirtualRequest || s.waitingForPick);
+    assert(reqSession, 'Expected active virtual requestDevice session');
+    await bridge.selectDevice(reqSession.sessionId, 'dev-robot-1');
+    const chosen = await reqPromise;
+    assert.strictEqual(chosen.peripheralId, 'dev-robot-1');
+    assert.strictEqual(chosen.name, 'ROBOT_1042');
+    assert.strictEqual(chosen.wsUrl, 'ws://127.0.0.1:20112/abb/ble');
+
+    console.log('[PASS] Uli ABB WebSocket + picker + filter + log delivery + requestDevice integration tests');
   } finally {
     if (bridge) bridge.stop();
     Module._load = origLoad;

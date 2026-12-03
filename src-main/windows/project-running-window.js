@@ -54,6 +54,7 @@ class ProjectRunningWindow extends AbtractWindow {
     );
     this.ipc.handle('abb:cancel-picker', (_event, sessionId) => scratchLinkBridge.cancelPicker(sessionId));
     this.ipc.handle('abb:rescan', (_event, sessionId) => scratchLinkBridge.rescan(sessionId));
+    this.ipc.handle('abb:request-device', (_event, opts) => scratchLinkBridge.requestDevice(opts || {}));
     this.ipc.handle('abb:open-window', (_event, opts) => {
       ABBWindow.show(opts || {});
       return true;

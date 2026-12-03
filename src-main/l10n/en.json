@@ -520,15 +520,15 @@
     "developer_comment": "Context menu item to open detached Chrome DevTools on the clicked element"
   },
   "desktop-settings.scratch-link-bridge": {
-    "string": "Enable Uli ABB — built-in Scratch Link bridge (Linux & Windows)",
-    "developer_comment": "Desktop settings checkbox for built-in Uli ABB Scratch Link bridge"
+    "string": "Enable Uli ABB — Advanced Bluetooth Bridge (Linux & Windows)",
+    "developer_comment": "Desktop settings checkbox for standalone Uli ABB Bluetooth bridge"
   },
   "desktop-settings.scratch-link-bridge-note": {
-    "string": "Runs Uli ABB (Advanced Bluetooth Bridge) on 127.0.0.1:20111 for BLE & Bluetooth Classic robots with device picker, filter rules, and live protocol logs. Yields automatically if an external Scratch Link service is running.",
+    "string": "Runs Uli ABB as a standalone Bluetooth bridge on ws://127.0.0.1:20112 (does not replace Scratch Link on port 20111). Opens a compact device connection dialog when called by extensions and provides filter rules and live protocol logs.",
     "developer_comment": "Note under Uli ABB checkbox in desktop settings"
   },
   "desktop-settings.open-abb": {
-    "string": "Open Uli ABB (Device Picker, Filters & Logs)...",
+    "string": "Open Uli ABB Debugger & Settings...",
     "developer_comment": "Button in desktop settings to open Uli ABB window"
   },
   "menu.abb": {

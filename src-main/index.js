@@ -1,4 +1,4 @@
-const {app, crashReporter} = require('electron');
+const {app, crashReporter, BrowserWindow} = require('electron');
 const settings = require('./settings');
 
 // Enable crash reporting as early as possible to detect as many crashes as possible.
@@ -19,6 +19,7 @@ const AbstractWindow = require('./windows/abstract');
 const ProjectRunningWindow = require('./windows/project-running-window');
 const EditorWindow = require('./windows/editor');
 const SerialPortPickerWindow = require('./windows/serial-port-picker');
+const ABBPickerWindow = require('./windows/abb-picker');
 const ABBWindow = require('./windows/abb');
 const UpdateWindow = require('./windows/update');
 const {checkForUpdates} = require('./update-checker');
@@ -379,8 +380,13 @@ app.on('will-quit', () => {
 
 app.whenReady().then(() => {
   AbstractWindow.settingsChanged();
-  scratchLinkBridge.on('picker-requested', () => {
-    ABBWindow.showForPicker();
+  scratchLinkBridge.on('picker-requested', (info) => {
+    const focused = BrowserWindow.getFocusedWindow();
+    const editors = AbstractWindow.getWindowsByClass(EditorWindow);
+    const parentWindow = (focused && !focused.isDestroyed())
+      ? focused
+      : (editors[0] && editors[0].window && !editors[0].window.isDestroyed() ? editors[0].window : null);
+    ABBPickerWindow.openForSession(parentWindow, info);
   });
   scratchLinkBridge.start();
 

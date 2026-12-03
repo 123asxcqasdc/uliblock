@@ -403,8 +403,8 @@
         <div class="row">
           <label for="quick-mode">Selection mode:</label>
           <select id="quick-mode">
-            <option value="picker">Uli ABB Picker Window (choose device)</option>
-            <option value="list">Scratch List (show list without auto-pick)</option>
+            <option value="picker">Uli ABB Connection Dialog (choose device)</option>
+            <option value="list">Client List (forward matching devices)</option>
             <option value="auto">Auto (connect nearest matching)</option>
           </select>
 
@@ -494,7 +494,7 @@
       <div class="log-list" id="log-list"></div>
 
       <div class="api-box">
-        Extension Developers: read live logs via <code>window.UliABB.getLogs()</code> / <code>window.UliABB.onLog(cb)</code> or WebSocket JSON-RPC <code>abb.subscribeLogs</code> &amp; <code>abb.getLogs</code> on <code>ws://127.0.0.1:20111</code>.
+        Extension Developers: connect via <code>ws://127.0.0.1:20112/abb/ble</code> (or <code>/abb/bt</code>), call <code>window.UliABB.requestDevice()</code>, or read live logs via <code>window.UliABB.onLog(cb)</code> / JSON-RPC <code>abb.subscribeLogs</code>.
       </div>
     </div>
 
@@ -576,10 +576,8 @@
           ? 'Windows WinRT'
           : (st.platform === 'linux' ? 'Linux BlueZ' : st.platform);
         const stateText = st.status === 'running'
-          ? `Listening on 127.0.0.1:${st.port}`
-          : (st.status === 'external'
-            ? `Yielding to external Scratch Link on port ${st.port}`
-            : (st.status === 'error' ? `Error: ${st.lastError || 'unknown'}` : 'Stopped'));
+          ? `Listening on ws://127.0.0.1:${st.port}/abb/ble`
+          : (st.status === 'error' ? `Error: ${st.lastError || 'unknown'}` : 'Stopped');
         els.statusSub.textContent = `${platformLabel} • ${stateText}`;
 
         els.toggleEnabled.checked = Boolean(st.enabled);
