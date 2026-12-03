@@ -489,7 +489,11 @@ const ResourceOptimizerModalComponent = ({
                 ) : null}
 
                 {extensionInspector ? renderExtensionInspector() : (loading && !analysis) ? renderAnalysisShowcase() : (
-                    <div className={classNames({[styles.dimmedDuringRescan]: loading && Boolean(analysis)})}>
+                    <div
+                        className={classNames(styles.resultsContainer, {
+                            [styles.dimmedDuringRescan]: loading && Boolean(analysis)
+                        })}
+                    >
                         {analysis ? (
                     <div
                         key={`breakdown-${revealKey}`}

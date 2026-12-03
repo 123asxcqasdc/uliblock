@@ -193,6 +193,11 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.1 — Исправление отступов кнопок в окне Ресурс-оптимизатора
+
+- **Верстка Ресурс-оптимизатора (`packages/scratch-gui/src/components/uli-resource-optimizer/resource-optimizer-modal.{css,jsx}`)**:
+  - Восстановлен вертикальный flex-контейнер `.results-container` (`gap: 14px`) между сводкой категорий, панелью вкладок/фильтров и списком рекомендаций/ресурсов, а также увеличены промежутки между кнопками режимов и пилюлями категорий.
+
 ## v1.12.0 — Исправление совета по очистке кода и анимация анализа проекта UliBlock
 
 - **Исправлен ложный совет по очистке кода после «Улитки-уборщицы» (`packages/scratch-gui/src/lib/uli-project-cleanup.js`, `uli-resource-optimizer.js`)**:
