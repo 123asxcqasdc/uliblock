@@ -10,7 +10,7 @@
 /* popover is used by gui and paint */
 /* some of these are duplicated over there too; !important makes sure these win */
 :global(.Popover) {
-    color-scheme: light !important;
+    color-scheme: var(--color-scheme, light) !important;
 }
 :global(.Popover-body) {
     color: $text-primary !important;
@@ -21,6 +21,96 @@
 :global(.Popover-tipShape) {
     fill: $popover-background !important;
     stroke: $ui-black-transparent !important;
+}
+
+/* Paint editor & ColorPicker theme parity (light, dark, and custom .ulitheme.json) */
+[data-paint-theme="dark"] {
+    color-scheme: dark;
+}
+[data-paint-theme] [class*="button_button_"],
+:global(.Popover) [class*="fixed-tools_mod-menu-item_"],
+:global(.Popover) [class*="font-dropdown_mod-menu-item_"],
+:global(.Popover) [class*="color-picker_row-header_"],
+[data-paint-theme] [class*="mode-tools_drop-item-shape-tool-label_"],
+:global(.Popover) [class*="mode-tools_drop-item-shape-tool-label_"] {
+    color: var(--paint-text-primary, $text-primary) !important;
+}
+:global(.Popover) [class*="font-dropdown_mod-menu-item_"]:hover {
+    color: #ffffff !important;
+}
+:global(.Popover) [class*="input_input-form_"],
+[data-paint-theme] [class*="input_input-form_"] {
+    background-color: var(--paint-input-background, $input-background) !important;
+    color: var(--paint-text-primary, $text-primary) !important;
+    border-color: var(--paint-form-border, $ui-black-transparent) !important;
+}
+:global(.Popover) [class*="input_input-form_"]:hover,
+:global(.Popover) [class*="input_input-form_"]:focus,
+[data-paint-theme] [class*="input_input-form_"]:hover,
+[data-paint-theme] [class*="input_input-form_"]:focus {
+    border-color: var(--paint-looks-secondary, $looks-secondary) !important;
+}
+:global(.Popover) input[type="color"][class*="color-picker_picker-color_"] {
+    height: 2rem !important;
+    padding: 2px !important;
+    border: 1px solid var(--paint-form-border, $ui-black-transparent) !important;
+    background-color: var(--paint-input-background, $input-background) !important;
+}
+[dir="ltr"] :global(.Popover) input[type="color"][class*="color-picker_picker-color_"] {
+    border-radius: 1rem 0 0 1rem !important;
+    border-right: none !important;
+}
+[dir="rtl"] :global(.Popover) input[type="color"][class*="color-picker_picker-color_"] {
+    border-radius: 0 1rem 1rem 0 !important;
+    border-left: none !important;
+}
+:global(.Popover) input[type="color"][class*="color-picker_picker-color_"]::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+:global(.Popover) input[type="color"][class*="color-picker_picker-color_"]::-webkit-color-swatch {
+    border: none;
+    border-radius: inherit;
+}
+:global(.Popover) [class*="color-picker_divider_"] {
+    border-top-color: var(--paint-form-border, $ui-black-transparent) !important;
+}
+:global(.Popover) [class*="color-picker_swatch_"] {
+    border-color: var(--paint-form-border, $ui-black-transparent) !important;
+    background-color: var(--paint-input-background, transparent) !important;
+}
+:global(.Popover) [class*="color-picker_active-swatch_"] {
+    border-color: var(--paint-looks-secondary, $looks-secondary) !important;
+    box-shadow: 0 0 0 3px var(--looks-light-transparent, rgba(34, 166, 48, 0.2)) !important;
+}
+:global(.Popover) [class*="color-picker_picker-row_"] + [class*="color-picker_swatch-row_"] > [class*="color-picker_swatches_"]:last-child [class*="color-picker_swatch-icon_"] {
+    filter: var(--paint-filter-icon-gray, none);
+}
+[data-paint-theme] [class*="color-button_color-button-swatch_"] {
+    border-color: var(--paint-form-border, $ui-black-transparent) !important;
+}
+[data-paint-theme] [class*="color-button_color-button-arrow_"] {
+    color: var(--paint-text-primary, $text-primary) !important;
+    border-color: var(--paint-ui-pane-border, $ui-black-transparent) !important;
+}
+[data-paint-theme] [class*="color-button_outline-swatch_"]::after {
+    background: var(--assets-background, var(--ui-white, #ffffff)) !important;
+    border-color: var(--paint-form-border, $ui-black-transparent) !important;
+}
+[data-paint-theme] [class*="paint-editor_canvas-container_"] {
+    border-color: var(--paint-ui-pane-border, $ui-black-transparent) !important;
+}
+[data-paint-theme="dark"] img[class*="tool-select-base_tool-select-icon_"],
+[data-paint-theme="dark"] [class*="paint-editor_button-group-button-icon_"],
+[data-paint-theme="dark"] [class*="mode-tools_mode-tools-icon_"] {
+    filter: var(--paint-filter-icon-gray, brightness(1.7));
+}
+[data-paint-theme="dark"] [class*="tool-select-base_is-selected_"] img[class*="tool-select-base_tool-select-icon_"] {
+    filter: brightness(0) invert(1) !important;
+}
+[data-paint-theme] [class*="mode-tools_drop-item-shape-tool-label_"],
+:global(.Popover) [class*="mode-tools_drop-item-shape-tool-label_"] {
+    border-top-color: var(--paint-form-border, $ui-black-transparent) !important;
+    border-bottom-color: var(--paint-form-border, $ui-black-transparent) !important;
 }
 
 /* ScratchAdddons editor-dark-mode compatibility */
