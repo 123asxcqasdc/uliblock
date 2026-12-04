@@ -193,6 +193,14 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.4 — Плавная анимация полноэкранного режима
+
+- **Плавный переход в полноэкранный режим и обратно (`packages/scratch-gui/src/lib/uli-fullscreen-transition.js`, `packages/scratch-gui/src/components/stage-wrapper/stage-wrapper.jsx`)**:
+  - При входе в полноэкранный режим и выходе из него сцена плавно масштабируется и перемещается между областью редактора и центром экрана по технике FLIP (Web Animations API), с мягким переходом фона и верхней панели.
+  - Постоянные элементы управления (Зелёный флаг, Стоп, индикаторы турбо-режима/FPS и кнопка полноэкранного режима) плавно перемещаются на свои целевые позиции.
+  - Кнопки, доступные только в редакторе (переключатели размера сцены, кнопка скрытия правой панели и кнопка отладчика Debugger), плавно сжимаются и скрываются при входе в полноэкранный режим и так же плавно проявляются на своих местах при выходе (включая асинхронную вставку кнопки Debugger аддоном).
+  - Уважаются настройка UliBlock «Отключить анимации» (`uli-no-animations`) и системная настройка `prefers-reduced-motion: reduce`.
+
 ## v1.12.3 — Параметр тёмного режима в темах, перевод Uli ABB и единая тема для вспомогательных окон
 
 - **Тёмный режим в файле кастомной темы (`packages/scratch-gui/src/lib/themes/{uli-custom-themes.js,themePersistance.js,guiHelpers.js}`, `containers/{uli-theme-editor-modal.jsx,tw-theme-manager-hoc.jsx}`, `components/uli-theme-editor/theme-editor-modal.jsx`, `components/menu-bar/{tw-theme-gui.jsx,settings-menu.css}`)**:
