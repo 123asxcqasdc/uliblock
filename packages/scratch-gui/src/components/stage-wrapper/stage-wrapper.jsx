@@ -8,6 +8,10 @@ import {STAGE_DISPLAY_SIZES} from '../../lib/layout-constants.js';
 import StageHeader from '../../containers/stage-header.jsx';
 import Stage from '../../containers/stage.jsx';
 import Loader from '../loader/loader.jsx';
+import {
+    captureFullscreenSnapshot,
+    playFullscreenTransition
+} from '../../lib/uli-fullscreen-transition.js';
 
 import styles from './stage-wrapper.css';
 
@@ -19,10 +23,28 @@ class StageWrapperComponent extends React.Component {
         this.state = {
             loaderExiting: false
         };
+        this.wrapperEl = null;
         this.loaderExitTimer = null;
+        this.cancelFullscreenTransition = null;
+        this.setWrapperRef = this.setWrapperRef.bind(this);
     }
 
-    componentDidUpdate (prevProps) {
+    setWrapperRef (el) {
+        this.wrapperEl = el;
+    }
+
+    getSnapshotBeforeUpdate (prevProps) {
+        if (Boolean(prevProps.isFullScreen) !== Boolean(this.props.isFullScreen)) {
+            return captureFullscreenSnapshot(this.wrapperEl, Boolean(prevProps.isFullScreen));
+        }
+        return null;
+    }
+
+    componentDidUpdate (
+        prevProps,
+        prevState, // eslint-disable-line no-unused-vars
+        snapshot
+    ) {
         if (this.props.loading && !prevProps.loading) {
             if (this.loaderExitTimer) {
                 clearTimeout(this.loaderExitTimer);
@@ -41,12 +63,30 @@ class StageWrapperComponent extends React.Component {
                 this.setState({loaderExiting: false});
             }, LOADER_EXIT_DURATION_MS);
         }
+
+        if (Boolean(prevProps.isFullScreen) !== Boolean(this.props.isFullScreen)) {
+            if (this.cancelFullscreenTransition) {
+                this.cancelFullscreenTransition();
+                this.cancelFullscreenTransition = null;
+            }
+            if (snapshot && this.wrapperEl) {
+                this.cancelFullscreenTransition = playFullscreenTransition(
+                    this.wrapperEl,
+                    snapshot,
+                    Boolean(this.props.isFullScreen)
+                );
+            }
+        }
     }
 
     componentWillUnmount () {
         if (this.loaderExitTimer) {
             clearTimeout(this.loaderExitTimer);
             this.loaderExitTimer = null;
+        }
+        if (this.cancelFullscreenTransition) {
+            this.cancelFullscreenTransition();
+            this.cancelFullscreenTransition = null;
         }
     }
 
@@ -73,6 +113,7 @@ class StageWrapperComponent extends React.Component {
                         [styles.offsetControls]: !(isEmbedded || isFullScreen)
                     }
                 )}
+                componentRef={this.setWrapperRef}
                 dir={isRtl ? 'rtl' : 'ltr'}
             >
                 <Box className={styles.stageMenuWrapper}>
