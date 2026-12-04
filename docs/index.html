@@ -1625,99 +1625,99 @@
           </ul>
         </div>
 
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.12.2</span> Фоновое обновление в верхней панели редактора</h3>
-          <ul>
-            <li><strong>Окно обновления закрывается сразу:</strong> при нажатии «Обновить после работы» диалог обновления не остаётся открытым, а загрузка продолжается в фоне.</li>
-            <li><strong>Прогресс скачивания во всех окнах редактора:</strong> состояние загрузки (процент, готовность к установке после закрытия окон или ошибка) отображается в реальном времени в верхней панели меню рядом с кнопкой «Сохранить».</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.12.1</span> Исправление отступов кнопок в окне Ресурс-оптимизатора</h3>
-          <ul>
-            <li><strong>Аккуратные отступы в Ресурс-оптимизаторе:</strong> возвращён вертикальный flex-интервал между блоком категорий, панелью вкладок/фильтров и списком советов, а также увеличены интервалы между кнопками.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.12.0</span> Исправление совета по очистке кода и анимация анализа проекта</h3>
-          <ul>
-            <li><strong>Точный совет по очистке кода:</strong> исправлен баг, из-за которого Ресурс-оптимизатор продолжал предлагать очистить код даже после «Улитки-уборщицы» — проверка шапок и мёртвого кода унифицирована, а очистка спрайтов теперь надёжно дожидается обновления Blockly и доочищает остатки напрямую в VM.</li>
-            <li><strong>Плавная анимация анализа проекта в духе UliBlock:</strong> добавлена сцена сканера с маскотом улитки, радарными волнами, пошаговым прогрессом и каскадным появлением результатов.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.11.3</span> Независимый Uli ABB и компактное окно подключения (Web Serial style)</h3>
-          <ul>
-            <li><strong>Отдельный от Scratch Link компонент:</strong> Uli ABB слушает собственный порт <code>ws://127.0.0.1:20112</code> (<code>/abb/ble</code>, <code>/abb/bt</code>) и больше не заменяет стандартный Scratch Link на порту <code>20111</code>.</li>
-            <li><strong>Компактное окно подключения:</strong> при вызове из расширений (по WebSocket или <code>window.UliABB.requestDevice()</code>) открывается только диалоговое окно выбора устройства в стиле Web Serial, а полное окно с фильтрами и логами остаётся отдельным отладчиком в настройках.</li>
-            <li><strong>Очистка UI стандартных расширений:</strong> удалена кнопка <code>Uli ABB</code> из окон подключения стандартных расширений Scratch.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.11.2</span> Исправление чтения WinRT IBuffer (<code>System.__ComObject</code>) на Windows</h3>
-          <ul>
-            <li><strong>Исправлено чтение буферов BLE/GATT:</strong> устранена ошибка <code>Не удается преобразовать значение "System.__ComObject" в тип "Windows.Storage.Streams.IBuffer"</code> при чтении <code>ManufacturerData</code>, характеристик и уведомлений — добавлен прямой нативный COM-ридер <code>ReadBuffer</code> (<code>INativeIBuffer</code> + <code>IBufferByteAccess</code>) в <code>UliWinRtEventBridge</code>.</li>
-            <li><strong>Улучшена надёжность WinRT BLE и RFCOMM:</strong> ошибка чтения отдельного <code>ManufacturerData</code> не блокирует обнаружение устройств, а потоки Classic BT RFCOMM открываются напрямую через <code>WindowsRuntimeStreamExtensions</code>.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.11.1</span> Исправление Uli ABB на Windows (WinRT события)</h3>
-          <ul>
-            <li><strong>Исправлен запуск поиска Bluetooth на Windows:</strong> устранена ошибка PowerShell 5.1 <code>Windows PowerShell не удается подписаться на события Windows RT</code> при запуске <code>discover</code> и <code>startNotifications</code> — подписка переведена на встроенный C#-мост <code>UliWinRtEventBridge</code> без внешних зависимостей.</li>
-            <li><strong>Надёжная передача буферов GATT и диагностика:</strong> чтение/запись <code>IBuffer</code> переведены на <code>WindowsRuntimeBufferExtensions</code>, добавлено понятное логирование остановки BLE-сканера (например, при выключенном адаптере Bluetooth).</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.11.0</span> Uli ABB (Advanced Bluetooth Bridge) для Windows и Linux</h3>
-          <ul>
-            <li><strong>Работает из коробки на Windows и Linux:</strong> встроенный мост Bluetooth (BLE / Classic RFCOMM) без отдельной установки Scratch Link — на Windows через нативный WinRT/PowerShell, на Linux через BlueZ.</li>
-            <li><strong>Осознанный выбор устройства:</strong> больше никакого автоподключения к «ближайшему случайному» устройству — отдельное окно <strong>Uli ABB</strong> или список выбора с RSSI, MAC-адресом и Service UUID.</li>
-            <li><strong>Правила фильтрации для разработчиков роботов:</strong> маски вроде <code>ROBOT_XXXX</code>, списки, регулярные выражения <code>/^BOT_\d+$/i</code> и режим игнорирования фильтров расширения с интерактивным тестером.</li>
-            <li><strong>Живые логи и доставка в расширения:</strong> журнал событий и hex/ASCII пакетов (<code>RX</code>/<code>TX</code>) с экспортом, API <code>window.UliABB</code> и JSON-RPC <code>abb.subscribeLogs</code> / <code>abb.getLogs</code>.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.10.3</span> Сворачивание категорий блоков в расширениях</h3>
-          <ul>
-            <li><strong>Сворачиваемые разделы в палитре блоков:</strong> в крупных расширениях с несколькими категориями блоков (например, <strong>Pen+</strong>, <strong>Simple 3D</strong>, <strong>Camera</strong> и др.) каждый заголовок секции теперь можно свернуть и развернуть кликом — со стрелкой, счётчиком блоков и сохранением позиции прокрутки.</li>
-            <li><strong>Быстрое управление:</strong> <code>Shift+клик</code> сворачивает или разворачивает все разделы выбранного расширения сразу, а состояние автоматически сохраняется между сессиями.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.10.2</span> Поддержка расширений с Web Serial (выбор COM / USB порта)</h3>
-          <ul>
-            <li><strong>Окно выбора последовательного порта:</strong> при вызове <code>navigator.serial.requestPort()</code> открывается встроенный диалог выбора порта с названием устройства, <code>USB VID:PID</code>, серийным номером и автоматическим обновлением при подключении или отключении USB-устройств.</li>
-            <li><strong>Исправлена ошибка <code>No port selected by the user</code>:</strong> добавлены обработчики <code>select-serial-port</code> и разрешений <code>serial</code> для редактора и упакованных проектов.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.10.1</span> Фирменный Discord Rich Presence и умный выбор релиза</h3>
-          <ul>
-            <li><strong>Собственный Discord Rich Presence UliBlock:</strong> подключён фирменный Discord App ID, чтобы статус в Discord отображал именно <strong>UliBlock</strong> и вашу иконку.</li>
-            <li><strong>Откат обновления к предыдущей готовой версии:</strong> если самый свежий релиз ещё собирается на GitHub Actions, автообновление проверяет предыдущие релизы (пока они новее текущей версии) и предлагает последний полностью собранный релиз.</li>
-          </ul>
-        </div>
-
-        <div class="changelog-item">
-          <h3><span class="ver-pill">v1.10.0</span> Фикс Discord Rich Presence и защита автообновлений от пустых релизов</h3>
-          <ul>
-            <li><strong>Discord больше не показывает «TurboWarp Desktop»:</strong> удалён унаследованный от upstream ID приложения Discord, чтобы UliBlock не отображался под чужим названием и иконкой.</li>
-            <li><strong>Нет ложного окна обновления во время сборки:</strong> при проверке новой версии проверяется наличие готовых установщиков у релиза (для вашей ОС/архитектуры) — пока GitHub Actions собирает файлы, окно обновления не появляется.</li>
-          </ul>
-        </div>
-
         <details class="older-releases">
-          <summary data-i18n="olderReleases">Предыдущие релизы (v1.9.6 — v1.0.0)</summary>
+          <summary data-i18n="olderReleases">Предыдущие релизы (v1.12.2 — v1.0.0)</summary>
           <div style="margin-top: 14px;">
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.12.2</span> Фоновое обновление в верхней панели редактора</h3>
+              <ul>
+                <li><strong>Окно обновления закрывается сразу:</strong> при нажатии «Обновить после работы» диалог обновления не остаётся открытым, а загрузка продолжается в фоне.</li>
+                <li><strong>Прогресс скачивания во всех окнах редактора:</strong> состояние загрузки (процент, готовность к установке после закрытия окон или ошибка) отображается в реальном времени в верхней панели меню рядом с кнопкой «Сохранить».</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.12.1</span> Исправление отступов кнопок в окне Ресурс-оптимизатора</h3>
+              <ul>
+                <li><strong>Аккуратные отступы в Ресурс-оптимизаторе:</strong> возвращён вертикальный flex-интервал между блоком категорий, панелью вкладок/фильтров и списком советов, а также увеличены интервалы между кнопками.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.12.0</span> Исправление совета по очистке кода и анимация анализа проекта</h3>
+              <ul>
+                <li><strong>Точный совет по очистке кода:</strong> исправлен баг, из-за которого Ресурс-оптимизатор продолжал предлагать очистить код даже после «Улитки-уборщицы» — проверка шапок и мёртвого кода унифицирована, а очистка спрайтов теперь надёжно дожидается обновления Blockly и доочищает остатки напрямую в VM.</li>
+                <li><strong>Плавная анимация анализа проекта в духе UliBlock:</strong> добавлена сцена сканера с маскотом улитки, радарными волнами, пошаговым прогрессом и каскадным появлением результатов.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.11.3</span> Независимый Uli ABB и компактное окно подключения (Web Serial style)</h3>
+              <ul>
+                <li><strong>Отдельный от Scratch Link компонент:</strong> Uli ABB слушает собственный порт <code>ws://127.0.0.1:20112</code> (<code>/abb/ble</code>, <code>/abb/bt</code>) и больше не заменяет стандартный Scratch Link на порту <code>20111</code>.</li>
+                <li><strong>Компактное окно подключения:</strong> при вызове из расширений (по WebSocket или <code>window.UliABB.requestDevice()</code>) открывается только диалоговое окно выбора устройства в стиле Web Serial, а полное окно с фильтрами и логами остаётся отдельным отладчиком в настройках.</li>
+                <li><strong>Очистка UI стандартных расширений:</strong> удалена кнопка <code>Uli ABB</code> из окон подключения стандартных расширений Scratch.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.11.2</span> Исправление чтения WinRT IBuffer (<code>System.__ComObject</code>) на Windows</h3>
+              <ul>
+                <li><strong>Исправлено чтение буферов BLE/GATT:</strong> устранена ошибка <code>Не удается преобразовать значение "System.__ComObject" в тип "Windows.Storage.Streams.IBuffer"</code> при чтении <code>ManufacturerData</code>, характеристик и уведомлений — добавлен прямой нативный COM-ридер <code>ReadBuffer</code> (<code>INativeIBuffer</code> + <code>IBufferByteAccess</code>) в <code>UliWinRtEventBridge</code>.</li>
+                <li><strong>Улучшена надёжность WinRT BLE и RFCOMM:</strong> ошибка чтения отдельного <code>ManufacturerData</code> не блокирует обнаружение устройств, а потоки Classic BT RFCOMM открываются напрямую через <code>WindowsRuntimeStreamExtensions</code>.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.11.1</span> Исправление Uli ABB на Windows (WinRT события)</h3>
+              <ul>
+                <li><strong>Исправлен запуск поиска Bluetooth на Windows:</strong> устранена ошибка PowerShell 5.1 <code>Windows PowerShell не удается подписаться на события Windows RT</code> при запуске <code>discover</code> и <code>startNotifications</code> — подписка переведена на встроенный C#-мост <code>UliWinRtEventBridge</code> без внешних зависимостей.</li>
+                <li><strong>Надёжная передача буферов GATT и диагностика:</strong> чтение/запись <code>IBuffer</code> переведены на <code>WindowsRuntimeBufferExtensions</code>, добавлено понятное логирование остановки BLE-сканера (например, при выключенном адаптере Bluetooth).</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.11.0</span> Uli ABB (Advanced Bluetooth Bridge) для Windows и Linux</h3>
+              <ul>
+                <li><strong>Работает из коробки на Windows и Linux:</strong> встроенный мост Bluetooth (BLE / Classic RFCOMM) без отдельной установки Scratch Link — на Windows через нативный WinRT/PowerShell, на Linux через BlueZ.</li>
+                <li><strong>Осознанный выбор устройства:</strong> больше никакого автоподключения к «ближайшему случайному» устройству — отдельное окно <strong>Uli ABB</strong> или список выбора с RSSI, MAC-адресом и Service UUID.</li>
+                <li><strong>Правила фильтрации для разработчиков роботов:</strong> маски вроде <code>ROBOT_XXXX</code>, списки, регулярные выражения <code>/^BOT_\d+$/i</code> и режим игнорирования фильтров расширения с интерактивным тестером.</li>
+                <li><strong>Живые логи и доставка в расширения:</strong> журнал событий и hex/ASCII пакетов (<code>RX</code>/<code>TX</code>) с экспортом, API <code>window.UliABB</code> и JSON-RPC <code>abb.subscribeLogs</code> / <code>abb.getLogs</code>.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.10.3</span> Сворачивание категорий блоков в расширениях</h3>
+              <ul>
+                <li><strong>Сворачиваемые разделы в палитре блоков:</strong> в крупных расширениях с несколькими категориями блоков (например, <strong>Pen+</strong>, <strong>Simple 3D</strong>, <strong>Camera</strong> и др.) каждый заголовок секции теперь можно свернуть и развернуть кликом — со стрелкой, счётчиком блоков и сохранением позиции прокрутки.</li>
+                <li><strong>Быстрое управление:</strong> <code>Shift+клик</code> сворачивает или разворачивает все разделы выбранного расширения сразу, а состояние автоматически сохраняется между сессиями.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.10.2</span> Поддержка расширений с Web Serial (выбор COM / USB порта)</h3>
+              <ul>
+                <li><strong>Окно выбора последовательного порта:</strong> при вызове <code>navigator.serial.requestPort()</code> открывается встроенный диалог выбора порта с названием устройства, <code>USB VID:PID</code>, серийным номером и автоматическим обновлением при подключении или отключении USB-устройств.</li>
+                <li><strong>Исправлена ошибка <code>No port selected by the user</code>:</strong> добавлены обработчики <code>select-serial-port</code> и разрешений <code>serial</code> для редактора и упакованных проектов.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.10.1</span> Фирменный Discord Rich Presence и умный выбор релиза</h3>
+              <ul>
+                <li><strong>Собственный Discord Rich Presence UliBlock:</strong> подключён фирменный Discord App ID, чтобы статус в Discord отображал именно <strong>UliBlock</strong> и вашу иконку.</li>
+                <li><strong>Откат обновления к предыдущей готовой версии:</strong> если самый свежий релиз ещё собирается на GitHub Actions, автообновление проверяет предыдущие релизы (пока они новее текущей версии) и предлагает последний полностью собранный релиз.</li>
+              </ul>
+            </div>
+
+            <div class="changelog-item">
+              <h3><span class="ver-pill">v1.10.0</span> Фикс Discord Rich Presence и защита автообновлений от пустых релизов</h3>
+              <ul>
+                <li><strong>Discord больше не показывает «TurboWarp Desktop»:</strong> удалён унаследованный от upstream ID приложения Discord, чтобы UliBlock не отображался под чужим названием и иконкой.</li>
+                <li><strong>Нет ложного окна обновления во время сборки:</strong> при проверке новой версии проверяется наличие готовых установщиков у релиза (для вашей ОС/архитектуры) — пока GitHub Actions собирает файлы, окно обновления не появляется.</li>
+              </ul>
+            </div>
+
             <div class="changelog-item">
               <h3><span class="ver-pill">v1.9.6</span> Выбор шрифта в Редакторе тем</h3>
               <ul>
@@ -2163,7 +2163,7 @@
         secText: 'custom extensions in UliBlock run unsandboxed without confirmation dialogs. Only open .sb3 files and load extensions from trusted authors.',
         changelogTitle: 'Changelog',
         changelogSub: 'Latest releases and link to the full technical changelog.',
-        olderReleases: 'Earlier releases (v1.9.6 — v1.0.0)',
+        olderReleases: 'Earlier releases (v1.12.2 — v1.0.0)',
         faqTitle: 'Frequently Asked Questions',
         faqSub: 'Short answers on compatibility, extension safety, and updates.',
         faq1Q: 'Are UliBlock projects compatible with Scratch and TurboWarp?',
