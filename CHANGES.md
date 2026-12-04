@@ -193,6 +193,17 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.5 — Исправление цветов в редакторе костюмов (Paint) и окне выбора цвета
+
+- **Исправление цветов в окне выбора цвета `ColorPicker` и всплывающих окнах `Popover` (`packages/scratch-gui/src/lib/themes/global-styles.css`, `scripts/patch-penguinmod-paint.cjs`)**:
+  - Убрано принудительное `color-scheme: light !important` у `.Popover` — теперь нативные элементы внутри всплывающих окон следуют `--color-scheme` текущей темы.
+  - Поля ввода в редакторе костюмов (числа Цвет/Насыщенность/Яркость/Непрозрачность `TWColorReadout`, HEX-код цвета, название костюма, размер текста и толщина контура) больше не остаются с белым фоном и светлым нечитаемым текстом на тёмных и кастомных темах (в т.ч. `.ulitheme.json`): для `.input-form` используются переменные `--paint-input-background`, `--paint-text-primary` и `--paint-form-border`.
+  - Стилизовано поле `<input type="color">` рядом с HEX-вводом (рамка, фон, скругление капсулы, сброс внутренних отступов `::-webkit-color-swatch`).
+  - Заголовки слайдеров (включая 2D-выбор цвета), разделители, рамки кнопок «Без заливки»/«Пипетка» и иконка пипетки переведены на переменные темы.
+- **Исправление тем и контраста во всём Paint (`scripts/patch-penguinmod-paint.cjs`, `packages/scratch-gui/src/lib/themes/guiHelpers.js`, `packages/scratch-gui/src/containers/paint-editor-wrapper.jsx`)**:
+  - Исправлен сломанный селектор `[theme="dark"]` (в UliBlock на контейнере Paint используется `[data-paint-theme="dark"]`) для кнопок, стрелки выпадающего списка цвета, внутреннего выреза кнопки контура (`.outline-swatch`), иконок инструментов, кнопок масштаба/отмены/слоёв, рамки холста, подписей кнопок и диалога подтверждения.
+  - `PaintEditorWrapper` и `applyGuiColors` дополнительно учитывают `darkMode` активной кастомной темы и `--color-scheme: dark` из `customCss`, гарантируя корректный `data-paint-theme="dark"`.
+
 ## v1.12.4 — Плавная анимация полноэкранного режима
 
 - **Плавный переход в полноэкранный режим и обратно (`packages/scratch-gui/src/lib/uli-fullscreen-transition.js`, `packages/scratch-gui/src/components/stage-wrapper/stage-wrapper.jsx`)**:

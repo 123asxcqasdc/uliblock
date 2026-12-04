@@ -151,6 +151,15 @@ const applyGuiColors = (theme, previewCustomTheme = null) => {
         applyActiveCustomTheme();
         syncWindowThemeToMain(effectiveTheme, activeCustom);
     }
+
+    let isDarkMode = effectiveTheme.isDark();
+    if (!isDarkMode && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const computedScheme = window.getComputedStyle(doc).getPropertyValue('--color-scheme');
+        if (computedScheme && computedScheme.trim().toLowerCase() === 'dark') {
+            isDarkMode = true;
+        }
+    }
+    doc.setAttribute('data-uli-theme-mode', isDarkMode ? 'dark' : 'light');
 };
 
 export {

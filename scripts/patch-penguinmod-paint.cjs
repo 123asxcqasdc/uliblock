@@ -61,28 +61,149 @@ const patchScratchPaintDir = (paintDir) => {
     let changedCount = 0;
 
     // 1. Patch src/css/colors.css to follow UliBlock theme CSS variables (defaulting to UliBlock green)
-    if (replaceAndWrite(path.join(srcDir, 'css', 'colors.css'), css => css
-        .replace(
-            /\$motion-primary:\s*hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*\)\s*;/gi,
-            `$motion-primary: var(--paint-looks-secondary, ${ULIBLOCK_GREEN});`
-        )
-        .replace(
-            /\$motion-tertiary:\s*#007da3\s*;/gi,
-            `$motion-tertiary: var(--looks-secondary-dark, ${ULIBLOCK_GREEN_DARK});`
-        )
-        .replace(
-            /\$motion-transparent:\s*hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.35\s*\)\s*;/gi,
-            '$motion-transparent: var(--paint-looks-transparent, rgba(34, 166, 48, 0.35));'
-        )
+    if (replaceAndWrite(path.join(srcDir, 'css', 'colors.css'), css => {
+        let next = css
+            .replace(
+                /\$motion-primary:\s*hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*\)\s*;/gi,
+                `$motion-primary: var(--paint-looks-secondary, ${ULIBLOCK_GREEN});`
+            )
+            .replace(
+                /\$motion-tertiary:\s*#007da3\s*;/gi,
+                `$motion-tertiary: var(--looks-secondary-dark, ${ULIBLOCK_GREEN_DARK});`
+            )
+            .replace(
+                /\$motion-transparent:\s*hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.35\s*\)\s*;/gi,
+                '$motion-transparent: var(--paint-looks-transparent, rgba(34, 166, 48, 0.35));'
+            );
+        if (!next.includes('$input-background:')) {
+            next += '\n$input-background: var(--paint-input-background, #ffffff);';
+        }
+        if (!next.includes('$popover-background:')) {
+            next += '\n$popover-background: var(--paint-popover-background, #ffffff);';
+        }
+        return next;
+    })) {
+        changedCount++;
+    }
+
+    // 2. Patch color-picker CSS: use theme variables instead of hardcoded white/#ddd/#575E75/[theme="dark"]
+    if (replaceAndWrite(path.join(srcDir, 'components', 'color-picker', 'color-picker.css'), css => {
+        let next = css
+            .replace(/#00c3ff/gi, `var(--paint-looks-secondary, ${ULIBLOCK_GREEN})`)
+            .replace(/hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.2\s*\)/gi, 'var(--looks-light-transparent, rgba(34, 166, 48, 0.2))')
+            .replace(/background:\s*white;/g, 'background: $popover-background;')
+            .replace(/fill:\s*white;/g, 'fill: $popover-background;')
+            .replace(/border:\s*1px solid #ddd;/g, 'border: 1px solid $form-border;')
+            .replace(/stroke:\s*#ddd;/g, 'stroke: $form-border;')
+            .replace(/color:\s*#575E75;/gi, 'color: $text-primary;')
+            .replace(/\[theme="dark"\] \.row-header\s*\{[^}]*\}/g, '[data-paint-theme="dark"] .row-header {\n    color: $text-primary;\n}')
+            .replace(/border-top:\s*1px solid #ddd;/g, 'border-top: 1px solid $form-border;')
+            .replace(/\[theme="dark"\] \.divider\s*\{[^}]*\}/g, '[data-paint-theme="dark"] .divider {\n    border-color: $form-border;\n}')
+            .replace(/\[theme="dark"\] \.swatch\s*\{[^}]*\}/g, '[data-paint-theme="dark"] .swatch {\n    border-color: $form-border;\n}');
+
+        if (!next.includes('/* uliblock-color-picker-theme */')) {
+            next += `
+/* uliblock-color-picker-theme */
+.swatch {
+    background-color: $input-background;
+}
+.picker-row + .swatch-row > .swatches:last-child .swatch-icon {
+    filter: var(--paint-filter-icon-gray, none);
+}
+.picker-row .picker-color {
+    height: 2rem;
+    padding: 2px;
+    border: 1px solid $form-border;
+    background-color: $input-background;
+}
+[dir="ltr"] .picker-row .picker-color {
+    border-top-left-radius: 1rem;
+    border-bottom-left-radius: 1rem;
+    border-right: none;
+}
+[dir="rtl"] .picker-row .picker-color {
+    border-top-right-radius: 1rem;
+    border-bottom-right-radius: 1rem;
+    border-left: none;
+}
+.picker-row .picker-color::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+.picker-row .picker-color::-webkit-color-swatch {
+    border: none;
+    border-radius: inherit;
+}
+`;
+        }
+        return next;
+    })) {
+        changedCount++;
+    }
+
+    // 2b. Patch color-button CSS (arrow color, border, outline-swatch cutout background)
+    if (replaceAndWrite(path.join(srcDir, 'components', 'color-button', 'color-button.css'), css => css
+        .replace(/\[theme="dark"\]/g, '[data-paint-theme="dark"]')
+        .replace(/border:\s*1px solid rgba\(0,\s*0,\s*0,\s*0\.25\);/g, 'border: 1px solid var(--paint-form-border, rgba(0, 0, 0, 0.25));')
+        .replace(/color:\s*#575e75;/gi, 'color: $text-primary;')
+        .replace(/background:\s*white;/g, 'background: var(--assets-background, var(--ui-white, white));')
     )) {
         changedCount++;
     }
 
-    // 2. Patch color-picker active swatch border/glow
-    if (replaceAndWrite(path.join(srcDir, 'components', 'color-picker', 'color-picker.css'), css => css
-        .replace(/#00c3ff/gi, `var(--paint-looks-secondary, ${ULIBLOCK_GREEN})`)
-        .replace(/hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.2\s*\)/gi, 'var(--looks-light-transparent, rgba(34, 166, 48, 0.2))')
+    // 2c. Patch forms/input.css so paint inputs (HEX, HSB/opacity readouts, costume name, etc.) use theme input background
+    if (replaceAndWrite(path.join(srcDir, 'components', 'forms', 'input.css'), css => {
+        let next = css;
+        if (!next.includes('/* uliblock-input-theme */')) {
+            next = next.replace(
+                /(\.input-form\s*\{[\s\S]*?color:\s*\$text-primary;)/,
+                '$1\n    /* uliblock-input-theme */\n    background-color: $input-background;'
+            );
+        }
+        return next
+            .replace(/\[theme="dark"\]/g, '[data-paint-theme="dark"]')
+            .replace(/background:\s*rgb\(30,\s*30,\s*30\);/g, 'background-color: $input-background;')
+            .replace(/border-color:\s*rgba\(255,\s*255,\s*255,\s*0\.15\);/g, 'border-color: $form-border;')
+            .replace(/\[data-paint-theme="dark"\] \.input-form:hover\s*\{[^}]*\}/g, '[data-paint-theme="dark"] .input-form:hover {\n    border-color: $motion-primary;\n}')
+            .replace(/\[data-paint-theme="dark"\] \.input-form:focus\s*\{[^}]*\}/g, '[data-paint-theme="dark"] .input-form:focus {\n    border-color: $motion-primary;\n}');
+    })) {
+        changedCount++;
+    }
+
+    // 2d. Patch button/button.css so paint buttons and labels inherit theme text color
+    if (replaceAndWrite(path.join(srcDir, 'components', 'button', 'button.css'), css => {
+        if (!css.includes('color: $text-primary;')) {
+            return css.replace(/background:\s*none;/, 'background: none;\n    color: $text-primary;');
+        }
+        return css;
+    })) {
+        changedCount++;
+    }
+
+    // 2e. Patch paint-editor.css, tool-select-base.css, and mode-tools.css ([theme="dark"] -> [data-paint-theme="dark"] & CSS vars)
+    if (replaceAndWrite(path.join(srcDir, 'components', 'paint-editor', 'paint-editor.css'), css => css
+        .replace(/\[theme="dark"\]/g, '[data-paint-theme="dark"]')
+        .replace(/border:\s*1px solid #e8edf1;/gi, 'border: 1px solid $ui-pane-border;')
+        .replace(/filter:\s*brightness\(1\.7\);/g, 'filter: var(--paint-filter-icon-gray, brightness(1.7));')
     )) {
+        changedCount++;
+    }
+
+    if (replaceAndWrite(path.join(srcDir, 'components', 'tool-select-base', 'tool-select-base.css'), css => css
+        .replace(/\[theme="dark"\]/g, '[data-paint-theme="dark"]')
+        .replace(/filter:\s*brightness\(1\.7\);/g, 'filter: var(--paint-filter-icon-gray, brightness(1.7));')
+    )) {
+        changedCount++;
+    }
+
+    if (replaceAndWrite(path.join(srcDir, 'components', 'mode-tools', 'mode-tools.css'), css => {
+        let next = css
+            .replace(/\[theme="dark"\]/g, '[data-paint-theme="dark"]')
+            .replace(/filter:\s*brightness\(1\.7\);/g, 'filter: var(--paint-filter-icon-gray, brightness(1.7));');
+        if (!next.includes('/* uliblock-mode-tools-theme */')) {
+            next += '\n/* uliblock-mode-tools-theme */\n.drop-item-shape-tool-label {\n    color: $text-primary;\n}\n';
+        }
+        return next;
+    })) {
         changedCount++;
     }
 
@@ -91,6 +212,10 @@ const patchScratchPaintDir = (paintDir) => {
         .replace(/hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.5\s*\)/gi, 'var(--motion-primary-transparent, rgba(34, 166, 48, 0.5))')
         .replace(/hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*1\s*\)/gi, `var(--paint-looks-secondary, ${ULIBLOCK_GREEN})`)
         .replace(/hsla\(\s*194\s*,\s*100%\s*,\s*50%\s*,\s*0\.35\s*\)/gi, 'var(--paint-looks-transparent, rgba(34, 166, 48, 0.35))')
+        .replace(/background-color:\s*white;/g, 'background-color: var(--ui-modal-background, white);')
+        .replace(/\.promptBox\s*\{([^}]*?)color:\s*black;/g, '.promptBox {$1color: var(--ui-modal-foreground, black);')
+        .replace(/\.deny\s*\{([^}]*?)color:\s*black;/g, '.deny {$1color: var(--text-primary, black);')
+        .replace(/outline-color:\s*rgba\(0,\s*0,\s*0,\s*0\.15\);/g, 'outline-color: var(--ui-black-transparent, rgba(0, 0, 0, 0.15));')
     )) {
         changedCount++;
     }

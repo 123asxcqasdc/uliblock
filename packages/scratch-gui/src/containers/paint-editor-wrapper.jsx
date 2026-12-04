@@ -9,6 +9,7 @@ import {openFontsModal} from '../reducers/modals';
 
 import {connect} from 'react-redux';
 import {Theme} from '../lib/themes/index.js';
+import {getActiveCustomTheme} from '../lib/themes/uli-custom-themes.js';
 
 class PaintEditorWrapper extends React.Component {
     constructor (props) {
@@ -72,6 +73,13 @@ class PaintEditorWrapper extends React.Component {
             ...componentProps
         } = this.props;
         const costume = vm.getCostume(selectedCostumeIndex);
+        const activeCustom = getActiveCustomTheme();
+        let isDark = activeCustom ? Boolean(activeCustom.darkMode) : this.props.theme.isDark();
+        if (!isDark && typeof document !== 'undefined' && document.documentElement) {
+            if (document.documentElement.getAttribute('data-uli-theme-mode') === 'dark') {
+                isDark = true;
+            }
+        }
         return (
             <PaintEditor
                 {...componentProps}
@@ -79,7 +87,7 @@ class PaintEditorWrapper extends React.Component {
                 onUpdateImage={this.handleUpdateImage}
                 onUpdateName={this.handleUpdateName}
                 fontInlineFn={this.fontInlineFn}
-                theme={this.props.theme.isDark() ? 'dark' : 'light'}
+                theme={isDark ? 'dark' : 'light'}
                 customFonts={this.state.fonts}
                 width={this.props.customStageSize.width}
                 height={this.props.customStageSize.height}
