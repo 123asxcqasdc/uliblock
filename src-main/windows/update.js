@@ -3,12 +3,18 @@ const {getLocale, getStrings} = require('../l10n');
 const {APP_NAME} = require('../brand');
 const openExternal = require('../open-external');
 const {startSelfUpdate, scheduleUpdateAfterWork} = require('../auto-updater');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 let openUpdateWindow = null;
 
 class UpdateWindow extends AbstractWindow {
   constructor ({currentVersion, latestVersion, tag, releaseUrl, releaseNotes}) {
     super();
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.isDark ? '#121712' : '#f6faf6');
+    }
 
     openUpdateWindow = this;
     this.isUpdating = false;
@@ -21,7 +27,8 @@ class UpdateWindow extends AbstractWindow {
       event.returnValue = {
         appName: APP_NAME,
         locale: getLocale(),
-        strings: getStrings()
+        strings: getStrings(),
+        theme: getResolvedWindowTheme()
       };
     });
 
@@ -41,6 +48,12 @@ class UpdateWindow extends AbstractWindow {
         this.window.webContents.send('update-progress', payload);
       }
     };
+
+    const unsubscribeTheme = onWindowThemeChanged((theme) => {
+      if (!this.window.isDestroyed() && this.window.webContents && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send('window-theme-changed', theme);
+      }
+    });
 
     this.ipc.handle('start-update', async () => {
       if (this.isUpdating) {
@@ -116,6 +129,7 @@ class UpdateWindow extends AbstractWindow {
     });
 
     this.window.on('closed', () => {
+      unsubscribeTheme();
       if (openUpdateWindow === this) {
         openUpdateWindow = null;
       }

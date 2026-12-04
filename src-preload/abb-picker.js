@@ -9,5 +9,10 @@ contextBridge.exposeInMainWorld('ABBPickerPreload', {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('abb-picker:devices-updated', handler);
     return () => ipcRenderer.removeListener('abb-picker:devices-updated', handler);
+  },
+  onThemeChanged: (callback) => {
+    const handler = (_event, theme) => callback(theme);
+    ipcRenderer.on('window-theme-changed', handler);
+    return () => ipcRenderer.removeListener('window-theme-changed', handler);
   }
 });

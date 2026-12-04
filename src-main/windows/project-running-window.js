@@ -12,6 +12,7 @@ const {
   onDeferredUpdateProgress,
   dismissDeferredUpdateError
 } = require('../auto-updater');
+const {setUiTheme} = require('../window-theme');
 
 const listLocalFiles = async () => {
   const files = await fsPromises.readdir(path.join(__dirname, '../../dist-library-files/'));
@@ -66,6 +67,7 @@ class ProjectRunningWindow extends AbtractWindow {
     });
     this.ipc.handle('update:get-deferred-state', () => getDeferredUpdateSnapshot());
     this.ipc.handle('update:dismiss-deferred-error', () => dismissDeferredUpdateError());
+    this.ipc.handle('theme:sync', (_event, payload) => setUiTheme(payload));
 
     const safeSend = (channel, payload) => {
       if (!this.window.isDestroyed() && !this.window.webContents.isDestroyed()) {

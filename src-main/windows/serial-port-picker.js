@@ -1,6 +1,7 @@
 const AbstractWindow = require('./abstract');
 const {APP_NAME} = require('../brand');
 const {getLocale} = require('../l10n');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 /** @type {WeakMap<Electron.BrowserWindow, SerialPortPickerWindow>} */
 const activePickersByParent = new WeakMap();
@@ -26,6 +27,11 @@ class SerialPortPickerWindow extends AbstractWindow {
     super({
       parentWindow
     });
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.isDark ? '#121712' : '#f6faf6');
+    }
 
     this.session = session;
     this.callback = callback;
@@ -67,11 +73,18 @@ class SerialPortPickerWindow extends AbstractWindow {
       activePickersByParent.set(this.parentWindow, this);
     }
 
+    this.unsubscribeTheme = onWindowThemeChanged((theme) => {
+      if (!this.window.isDestroyed() && this.window.webContents && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send('window-theme-changed', theme);
+      }
+    });
+
     this.ipc.on('init', (event) => {
       event.returnValue = {
         appName: APP_NAME,
         locale,
-        ports: this.ports
+        ports: this.ports,
+        theme: getResolvedWindowTheme()
       };
     });
 
@@ -113,6 +126,10 @@ class SerialPortPickerWindow extends AbstractWindow {
       if (activePickersByParent.get(this.parentWindow) === this) {
         activePickersByParent.delete(this.parentWindow);
       }
+    }
+    if (typeof this.unsubscribeTheme === 'function') {
+      this.unsubscribeTheme();
+      this.unsubscribeTheme = null;
     }
   }
 

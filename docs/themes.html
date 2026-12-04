@@ -93,6 +93,7 @@
           <section id="colors-fonts">
             <h2>2. Цвета, скругление и шрифты</h2>
             <ul>
+              <li><strong>Тёмный режим (<code>darkMode</code>):</strong> логический флаг (<code>true</code> / <code>false</code>), задающий светлый или тёмный интерфейс для всей темы (включая вспомогательные окна Uli ABB, выбора порта и обновлений). Пока активна кастомная тема, переключатель тёмного режима в меню «Настройки» заблокирован и управляется самой темой.</li>
               <li><strong>Акцентный цвет (<code>accentColor</code>):</strong> перекрашивает кнопки, вкладки, выделение категорий, подсветку перетаскивания блоков и панель меню (автоматически вычисляются тёмные и полупрозрачные оттенки через CSS-переменные <code>--motion-primary</code>, <code>--looks-secondary</code>, <code>--looks-secondary-dark</code>, <code>--extensions-primary</code>).</li>
               <li><strong>Отдельный цвет верхней панели (<code>menuBarColor</code>):</strong> позволяет задать шапке цвет, отличный от основного акцента (например, тёмный графит при ярком акценте).</li>
               <li><strong>Скругление элементов (<code>uiRoundness</code>):</strong> число от <code>0</code> до <code>20</code> (px) — влияет на кнопки сцены, элементы панели спрайтов, вкладки и модальные окна.</li>
@@ -172,6 +173,7 @@
             <p>Ниже приведён минимальный шаблон файла темы, который можно редактировать в любом текстовом редакторе и импортировать в UliBlock:</p>
 <pre><code>{
   "name": "Cyber Neon",
+  "darkMode": true,
   "accentColor": "#00d48a",
   "useCustomAccent": true,
   "menuBarColor": "#0e1d18",
@@ -226,6 +228,7 @@
           <section id="colors-fonts">
             <h2>2. Colors, Roundness &amp; Fonts</h2>
             <ul>
+              <li><strong>Dark Mode (<code>darkMode</code>):</strong> boolean flag (<code>true</code> / <code>false</code>) controlling light or dark UI mode for the editor and auxiliary windows (Uli ABB, serial port picker, and update dialog). While a custom theme is active, the manual light/dark toggle in Settings is locked and controlled by the theme.</li>
               <li><strong>Accent Color (<code>accentColor</code>):</strong> recolors buttons, tabs, category highlights, block drop highlights, and menus via CSS variables (<code>--motion-primary</code>, <code>--looks-secondary</code>, <code>--looks-secondary-dark</code>, <code>--extensions-primary</code>).</li>
               <li><strong>Menu Bar Color (<code>menuBarColor</code>):</strong> optional override for the top bar background independent from the main accent.</li>
               <li><strong>UI Roundness (<code>uiRoundness</code>):</strong> number from <code>0</code> to <code>20</code> (px) applied to stage buttons, sprite cards, tabs, and modals.</li>
@@ -294,6 +297,7 @@
             <p>Minimal template you can edit manually and import into UliBlock:</p>
 <pre><code>{
   "name": "Cyber Neon",
+  "darkMode": true,
   "accentColor": "#00d48a",
   "useCustomAccent": true,
   "menuBarColor": "#0e1d18",

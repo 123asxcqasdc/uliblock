@@ -521,6 +521,22 @@ class ThemeEditorModalComponent extends React.Component {
                                             <label className={styles.fieldRow}>
                                                 <input
                                                     type="checkbox"
+                                                    checked={Boolean(draft.darkMode)}
+                                                    onChange={e => onUpdateDraft({darkMode: e.target.checked})}
+                                                />
+                                                <span style={{fontSize: '13px', fontWeight: 600}}>
+                                                    {isRu ? 'Тёмный режим интерфейса' : 'Dark interface mode'}
+                                                </span>
+                                                <span style={{fontSize: '11.5px', opacity: 0.7}}>
+                                                    {isRu ?
+                                                        '(фиксируется при выборе этой темы)' :
+                                                        '(locked while this theme is active)'}
+                                                </span>
+                                            </label>
+
+                                            <label className={styles.fieldRow}>
+                                                <input
+                                                    type="checkbox"
                                                     checked={Boolean(draft.useCustomAccent)}
                                                     onChange={e => onUpdateDraft({useCustomAccent: e.target.checked})}
                                                 />

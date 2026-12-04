@@ -26,32 +26,31 @@
         --btn-bg: #e8eee8;
         --btn-hover: #dce4dc;
         --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-family: var(--font-family);
         color: var(--text);
         background-color: var(--bg);
       }
 
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #111611;
-          --surface: #1a211a;
-          --surface-alt: #141a14;
-          --surface-hover: #212d21;
-          --border: rgba(255, 255, 255, 0.13);
-          --text: #edf4ed;
-          --muted: #9aa99a;
-          --accent-soft: rgba(34, 166, 48, 0.22);
-          --warn: #f0ad4e;
-          --warn-soft: rgba(240, 173, 78, 0.18);
-          --error: #ef6461;
-          --error-soft: rgba(239, 100, 97, 0.18);
-          --tx: #66b2ff;
-          --tx-soft: rgba(102, 178, 255, 0.16);
-          --rx: #5dd39e;
-          --rx-soft: rgba(93, 211, 158, 0.16);
-          --btn-bg: #263026;
-          --btn-hover: #303c30;
-        }
+      :root[data-theme="dark"] {
+        --bg: #111611;
+        --surface: #1a211a;
+        --surface-alt: #141a14;
+        --surface-hover: #212d21;
+        --border: rgba(255, 255, 255, 0.13);
+        --text: #edf4ed;
+        --muted: #9aa99a;
+        --accent-soft: rgba(34, 166, 48, 0.22);
+        --warn: #f0ad4e;
+        --warn-soft: rgba(240, 173, 78, 0.18);
+        --error: #ef6461;
+        --error-soft: rgba(239, 100, 97, 0.18);
+        --tx: #66b2ff;
+        --tx-soft: rgba(102, 178, 255, 0.16);
+        --rx: #5dd39e;
+        --rx-soft: rgba(93, 211, 158, 0.16);
+        --btn-bg: #263026;
+        --btn-hover: #303c30;
       }
 
       * { box-sizing: border-box; }
@@ -210,6 +209,7 @@
         padding: 6px 11px;
         font-size: 12.5px;
         font-weight: 600;
+        font-family: inherit;
         cursor: pointer;
       }
       button:hover:not(:disabled) { background: var(--btn-hover); }
@@ -401,7 +401,7 @@
 
       <div class="card">
         <div class="row">
-          <label for="quick-mode">Selection mode:</label>
+          <label for="quick-mode" id="label-quick-mode">Selection mode:</label>
           <select id="quick-mode">
             <option value="picker">Uli ABB Connection Dialog (choose device)</option>
             <option value="list">Client List (forward matching devices)</option>
@@ -409,7 +409,7 @@
           </select>
 
           <label class="grow">
-            <span>Filter rule:</span>
+            <span id="label-quick-rule">Filter rule:</span>
             <input type="text" id="quick-rule" class="mono grow" placeholder="e.g. ROBOT_XXXX, /^BOT_\d+$/i">
           </label>
           <button id="btn-apply-quick-rule">Apply</button>
@@ -417,11 +417,11 @@
         <div class="row">
           <label>
             <input type="checkbox" id="chk-ignore-ext">
-            <span>Ignore extension UUID/name filters (scan all Bluetooth devices)</span>
+            <span id="label-ignore-ext">Ignore extension UUID/name filters (scan all Bluetooth devices)</span>
           </label>
           <label>
             <input type="checkbox" id="chk-show-filtered" checked>
-            <span>Show filtered-out devices</span>
+            <span id="label-show-filtered">Show filtered-out devices</span>
           </label>
           <span class="grow"></span>
           <span id="quick-rule-status" class="badge">No rule</span>
@@ -444,24 +444,24 @@
           <button id="btn-clear-rule">Clear</button>
         </div>
         <div class="preset-bar">
-          <span class="hint">Presets:</span>
+          <span class="hint" id="label-presets">Presets:</span>
           <button class="preset-btn" data-preset="ROBOT_XXXX">ROBOT_XXXX</button>
           <button class="preset-btn" data-preset="ROBOT_*">ROBOT_*</button>
           <button class="preset-btn" data-preset="ESP32_*, Arduino_*">ESP32_*, Arduino_*</button>
           <button class="preset-btn" data-preset="/^BOT_\d{4}$/i">/^BOT_\d{4}$/i</button>
         </div>
-        <div class="hint">
+        <div class="hint" id="rules-syntax-hint">
           <div><strong>Mask syntax:</strong> <code>XXXX</code> (2+ consecutive <code>X</code>) or <code>#</code> matches any digit <code>0-9</code>; <code>*</code> matches any characters; <code>?</code> matches any single character.</div>
           <div><strong>Lists &amp; Regex:</strong> Separate multiple patterns with commas (<code>ROBOT_XXXX, CAR_XXXX</code>), or wrap a JS regular expression in slashes (<code>/^ROBOT_[0-9]{4}$/i</code>). Plain text performs a case-insensitive substring match on name, address, or UUID.</div>
         </div>
         <label>
           <input type="checkbox" id="chk-auto-pick-single">
-          <span>Auto-connect when only 1 matching device is found (after 1.8s)</span>
+          <span id="label-auto-pick-single">Auto-connect when only 1 matching device is found (after 1.8s)</span>
         </label>
       </div>
 
       <div class="card">
-        <strong>Live Rule Tester</strong>
+        <strong id="live-tester-heading">Live Rule Tester</strong>
         <div class="row">
           <input type="text" id="test-sample-input" class="mono grow" value="ROBOT_4821" placeholder="Enter sample device name, e.g. ROBOT_4821">
           <span id="test-result-badge" class="badge">Testing...</span>
@@ -483,7 +483,7 @@
           <input type="text" id="log-search" class="grow" placeholder="Search logs (name, UUID, hex, session)...">
           <label>
             <input type="checkbox" id="chk-autoscroll" checked>
-            <span>Auto-scroll</span>
+            <span id="label-autoscroll">Auto-scroll</span>
           </label>
           <button id="btn-copy-logs">Copy</button>
           <button id="btn-export-logs">Export</button>
@@ -493,14 +493,50 @@
 
       <div class="log-list" id="log-list"></div>
 
-      <div class="api-box">
+      <div class="api-box" id="api-box-hint">
         Extension Developers: connect via <code>ws://127.0.0.1:20112/abb/ble</code> (or <code>/abb/bt</code>), call <code>window.UliABB.requestDevice()</code>, or read live logs via <code>window.UliABB.onLog(cb)</code> / JSON-RPC <code>abb.subscribeLogs</code>.
       </div>
     </div>
 
     <script>
+      const applyWindowTheme = (theme) => {
+        if (!theme || typeof theme !== 'object') return;
+        const root = document.documentElement;
+        root.setAttribute('data-theme', theme.isDark ? 'dark' : 'light');
+        if (theme.accentColor) root.style.setProperty('--accent', theme.accentColor);
+        if (theme.accentHover) root.style.setProperty('--accent-hover', theme.accentHover);
+        if (theme.accentSoft) root.style.setProperty('--accent-soft', theme.accentSoft);
+
+        let fontStyle = document.getElementById('uli-window-font');
+        if (theme.customFontDataUrl && theme.customFontFaceName) {
+          if (!fontStyle) {
+            fontStyle = document.createElement('style');
+            fontStyle.id = 'uli-window-font';
+            document.head.appendChild(fontStyle);
+          }
+          const safeUrl = theme.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+          fontStyle.textContent = `@font-face { font-family: "${theme.customFontFaceName}"; src: url("${safeUrl}"); font-display: swap; }`;
+        } else if (fontStyle) {
+          fontStyle.remove();
+        }
+        if (theme.fontFamily) {
+          root.style.setProperty('--font-family', theme.fontFamily);
+        } else {
+          root.style.removeProperty('--font-family');
+        }
+      };
+
       const api = window.ABBPreload;
       const initData = api.init();
+      applyWindowTheme(initData.theme);
+      if (typeof api.onThemeChanged === 'function') {
+        api.onThemeChanged(applyWindowTheme);
+      }
+
+      const locale = String(initData.locale || 'en');
+      const isRu = locale.toLowerCase().startsWith('ru');
+      const t = (ru, en) => (isRu ? ru : en);
+      document.documentElement.lang = locale;
 
       let currentStatus = initData.status;
       let logs = Array.isArray(initData.logs) ? initData.logs.slice() : [];
@@ -541,6 +577,86 @@
         logList: document.getElementById('log-list')
       };
 
+      const applyTranslations = () => {
+        document.getElementById('title-text').textContent = t(
+          'Uli ABB — Расширенный мост Bluetooth',
+          'Uli ABB — Advanced Bluetooth Bridge'
+        );
+        document.getElementById('label-enabled').textContent = t('Мост включён', 'Bridge Enabled');
+        document.getElementById('tab-devices-label').textContent = t('Устройства и выбор', 'Devices & Picker');
+        document.getElementById('tab-rules-label').textContent = t('Правила фильтра', 'Filter Rules');
+        document.getElementById('tab-logs-label').textContent = t('Журнал событий', 'Live Logs');
+
+        els.btnRescan.textContent = t('Обновить', 'Rescan');
+        els.btnCancelPicker.textContent = t('Отмена', 'Cancel');
+        document.getElementById('label-quick-mode').textContent = t('Режим выбора:', 'Selection mode:');
+        els.quickMode.options[0].textContent = t(
+          'Диалог подключения Uli ABB (выбор вручную)',
+          'Uli ABB Connection Dialog (choose device)'
+        );
+        els.quickMode.options[1].textContent = t(
+          'Список клиента (передача подходящих устройств)',
+          'Client List (forward matching devices)'
+        );
+        els.quickMode.options[2].textContent = t(
+          'Авто (подключать ближайшее подходящее)',
+          'Auto (connect nearest matching)'
+        );
+        document.getElementById('label-quick-rule').textContent = t('Правило фильтра:', 'Filter rule:');
+        els.quickRule.placeholder = t('напр. ROBOT_XXXX, /^BOT_\\d+$/i', 'e.g. ROBOT_XXXX, /^BOT_\\d+$/i');
+        els.btnApplyQuickRule.textContent = t('Применить', 'Apply');
+        document.getElementById('label-ignore-ext').textContent = t(
+          'Игнорировать фильтры UUID/имён расширений (искать все Bluetooth-устройства)',
+          'Ignore extension UUID/name filters (scan all Bluetooth devices)'
+        );
+        document.getElementById('label-show-filtered').textContent = t(
+          'Показывать отфильтрованные устройства',
+          'Show filtered-out devices'
+        );
+
+        document.getElementById('rules-heading').textContent = t(
+          'Правило фильтрации по имени или адресу устройства',
+          'Device Name / Address Filter Rule'
+        );
+        els.ruleInput.placeholder = t(
+          'напр. ROBOT_XXXX или ROBOT_*, ESP32_* или /^ROBOT_\\d{4}$/i',
+          'e.g. ROBOT_XXXX or ROBOT_*, ESP32_* or /^ROBOT_\\d{4}$/i'
+        );
+        els.btnSaveRule.textContent = t('Сохранить правило', 'Save Rule');
+        els.btnClearRule.textContent = t('Очистить', 'Clear');
+        document.getElementById('label-presets').textContent = t('Шаблоны:', 'Presets:');
+        if (isRu) {
+          document.getElementById('rules-syntax-hint').innerHTML =
+            '<div><strong>Синтаксис масок:</strong> <code>XXXX</code> (2 и более подряд <code>X</code>) или <code>#</code> совпадает с любой цифрой <code>0-9</code>; <code>*</code> — любые символы; <code>?</code> — один любой символ.</div>' +
+            '<div><strong>Списки и Regex:</strong> Разделяйте несколько шаблонов запятыми (<code>ROBOT_XXXX, CAR_XXXX</code>) или оберните регулярное выражение JS в слэши (<code>/^ROBOT_[0-9]{4}$/i</code>). Обычный текст ищет подстроку без учёта регистра по имени, адресу или UUID.</div>';
+        }
+        document.getElementById('label-auto-pick-single').textContent = t(
+          'Автоматически подключаться, если найдено ровно 1 подходящее устройство (через 1.8 с)',
+          'Auto-connect when only 1 matching device is found (after 1.8s)'
+        );
+        document.getElementById('live-tester-heading').textContent = t('Проверка правила в реальном времени', 'Live Rule Tester');
+        els.testSampleInput.placeholder = t('Введите пример имени устройства, напр. ROBOT_4821', 'Enter sample device name, e.g. ROBOT_4821');
+
+        els.logFilterLevel.options[0].textContent = t('Все уровни', 'All levels');
+        els.logFilterLevel.options[1].textContent = t('Пакеты данных RX / TX', 'RX / TX Data Packets');
+        els.logFilterLevel.options[2].textContent = t('Инфо / Предупр. / Ошибки', 'Info / Warn / Error');
+        els.logFilterLevel.options[3].textContent = t('Только ошибки', 'Errors only');
+        els.logSearch.placeholder = t(
+          'Поиск по журналу (имя, UUID, hex, сессия)...',
+          'Search logs (name, UUID, hex, session)...'
+        );
+        document.getElementById('label-autoscroll').textContent = t('Автопрокрутка', 'Auto-scroll');
+        els.btnCopyLogs.textContent = t('Копировать', 'Copy');
+        els.btnExportLogs.textContent = t('Экспорт', 'Export');
+        els.btnClearLogs.textContent = t('Очистить', 'Clear');
+        if (isRu) {
+          document.getElementById('api-box-hint').innerHTML =
+            'Разработчикам расширений: подключайтесь к <code>ws://127.0.0.1:20112/abb/ble</code> (или <code>/abb/bt</code>), вызывайте <code>window.UliABB.requestDevice()</code> или читайте журнал в реальном времени через <code>window.UliABB.onLog(cb)</code> / JSON-RPC <code>abb.subscribeLogs</code>.';
+        }
+      };
+
+      applyTranslations();
+
       const switchTab = (tabName) => {
         activeTab = tabName;
         document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -567,6 +683,19 @@
         return `${hh}:${mm}:${ss}.${ms}`;
       };
 
+      const formatSessionState = (state) => {
+        if (!isRu) return state;
+        const map = {
+          idle: 'ожидание',
+          picking: 'выбор устройства',
+          discovering: 'поиск',
+          connecting: 'подключение',
+          connected: 'подключено',
+          cancelled: 'отменено'
+        };
+        return map[state] || state;
+      };
+
       const renderStatus = () => {
         const st = currentStatus;
         const cfg = st.config || {};
@@ -576,8 +705,10 @@
           ? 'Windows WinRT'
           : (st.platform === 'linux' ? 'Linux BlueZ' : st.platform);
         const stateText = st.status === 'running'
-          ? `Listening on ws://127.0.0.1:${st.port}/abb/ble`
-          : (st.status === 'error' ? `Error: ${st.lastError || 'unknown'}` : 'Stopped');
+          ? t(`Слушает на ws://127.0.0.1:${st.port}/abb/ble`, `Listening on ws://127.0.0.1:${st.port}/abb/ble`)
+          : (st.status === 'error'
+            ? t(`Ошибка: ${st.lastError || 'неизвестно'}`, `Error: ${st.lastError || 'unknown'}`)
+            : t('Остановлен', 'Stopped'));
         els.statusSub.textContent = `${platformLabel} • ${stateText}`;
 
         els.toggleEnabled.checked = Boolean(st.enabled);
@@ -592,29 +723,32 @@
         els.chkAutoPickSingle.checked = Boolean(cfg.autoPickSingle);
 
         if (!cfg.filterRule) {
-          els.quickRuleStatus.textContent = 'No rule';
+          els.quickRuleStatus.textContent = t('Нет правила', 'No rule');
           els.quickRuleStatus.className = 'badge';
-          els.rulesValidBadge.textContent = 'No filter (match all)';
+          els.rulesValidBadge.textContent = t('Без фильтра (все устройства)', 'No filter (match all)');
           els.rulesValidBadge.className = 'badge';
         } else if (!cfg.filterRuleValid) {
-          els.quickRuleStatus.textContent = 'Invalid rule';
+          els.quickRuleStatus.textContent = t('Ошибка в правиле', 'Invalid rule');
           els.quickRuleStatus.className = 'badge err';
-          els.rulesValidBadge.textContent = `Invalid: ${cfg.filterRuleError || 'syntax error'}`;
+          els.rulesValidBadge.textContent = t(`Ошибка: ${cfg.filterRuleError || 'неверный синтаксис'}`, `Invalid: ${cfg.filterRuleError || 'syntax error'}`);
           els.rulesValidBadge.className = 'badge err';
         } else {
           els.quickRuleStatus.textContent = `${cfg.filterRuleKind}: ${cfg.filterRule}`;
           els.quickRuleStatus.className = 'badge ok';
-          els.rulesValidBadge.textContent = `Valid (${cfg.filterRuleKind})`;
+          els.rulesValidBadge.textContent = t(`Активно (${cfg.filterRuleKind})`, `Valid (${cfg.filterRuleKind})`);
           els.rulesValidBadge.className = 'badge ok';
         }
 
         const pickerSession = (st.sessions || []).find((s) => s.waitingForPick);
         if (pickerSession) {
           els.pickerBanner.classList.add('visible');
-          els.pickerBannerTitle.textContent = `Select a ${pickerSession.mode.toUpperCase()} device for session ${pickerSession.sessionId}`;
+          els.pickerBannerTitle.textContent = t(
+            `Выберите ${pickerSession.mode.toUpperCase()}-устройство для сессии ${pickerSession.sessionId}`,
+            `Select a ${pickerSession.mode.toUpperCase()} device for session ${pickerSession.sessionId}`
+          );
           els.pickerBannerSub.textContent = cfg.filterRule
-            ? `Active filter rule: ${cfg.filterRule}`
-            : 'Click "Connect" on the device you want to use.';
+            ? t(`Активное правило фильтра: ${cfg.filterRule}`, `Active filter rule: ${cfg.filterRule}`)
+            : t('Нажмите «Подключить» на нужном устройстве.', 'Click "Connect" on the device you want to use.');
         } else {
           els.pickerBanner.classList.remove('visible');
         }
@@ -631,11 +765,14 @@
           const empty = document.createElement('div');
           empty.className = 'empty-state';
           const title = document.createElement('strong');
-          title.textContent = 'No active Bluetooth sessions yet';
+          title.textContent = t('Активных Bluetooth-сессий пока нет', 'No active Bluetooth sessions yet');
           const p = document.createElement('div');
           p.className = 'hint';
           p.style.marginTop = '6px';
-          p.textContent = 'Open a hardware extension (e.g. micro:bit, LEGO, or a custom robot) and start scanning in the editor. Uli ABB will display discovered devices and live packets here.';
+          p.textContent = t(
+            'Откройте аппаратное расширение (например, micro:bit, LEGO или своего робота) и начните поиск в редакторе. Uli ABB покажет найденные устройства и пакеты в реальном времени здесь.',
+            'Open a hardware extension (e.g. micro:bit, LEGO, or a custom robot) and start scanning in the editor. Uli ABB will display discovered devices and live packets here.'
+          );
           empty.appendChild(title);
           empty.appendChild(p);
           els.sessionsContainer.appendChild(empty);
@@ -652,17 +789,20 @@
           const hLeft = document.createElement('div');
           hLeft.className = 'grow';
           const hStrong = document.createElement('strong');
-          hStrong.textContent = `Session ${sess.sessionId} (${sess.mode.toUpperCase()})`;
+          hStrong.textContent = t(
+            `Сессия ${sess.sessionId} (${sess.mode.toUpperCase()})`,
+            `Session ${sess.sessionId} (${sess.mode.toUpperCase()})`
+          );
           const stBadge = document.createElement('span');
           stBadge.className = `badge ${sess.state === 'connected' ? 'ok' : (sess.waitingForPick ? 'warn' : '')}`;
           stBadge.style.marginLeft = '8px';
-          stBadge.textContent = sess.state;
+          stBadge.textContent = formatSessionState(sess.state);
           hLeft.appendChild(hStrong);
           hLeft.appendChild(stBadge);
           header.appendChild(hLeft);
 
           const rescanBtn = document.createElement('button');
-          rescanBtn.textContent = 'Rescan';
+          rescanBtn.textContent = t('Обновить', 'Rescan');
           rescanBtn.addEventListener('click', () => {
             api.rescan(sess.sessionId).catch(() => {});
           });
@@ -671,7 +811,7 @@
           if (sess.connectedPeripheralId) {
             const discBtn = document.createElement('button');
             discBtn.className = 'danger';
-            discBtn.textContent = 'Disconnect';
+            discBtn.textContent = t('Отключить', 'Disconnect');
             discBtn.addEventListener('click', () => {
               api.disconnectSession(sess.sessionId).catch(() => {});
             });
@@ -687,8 +827,8 @@
             const none = document.createElement('div');
             none.className = 'hint';
             none.textContent = (sess.devices || []).length > 0
-              ? 'Devices were found, but none match the current filter rule.'
-              : 'Scanning for nearby Bluetooth devices...';
+              ? t('Устройства найдены, но ни одно не подходит под текущее правило фильтра.', 'Devices were found, but none match the current filter rule.')
+              : t('Поиск Bluetooth-устройств поблизости...', 'Scanning for nearby Bluetooth devices...');
             card.appendChild(none);
           } else {
             for (const dev of visibleDevices) {
@@ -704,7 +844,7 @@
               const nameEl = document.createElement('div');
               nameEl.className = 'device-name';
               const nameText = document.createElement('span');
-              nameText.textContent = dev.name || 'Bluetooth Device';
+              nameText.textContent = dev.name || t('Bluetooth-устройство', 'Bluetooth Device');
               nameEl.appendChild(nameText);
 
               const rssiBadge = document.createElement('span');
@@ -715,33 +855,33 @@
               if (dev.matchedFilterRule && currentStatus.config && currentStatus.config.filterRule) {
                 const matchBadge = document.createElement('span');
                 matchBadge.className = 'badge ok';
-                matchBadge.textContent = 'Rule match';
+                matchBadge.textContent = t('Совпадение', 'Rule match');
                 nameEl.appendChild(matchBadge);
               } else if (!dev.visibleInPicker) {
                 const filtBadge = document.createElement('span');
                 filtBadge.className = 'badge warn';
-                filtBadge.textContent = 'Filtered';
+                filtBadge.textContent = t('Отфильтровано', 'Filtered');
                 nameEl.appendChild(filtBadge);
               }
 
               if (!dev.matchedExtensionFilters) {
                 const extBadge = document.createElement('span');
                 extBadge.className = 'badge';
-                extBadge.textContent = 'Other BLE';
+                extBadge.textContent = t('Другой BLE', 'Other BLE');
                 nameEl.appendChild(extBadge);
               }
 
               if (isConnected) {
                 const connBadge = document.createElement('span');
                 connBadge.className = 'badge ok';
-                connBadge.textContent = 'Connected';
+                connBadge.textContent = t('Подключено', 'Connected');
                 nameEl.appendChild(connBadge);
               }
 
               const metaEl = document.createElement('div');
               metaEl.className = 'device-meta';
               const uuidsText = (dev.serviceUuids && dev.serviceUuids.length)
-                ? ` • UUIDs: ${dev.serviceUuids.join(', ')}`
+                ? ` • UUID: ${dev.serviceUuids.join(', ')}`
                 : '';
               metaEl.textContent = `${dev.address || dev.peripheralId}${uuidsText} • ${dev.filterMatchReason}`;
 
@@ -752,7 +892,7 @@
               const actions = document.createElement('div');
               const connectBtn = document.createElement('button');
               connectBtn.className = 'primary';
-              connectBtn.textContent = isConnected ? 'Connected' : 'Connect';
+              connectBtn.textContent = isConnected ? t('Подключено', 'Connected') : t('Подключить', 'Connect');
               connectBtn.disabled = isConnected;
               connectBtn.addEventListener('click', () => {
                 api.selectDevice(sess.sessionId, dev.peripheralId).catch((err) => {
@@ -845,13 +985,13 @@
         try {
           const res = await api.testFilter(rule, sample);
           if (!res.valid) {
-            els.testResultBadge.textContent = 'Invalid rule';
+            els.testResultBadge.textContent = t('Неверное правило', 'Invalid rule');
             els.testResultBadge.className = 'badge err';
           } else if (res.matched) {
-            els.testResultBadge.textContent = 'MATCH';
+            els.testResultBadge.textContent = t('СОВПАДАЕТ', 'MATCH');
             els.testResultBadge.className = 'badge ok';
           } else {
-            els.testResultBadge.textContent = 'NO MATCH';
+            els.testResultBadge.textContent = t('НЕ СОВПАДАЕТ', 'NO MATCH');
             els.testResultBadge.className = 'badge warn';
           }
           els.testResultReason.textContent = res.reason || '';
@@ -925,9 +1065,9 @@
           .join('\n');
         try {
           await navigator.clipboard.writeText(text);
-          els.btnCopyLogs.textContent = 'Copied!';
+          els.btnCopyLogs.textContent = t('Скопировано!', 'Copied!');
           setTimeout(() => {
-            els.btnCopyLogs.textContent = 'Copy';
+            els.btnCopyLogs.textContent = t('Копировать', 'Copy');
           }, 1200);
         } catch (_e) {
           // ignore

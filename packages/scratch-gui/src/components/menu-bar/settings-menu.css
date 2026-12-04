@@ -14,6 +14,11 @@
     gap: .5rem;
 }
 
+.option-disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
 .check {
     margin: 0 .25rem 0 0;
     visibility: hidden;

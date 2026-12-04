@@ -193,6 +193,16 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.3 — Параметр тёмного режима в темах, перевод Uli ABB и единая тема для вспомогательных окон
+
+- **Тёмный режим в файле кастомной темы (`packages/scratch-gui/src/lib/themes/{uli-custom-themes.js,themePersistance.js,guiHelpers.js}`, `containers/{uli-theme-editor-modal.jsx,tw-theme-manager-hoc.jsx}`, `components/uli-theme-editor/theme-editor-modal.jsx`, `components/menu-bar/{tw-theme-gui.jsx,settings-menu.css}`)**:
+  - В схему `.ulitheme.json` добавлен логический параметр `darkMode` и переключатель «Тёмный режим интерфейса» в редакторе тем (с живым предпросмотром).
+  - При активной кастомной теме переключение тёмного/светлого режима в меню «Настройки» блокируется (режим задаётся исключительно темой), а смена системной темы ОС не переопределяет его.
+- **Полная русская локализация Uli ABB (`src-renderer/abb/abb.html`, `src-main/l10n/generated-translations.json`)**:
+  - Исправлен баг, из-за которого окно Uli ABB всегда отображалось на английском языке — переведены все вкладки, режимы выбора, правила фильтра, тестер, статусы сессий и журнал событий.
+- **Синхронизация светлой/тёмной и кастомной темы во вспомогательных окнах (`src-main/{settings.js,window-theme.js}`, `src-main/windows/{project-running-window,abb,abb-picker,serial-port-picker,update}.js`, `src-preload/{editor,abb,abb-picker,serial-port-picker,update}.js`, `src-renderer/{abb/abb,abb-picker/abb-picker,serial-port-picker/serial-port-picker,update/update}.html`)**:
+  - Окна Uli ABB, компактного выбора Bluetooth-устройств, выбора последовательного порта (Web Serial) и автообновления теперь следуют текущей светлой/тёмной и кастомной теме редактора (акцентные цвета, цвет верхней панели, шрифт) и обновляются в реальном времени.
+
 ## v1.12.2 — Фоновое скачивание обновления и индикатор прогресса в редакторе
 
 - **Мгновенное закрытие окна обновления и прогресс в меню-баре (`src-main/auto-updater.js`, `src-main/windows/{update,project-running-window}.js`, `src-preload/editor.js`, `packages/scratch-gui/src/components/menu-bar/{menu-bar.jsx,uli-deferred-update-status.{jsx,css}}`)**:

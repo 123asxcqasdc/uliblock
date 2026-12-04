@@ -235,6 +235,13 @@ class Settings {
   set abbAutoPickSingle (abbAutoPickSingle) {
     this.data.abbAutoPickSingle = Boolean(abbAutoPickSingle);
   }
+
+  get uiTheme () {
+    return this.data.uiTheme && typeof this.data.uiTheme === 'object' ? this.data.uiTheme : null;
+  }
+  set uiTheme (uiTheme) {
+    this.data.uiTheme = uiTheme && typeof uiTheme === 'object' ? uiTheme : null;
+  }
 }
 
 module.exports = new Settings();

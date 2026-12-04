@@ -3,8 +3,9 @@ import PropTypes from 'prop-types';
 import {connect} from 'react-redux';
 import bindAll from 'lodash.bindall';
 import {applyGuiColors} from '../lib/themes/guiHelpers';
-import {BLOCKS_CUSTOM, Theme} from '../lib/themes';
+import {BLOCKS_CUSTOM, GUI_DARK, GUI_LIGHT, Theme} from '../lib/themes';
 import {detectTheme, onSystemPreferenceChange} from '../lib/themes/themePersistance';
+import {getActiveCustomTheme} from '../lib/themes/uli-custom-themes';
 import {setTheme} from '../reducers/theme';
 
 const TWThemeManagerHOC = function (WrappedComponent) {
@@ -31,6 +32,10 @@ const TWThemeManagerHOC = function (WrappedComponent) {
             let newTheme = detectTheme();
             if (this.props.reduxTheme.blocks === BLOCKS_CUSTOM) {
                 newTheme = newTheme.set('blocks', BLOCKS_CUSTOM);
+            }
+            const activeCustom = getActiveCustomTheme();
+            if (activeCustom) {
+                newTheme = newTheme.set('gui', activeCustom.darkMode ? GUI_DARK : GUI_LIGHT);
             }
             this.props.onChangeTheme(newTheme);
         }
