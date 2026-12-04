@@ -1,7 +1,22 @@
-import {Theme} from '.';
+import {GUI_DARK, GUI_LIGHT, Theme} from '.';
 import AddonHooks from '../../addons/hooks';
-import {applyActiveCustomTheme} from './uli-custom-themes';
+import {
+    applyActiveCustomTheme,
+    applyCustomTheme,
+    getActiveCustomTheme,
+    resolveThemeFont
+} from './uli-custom-themes';
 import './global-styles.css';
+
+const STANDARD_ACCENT_HEX = {
+    green: '#22a630',
+    red: '#ff4c4c',
+    purple: '#855cd6',
+    blue: '#4d97ff',
+    rainbow: '#ff4c4c'
+};
+
+let lastSyncedThemeSignature = '';
 
 const BLOCK_COLOR_NAMES = [
     // Corresponds to the name of the object in blockColors
@@ -31,23 +46,78 @@ const evaluateCSS = css => {
     return css;
 };
 
+const syncWindowThemeToMain = (effectiveTheme, customTheme) => {
+    if (
+        typeof window === 'undefined' ||
+        !window.EditorPreload ||
+        typeof window.EditorPreload.syncUiTheme !== 'function'
+    ) {
+        return;
+    }
+
+    const baseAccent = STANDARD_ACCENT_HEX[effectiveTheme.accent] || '#22a630';
+    const useCustomAccent = Boolean(customTheme && customTheme.useCustomAccent && customTheme.accentColor);
+    const accentColor = useCustomAccent ? customTheme.accentColor : baseAccent;
+    const menuBarColor = useCustomAccent ?
+        (customTheme.menuBarColor || customTheme.accentColor) :
+        baseAccent;
+    const resolvedFont = customTheme ? resolveThemeFont(customTheme) : {
+        fontFaceName: '',
+        cssFontFamily: '',
+        customFontDataUrl: ''
+    };
+    const uiRoundness = customTheme && typeof customTheme.uiRoundness === 'number' ?
+        customTheme.uiRoundness :
+        null;
+
+    const payload = {
+        isDark: effectiveTheme.isDark(),
+        accentColor,
+        menuBarColor,
+        fontFamily: resolvedFont.cssFontFamily || '',
+        customFontFaceName: resolvedFont.fontFaceName || '',
+        customFontDataUrl: resolvedFont.customFontDataUrl || '',
+        uiRoundness
+    };
+
+    const sig = JSON.stringify([
+        payload.isDark,
+        payload.accentColor,
+        payload.menuBarColor,
+        payload.fontFamily,
+        payload.customFontFaceName,
+        payload.customFontDataUrl.length,
+        payload.uiRoundness
+    ]);
+    if (sig === lastSyncedThemeSignature) {
+        return;
+    }
+    lastSyncedThemeSignature = sig;
+    window.EditorPreload.syncUiTheme(payload).catch(() => {});
+};
+
 /**
  * @param {Theme} theme the theme
+ * @param {object | null} [previewCustomTheme] optional unsaved custom theme preview
  */
-const applyGuiColors = theme => {
+const applyGuiColors = (theme, previewCustomTheme = null) => {
     const doc = document.documentElement;
+    const activeCustom = previewCustomTheme || getActiveCustomTheme();
+    const effectiveTheme = activeCustom ?
+        theme.set('gui', activeCustom.darkMode ? GUI_DARK : GUI_LIGHT) :
+        theme;
 
     const defaultGuiColors = Theme.light.getGuiColors();
     for (const [name, value] of Object.entries(defaultGuiColors)) {
         doc.style.setProperty(`--${name}-default`, value);
     }
 
-    const guiColors = theme.getGuiColors();
+    const guiColors = effectiveTheme.getGuiColors();
     for (const [name, value] of Object.entries(guiColors)) {
         doc.style.setProperty(`--${name}`, value);
     }
 
-    const blockColors = theme.getBlockColors();
+    const blockColors = effectiveTheme.getBlockColors();
     doc.style.setProperty('--editorTheme3-blockText', blockColors.text);
     doc.style.setProperty('--editorTheme3-inputColor', blockColors.textField);
     doc.style.setProperty('--editorTheme3-inputColor-text', blockColors.textFieldText);
@@ -75,7 +145,12 @@ const applyGuiColors = theme => {
     AddonHooks.recolorCallbacks.forEach(i => i());
 
     // Re-apply active UliBlock custom theme on top of base theme variables
-    applyActiveCustomTheme();
+    if (previewCustomTheme) {
+        applyCustomTheme(previewCustomTheme);
+    } else {
+        applyActiveCustomTheme();
+        syncWindowThemeToMain(effectiveTheme, activeCustom);
+    }
 };
 
 export {

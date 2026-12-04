@@ -1,4 +1,5 @@
-import {BLOCKS_CUSTOM, Theme} from '.';
+import {BLOCKS_CUSTOM, GUI_DARK, GUI_LIGHT, Theme} from '.';
+import {getActiveCustomTheme} from './uli-custom-themes';
 
 const matchMedia = query => (window.matchMedia ? window.matchMedia(query) : null);
 const PREFERS_HIGH_CONTRAST_QUERY = matchMedia('(prefers-contrast: more)');
@@ -48,30 +49,35 @@ const onSystemPreferenceChange = onChange => {
  */
 const detectTheme = () => {
     const systemPreferences = systemPreferencesTheme();
+    let detected = systemPreferences;
 
     try {
         const local = localStorage.getItem(STORAGE_KEY);
 
         // Migrate legacy preferences
         if (local === 'dark') {
-            return Theme.dark;
+            detected = Theme.dark;
+        } else if (local === 'light') {
+            detected = Theme.light;
+        } else if (local) {
+            const parsed = JSON.parse(local);
+            // Any invalid values in storage will be handled by Theme itself
+            detected = new Theme(
+                parsed.accent || systemPreferences.accent,
+                parsed.gui || systemPreferences.gui,
+                parsed.blocks || systemPreferences.blocks
+            );
         }
-        if (local === 'light') {
-            return Theme.light;
-        }
-
-        const parsed = JSON.parse(local);
-        // Any invalid values in storage will be handled by Theme itself
-        return new Theme(
-            parsed.accent || systemPreferences.accent,
-            parsed.gui || systemPreferences.gui,
-            parsed.blocks || systemPreferences.blocks
-        );
     } catch (e) {
         // ignore
     }
 
-    return systemPreferences;
+    const activeCustom = getActiveCustomTheme();
+    if (activeCustom) {
+        detected = detected.set('gui', activeCustom.darkMode ? GUI_DARK : GUI_LIGHT);
+    }
+
+    return detected;
 };
 
 /**

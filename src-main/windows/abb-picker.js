@@ -2,6 +2,7 @@ const AbstractWindow = require('./abstract');
 const {APP_NAME} = require('../brand');
 const {getLocale} = require('../l10n');
 const scratchLinkBridge = require('../scratch-link-bridge');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 /** @type {ABBPickerWindow | null} */
 let activePickerWindow = null;
@@ -13,6 +14,11 @@ class ABBPickerWindow extends AbstractWindow {
    */
   constructor (parentWindow, options) {
     super(parentWindow ? {parentWindow} : {});
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.isDark ? '#121712' : '#f6faf6');
+    }
 
     this.sessionId = String(options.sessionId || '');
     this.mode = String(options.mode || 'ble');
@@ -71,6 +77,12 @@ class ABBPickerWindow extends AbstractWindow {
       this.parentWindow.once('closed', this.onParentClosed);
     }
 
+    this.unsubscribeTheme = onWindowThemeChanged((theme) => {
+      if (!this.window.isDestroyed() && this.window.webContents && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send('window-theme-changed', theme);
+      }
+    });
+
     this.ipc.on('abb-picker:init', (event) => {
       event.returnValue = {
         appName: APP_NAME,
@@ -78,7 +90,8 @@ class ABBPickerWindow extends AbstractWindow {
         sessionId: this.sessionId,
         mode: this.mode,
         config: scratchLinkBridge.getConfig(),
-        devices: getPickerDevices()
+        devices: getPickerDevices(),
+        theme: getResolvedWindowTheme()
       };
     });
 
@@ -131,6 +144,10 @@ class ABBPickerWindow extends AbstractWindow {
     scratchLinkBridge.off('status-changed', this.onStatusChanged);
     scratchLinkBridge.off('picker-resolved', this.onPickerResolved);
     scratchLinkBridge.off('picker-cancelled', this.onPickerCancelled);
+    if (typeof this.unsubscribeTheme === 'function') {
+      this.unsubscribeTheme();
+      this.unsubscribeTheme = null;
+    }
 
     if (this.parentWindow && typeof this.parentWindow.removeListener === 'function') {
       this.parentWindow.removeListener('closed', this.onParentClosed);

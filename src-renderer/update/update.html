@@ -4,22 +4,65 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
+      :root {
+        --bg: #f6faf6;
+        --surface: #ffffff;
+        --surface-hover: #eef6ef;
+        --border: #cce7cf;
+        --border-notes: #d4e8d6;
+        --text: #1c2420;
+        --text-notes: #29382d;
+        --muted: #4f5f56;
+        --accent: #22a630;
+        --accent-hover: #177421;
+        --accent-soft: #e9f8eb;
+        --menu-bar-bg: #22a630;
+        --menu-bar-dark: #177421;
+        --track-bg: #e4efe5;
+        --btn-border: #c9d9cb;
+        --sec-bg: #eef8ef;
+        --sec-hover: #dff3e1;
+        --error-bg: #fff1f1;
+        --error-border: #f0b4b4;
+        --error-text: #8c1d1d;
+        --font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      }
+
+      :root[data-theme="dark"] {
+        --bg: #121712;
+        --surface: #1b221b;
+        --surface-hover: #243024;
+        --border: rgba(255, 255, 255, 0.14);
+        --border-notes: rgba(255, 255, 255, 0.14);
+        --text: #eef4ee;
+        --text-notes: #dce6dc;
+        --muted: #9eb09e;
+        --accent-soft: rgba(34, 166, 48, 0.22);
+        --track-bg: #263026;
+        --btn-border: rgba(255, 255, 255, 0.18);
+        --sec-bg: #212c21;
+        --sec-hover: #2a392a;
+        --error-bg: rgba(239, 68, 68, 0.16);
+        --error-border: rgba(248, 113, 113, 0.45);
+        --error-text: #fca5a5;
+      }
+
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
         padding: 0;
-        font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-        color: #1c2420;
-        background-color: #f6faf6;
+        font-family: var(--font-family);
+        color: var(--text);
+        background-color: var(--bg);
         height: 100vh;
         display: flex;
         flex-direction: column;
       }
 
       .header {
-        background: linear-gradient(135deg, #22a630 0%, #177421 100%);
+        background: linear-gradient(135deg, var(--menu-bar-bg) 0%, var(--menu-bar-dark) 100%);
         color: #ffffff;
         padding: 18px 22px;
       }
@@ -47,44 +90,47 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        background: #ffffff;
-        border: 1px solid #cce7cf;
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 10px;
         padding: 9px 13px;
         font-size: 13.5px;
       }
       .version-badge {
-        background: #e9f8eb;
-        color: #177421;
+        background: var(--accent-soft);
+        color: var(--accent);
         font-weight: 700;
         padding: 2px 8px;
         border-radius: 6px;
       }
+      :root[data-theme="dark"] .version-badge {
+        color: var(--text);
+      }
       .version-badge.new {
-        background: #22a630;
+        background: var(--accent);
         color: #ffffff;
       }
 
       .notes-box {
         flex: 1;
         min-height: 100px;
-        background: #ffffff;
-        border: 1px solid #d4e8d6;
+        background: var(--surface);
+        border: 1px solid var(--border-notes);
         border-radius: 10px;
         padding: 12px 14px;
         overflow-y: auto;
         font-size: 13.5px;
         line-height: 1.5;
         white-space: pre-wrap;
-        color: #29382d;
+        color: var(--text-notes);
       }
 
       .progress-wrap {
         display: none;
         flex-direction: column;
         gap: 6px;
-        background: #ffffff;
-        border: 1px solid #cce7cf;
+        background: var(--surface);
+        border: 1px solid var(--border);
         border-radius: 10px;
         padding: 11px 14px;
       }
@@ -94,27 +140,27 @@
       .progress-status {
         font-size: 13px;
         font-weight: 600;
-        color: #1c2420;
+        color: var(--text);
       }
       .progress-bar-track {
         width: 100%;
         height: 10px;
-        background: #e4efe5;
+        background: var(--track-bg);
         border-radius: 999px;
         overflow: hidden;
       }
       .progress-bar-fill {
         height: 100%;
         width: 0%;
-        background: #22a630;
+        background: var(--accent);
         transition: width 0.15s ease;
       }
 
       .error-box {
         display: none;
-        background: #fff1f1;
-        border: 1px solid #f0b4b4;
-        color: #8c1d1d;
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-text);
         border-radius: 9px;
         padding: 10px 12px;
         font-size: 13px;
@@ -136,7 +182,7 @@
         align-items: center;
         gap: 6px;
         font-size: 13px;
-        color: #4f5f56;
+        color: var(--muted);
         cursor: pointer;
         user-select: none;
       }
@@ -154,12 +200,12 @@
         font-weight: 700;
         padding: 9px 16px;
         border-radius: 8px;
-        border: 1px solid #c9d9cb;
-        background: #ffffff;
-        color: #1c2420;
+        border: 1px solid var(--btn-border);
+        background: var(--surface);
+        color: var(--text);
       }
       button:hover:not(:disabled) {
-        background: #eef6ef;
+        background: var(--surface-hover);
       }
       button:disabled {
         opacity: 0.6;
@@ -167,32 +213,38 @@
       }
 
       .btn-primary {
-        background: #22a630;
-        border-color: #177421;
+        background: var(--accent);
+        border-color: var(--accent-hover);
         color: #ffffff;
       }
       .btn-primary:hover:not(:disabled) {
-        background: #1b8c27;
+        background: var(--accent-hover);
       }
 
       .btn-secondary {
-        background: #eef8ef;
-        border-color: #9ed4a3;
-        color: #177421;
+        background: var(--sec-bg);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      :root[data-theme="dark"] .btn-secondary {
+        color: var(--text);
       }
       .btn-secondary:hover:not(:disabled) {
-        background: #dff3e1;
+        background: var(--sec-hover);
       }
 
       .release-link {
         font-size: 12.5px;
-        color: #177421;
+        color: var(--accent);
         text-decoration: underline;
         cursor: pointer;
         background: none;
         border: 0;
         padding: 0;
         font-weight: 600;
+      }
+      .release-link:hover:not(:disabled) {
+        background: none;
       }
     </style>
   </head>
@@ -238,7 +290,40 @@
     </div>
 
     <script>
-      const {appName, locale} = UpdatePreload.getStrings();
+      const applyWindowTheme = (theme) => {
+        if (!theme || typeof theme !== 'object') return;
+        const root = document.documentElement;
+        root.setAttribute('data-theme', theme.isDark ? 'dark' : 'light');
+        if (theme.accentColor) root.style.setProperty('--accent', theme.accentColor);
+        if (theme.accentHover) root.style.setProperty('--accent-hover', theme.accentHover);
+        if (theme.accentSoft) root.style.setProperty('--accent-soft', theme.accentSoft);
+        if (theme.menuBarColor) root.style.setProperty('--menu-bar-bg', theme.menuBarColor);
+        if (theme.menuBarDark) root.style.setProperty('--menu-bar-dark', theme.menuBarDark);
+
+        let fontStyle = document.getElementById('uli-window-font');
+        if (theme.customFontDataUrl && theme.customFontFaceName) {
+          if (!fontStyle) {
+            fontStyle = document.createElement('style');
+            fontStyle.id = 'uli-window-font';
+            document.head.appendChild(fontStyle);
+          }
+          const safeUrl = theme.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+          fontStyle.textContent = `@font-face { font-family: "${theme.customFontFaceName}"; src: url("${safeUrl}"); font-display: swap; }`;
+        } else if (fontStyle) {
+          fontStyle.remove();
+        }
+        if (theme.fontFamily) {
+          root.style.setProperty('--font-family', theme.fontFamily);
+        } else {
+          root.style.removeProperty('--font-family');
+        }
+      };
+
+      const {appName, locale, theme: initialTheme} = UpdatePreload.getStrings();
+      applyWindowTheme(initialTheme);
+      if (typeof UpdatePreload.onThemeChanged === 'function') {
+        UpdatePreload.onThemeChanged(applyWindowTheme);
+      }
       const info = UpdatePreload.getInfo();
       const isRu = String(locale || '').toLowerCase().startsWith('ru');
       const t = (ru, en) => (isRu ? ru : en);

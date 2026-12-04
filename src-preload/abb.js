@@ -37,5 +37,10 @@ contextBridge.exposeInMainWorld('ABBPreload', {
     const handler = (_event, tab) => callback(tab);
     ipcRenderer.on('abb/focus-tab', handler);
     return () => ipcRenderer.removeListener('abb/focus-tab', handler);
+  },
+  onThemeChanged: (callback) => {
+    const handler = (_event, theme) => callback(theme);
+    ipcRenderer.on('window-theme-changed', handler);
+    return () => ipcRenderer.removeListener('window-theme-changed', handler);
   }
 });

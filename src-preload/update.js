@@ -11,5 +11,10 @@ contextBridge.exposeInMainWorld('UpdatePreload', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('update-progress', listener);
     return () => ipcRenderer.removeListener('update-progress', listener);
+  },
+  onThemeChanged: (callback) => {
+    const listener = (_event, theme) => callback(theme);
+    ipcRenderer.on('window-theme-changed', listener);
+    return () => ipcRenderer.removeListener('window-theme-changed', listener);
   }
 });

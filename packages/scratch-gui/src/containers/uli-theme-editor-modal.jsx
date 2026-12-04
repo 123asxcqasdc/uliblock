@@ -2,6 +2,9 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import {connect} from 'react-redux';
 import {closeThemeEditorModal} from '../reducers/modals';
+import {setTheme} from '../reducers/theme';
+import {GUI_DARK, GUI_LIGHT} from '../lib/themes';
+import {detectTheme} from '../lib/themes/themePersistance';
 import {
     createEmptyTheme,
     sanitizeTheme,
@@ -71,23 +74,26 @@ class UliThemeEditorModal extends React.Component {
             statusMessage: '',
             errorMessage: ''
         });
-        // Live preview!
-        applyGuiColors(this.props.theme);
-        applyCustomTheme(draft);
+        // Live preview (including darkMode)!
+        applyGuiColors(this.props.theme, draft);
     };
 
     handleCreateTheme = () => {
         const isRu = this.isRu();
         const nextNum = this.state.themes.length + 1;
-        const fresh = createEmptyTheme(isRu ? `Моя тема ${nextNum}` : `My Theme ${nextNum}`);
+        const fresh = sanitizeTheme(Object.assign(
+            createEmptyTheme(isRu ? `Моя тема ${nextNum}` : `My Theme ${nextNum}`),
+            {darkMode: this.props.theme.gui === GUI_DARK}
+        ));
         const nextThemes = [...this.state.themes, fresh];
         if (this.persistStore(nextThemes, fresh.id, {
             selectedThemeId: fresh.id,
             draft: fresh,
             statusMessage: isRu ? `Создана и активирована «${fresh.name}»` : `Created and activated "${fresh.name}"`
         })) {
-            applyGuiColors(this.props.theme);
-            applyCustomTheme(fresh);
+            const nextReduxTheme = this.props.theme.set('gui', fresh.darkMode ? GUI_DARK : GUI_LIGHT);
+            this.props.onChangeTheme(nextReduxTheme);
+            applyGuiColors(nextReduxTheme);
         }
     };
 
@@ -104,8 +110,9 @@ class UliThemeEditorModal extends React.Component {
             draft: copy,
             statusMessage: isRu ? `Создана копия «${copy.name}»` : `Created copy "${copy.name}"`
         })) {
-            applyGuiColors(this.props.theme);
-            applyCustomTheme(copy);
+            const nextReduxTheme = this.props.theme.set('gui', copy.darkMode ? GUI_DARK : GUI_LIGHT);
+            this.props.onChangeTheme(nextReduxTheme);
+            applyGuiColors(nextReduxTheme);
         }
     };
 
@@ -122,8 +129,11 @@ class UliThemeEditorModal extends React.Component {
             draft: nextDraft,
             statusMessage: isRu ? 'Тема удалена' : 'Theme deleted'
         })) {
-            applyGuiColors(this.props.theme);
-            applyActiveCustomTheme();
+            const nextReduxTheme = nextActive ?
+                this.props.theme.set('gui', (nextThemes.find(t => t.id === nextActive) || {}).darkMode ? GUI_DARK : GUI_LIGHT) :
+                detectTheme().set('accent', this.props.theme.accent).set('blocks', this.props.theme.blocks);
+            this.props.onChangeTheme(nextReduxTheme);
+            applyGuiColors(nextReduxTheme);
         }
     };
 
@@ -135,9 +145,8 @@ class UliThemeEditorModal extends React.Component {
             statusMessage: '',
             errorMessage: ''
         });
-        // Live preview as the user tweaks colors/wallpapers/icons/CSS!
-        applyGuiColors(this.props.theme);
-        applyCustomTheme(nextDraft);
+        // Live preview as the user tweaks dark mode/colors/wallpapers/icons/CSS!
+        applyGuiColors(this.props.theme, nextDraft);
     };
 
     handleApplyTheme = () => {
@@ -154,8 +163,9 @@ class UliThemeEditorModal extends React.Component {
             draft: clean,
             statusMessage: isRu ? `Тема «${clean.name}» сохранена и применена!` : `Theme "${clean.name}" saved and applied!`
         })) {
-            applyGuiColors(this.props.theme);
-            applyCustomTheme(clean);
+            const nextReduxTheme = this.props.theme.set('gui', clean.darkMode ? GUI_DARK : GUI_LIGHT);
+            this.props.onChangeTheme(nextReduxTheme);
+            applyGuiColors(nextReduxTheme);
         }
     };
 
@@ -167,7 +177,11 @@ class UliThemeEditorModal extends React.Component {
             statusMessage: isRu ? 'Включена стандартная тема UliBlock' : 'Default UliBlock theme enabled'
         })) {
             applyCustomTheme(null);
-            applyGuiColors(this.props.theme);
+            const restored = detectTheme()
+                .set('accent', this.props.theme.accent)
+                .set('blocks', this.props.theme.blocks);
+            this.props.onChangeTheme(restored);
+            applyGuiColors(restored);
         }
     };
 
@@ -205,8 +219,9 @@ class UliThemeEditorModal extends React.Component {
                 draft: imported,
                 statusMessage: isRu ? `Импортирована тема «${imported.name}»` : `Imported theme "${imported.name}"`
             })) {
-                applyGuiColors(this.props.theme);
-                applyCustomTheme(imported);
+                const nextReduxTheme = this.props.theme.set('gui', imported.darkMode ? GUI_DARK : GUI_LIGHT);
+                this.props.onChangeTheme(nextReduxTheme);
+                applyGuiColors(nextReduxTheme);
             }
         } catch (err) {
             this.setState({
@@ -244,6 +259,7 @@ class UliThemeEditorModal extends React.Component {
 
 UliThemeEditorModal.propTypes = {
     locale: PropTypes.string,
+    onChangeTheme: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
     theme: PropTypes.object.isRequired
 };
@@ -254,6 +270,7 @@ const mapStateToProps = state => ({
 });
 
 const mapDispatchToProps = dispatch => ({
+    onChangeTheme: theme => dispatch(setTheme(theme)),
     onClose: () => dispatch(closeThemeEditorModal())
 });
 

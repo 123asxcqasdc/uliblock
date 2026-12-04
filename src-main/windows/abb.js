@@ -6,10 +6,16 @@ const {translate, getStrings, getLocale} = require('../l10n');
 const {APP_NAME} = require('../brand');
 const scratchLinkBridge = require('../scratch-link-bridge');
 const {matchesDeviceFilterRule} = require('../abb-filter');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 class ABBWindow extends AbstractWindow {
   constructor () {
     super();
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.isDark ? '#111611' : '#f5f9f5');
+    }
 
     this.window.setTitle(`${translate('abb.title')} - ${APP_NAME}`);
     this.requestedTab = 'devices';
@@ -20,7 +26,8 @@ class ABBWindow extends AbstractWindow {
         strings: getStrings(),
         status: scratchLinkBridge.getStatus(),
         logs: scratchLinkBridge.getLogs({limit: 500}).logs,
-        initialTab: this.requestedTab
+        initialTab: this.requestedTab,
+        theme: getResolvedWindowTheme()
       };
     });
 
@@ -93,6 +100,7 @@ class ABBWindow extends AbstractWindow {
     const onLogsCleared = () => safeSend('abb/logs-cleared');
     const onStatusChanged = (status) => safeSend('abb/status-changed', status);
     const onSessionsChanged = (sessions) => safeSend('abb/sessions-changed', sessions);
+    const unsubscribeTheme = onWindowThemeChanged((theme) => safeSend('window-theme-changed', theme));
 
     scratchLinkBridge.on('log', onLog);
     scratchLinkBridge.on('logs-cleared', onLogsCleared);
@@ -104,6 +112,7 @@ class ABBWindow extends AbstractWindow {
       scratchLinkBridge.off('logs-cleared', onLogsCleared);
       scratchLinkBridge.off('status-changed', onStatusChanged);
       scratchLinkBridge.off('sessions-changed', onSessionsChanged);
+      unsubscribeTheme();
       if (scratchLinkBridge.activePickerSessionId) {
         scratchLinkBridge.cancelPicker(scratchLinkBridge.activePickerSessionId).catch(() => {});
       }

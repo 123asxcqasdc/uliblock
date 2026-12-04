@@ -209,6 +209,7 @@ const shadeHex = (rgb, factor) => {
 const createEmptyTheme = (name = 'New Theme') => ({
     id: `uli-theme-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     name,
+    darkMode: false,
     accentColor: '#22a630',
     useCustomAccent: true,
     menuBarColor: '',
@@ -239,6 +240,13 @@ const sanitizeTheme = raw => {
     const base = createEmptyTheme(typeof r.name === 'string' && r.name.trim() ? r.name.trim() : 'My Theme');
     if (typeof r.id === 'string' && r.id.trim()) {
         base.id = r.id.trim();
+    }
+    if (typeof r.darkMode === 'boolean') {
+        base.darkMode = r.darkMode;
+    } else if (typeof r.isDark === 'boolean') {
+        base.darkMode = r.isDark;
+    } else if (r.gui === 'dark') {
+        base.darkMode = true;
     }
     if (typeof r.accentColor === 'string' && hexToRgb(r.accentColor)) {
         base.accentColor = r.accentColor;
@@ -322,8 +330,23 @@ const saveCustomThemeStore = store => {
         activeThemeId: store.activeThemeId || null
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try {
+            window.dispatchEvent(new CustomEvent('uliblock:custom-theme-changed', {detail: payload}));
+        } catch (_e) {
+            // ignore
+        }
+    }
     return payload;
 };
+
+const getActiveCustomTheme = () => {
+    const store = loadCustomThemeStore();
+    if (!store.activeThemeId) return null;
+    return store.themes.find(t => t.id === store.activeThemeId) || null;
+};
+
+const hasActiveCustomTheme = () => Boolean(getActiveCustomTheme());
 
 const syncIconsToDom = icons => {
     if (typeof document === 'undefined') return;
@@ -770,6 +793,8 @@ export {
     sanitizeTheme,
     loadCustomThemeStore,
     saveCustomThemeStore,
+    getActiveCustomTheme,
+    hasActiveCustomTheme,
     applyCustomTheme,
     applyActiveCustomTheme,
     disableActiveCustomAccent

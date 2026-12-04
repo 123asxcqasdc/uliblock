@@ -14,25 +14,26 @@
         --muted: #5a6a5a;
         --accent: #22a630;
         --accent-hover: #1b8b27;
+        --accent-soft: rgba(34, 166, 48, 0.14);
         --btn-bg: #e9eee9;
         --btn-hover: #dce4dc;
-        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-family: var(--font-family);
         color: var(--text);
         background-color: var(--bg);
       }
 
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #121712;
-          --surface: #1b221b;
-          --surface-hover: #222e22;
-          --surface-selected: #1b381f;
-          --border: rgba(255, 255, 255, 0.14);
-          --text: #eef4ee;
-          --muted: #9eb09e;
-          --btn-bg: #262e26;
-          --btn-hover: #303a30;
-        }
+      :root[data-theme="dark"] {
+        --bg: #121712;
+        --surface: #1b221b;
+        --surface-hover: #222e22;
+        --surface-selected: #1b381f;
+        --border: rgba(255, 255, 255, 0.14);
+        --text: #eef4ee;
+        --muted: #9eb09e;
+        --accent-soft: rgba(34, 166, 48, 0.22);
+        --btn-bg: #262e26;
+        --btn-hover: #303a30;
       }
 
       * {
@@ -116,7 +117,7 @@
         width: 32px;
         height: 32px;
         border-radius: 7px;
-        background: rgba(34, 166, 48, 0.14);
+        background: var(--accent-soft);
         color: var(--accent);
         display: flex;
         align-items: center;
@@ -236,7 +237,39 @@
     </div>
 
     <script>
-      const {locale, mode, config: initialConfig, devices: initialDevices} = ABBPickerPreload.init();
+      const applyWindowTheme = (theme) => {
+        if (!theme || typeof theme !== 'object') return;
+        const root = document.documentElement;
+        root.setAttribute('data-theme', theme.isDark ? 'dark' : 'light');
+        if (theme.accentColor) root.style.setProperty('--accent', theme.accentColor);
+        if (theme.accentHover) root.style.setProperty('--accent-hover', theme.accentHover);
+        if (theme.accentSoft) root.style.setProperty('--accent-soft', theme.accentSoft);
+        if (theme.accentSelected) root.style.setProperty('--surface-selected', theme.accentSelected);
+
+        let fontStyle = document.getElementById('uli-window-font');
+        if (theme.customFontDataUrl && theme.customFontFaceName) {
+          if (!fontStyle) {
+            fontStyle = document.createElement('style');
+            fontStyle.id = 'uli-window-font';
+            document.head.appendChild(fontStyle);
+          }
+          const safeUrl = theme.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+          fontStyle.textContent = `@font-face { font-family: "${theme.customFontFaceName}"; src: url("${safeUrl}"); font-display: swap; }`;
+        } else if (fontStyle) {
+          fontStyle.remove();
+        }
+        if (theme.fontFamily) {
+          root.style.setProperty('--font-family', theme.fontFamily);
+        } else {
+          root.style.removeProperty('--font-family');
+        }
+      };
+
+      const {locale, mode, config: initialConfig, devices: initialDevices, theme: initialTheme} = ABBPickerPreload.init();
+      applyWindowTheme(initialTheme);
+      if (typeof ABBPickerPreload.onThemeChanged === 'function') {
+        ABBPickerPreload.onThemeChanged(applyWindowTheme);
+      }
       const isRu = String(locale || '').toLowerCase().startsWith('ru');
       document.documentElement.lang = locale || 'en';
 
