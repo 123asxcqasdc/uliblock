@@ -4,57 +4,160 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6faf6;
+        --surface: #ffffff;
+        --surface-hover: #eef6ef;
+        --input-bg: #ffffff;
+        --border: rgba(0, 0, 0, 0.16);
+        --text: #182218;
+        --muted: #526252;
+        --accent: #22a630;
+        --accent-hover: #177421;
+        --accent-soft: rgba(34, 166, 48, 0.14);
+        --menu-bar-bg: #22a630;
+        --menu-bar-dark: #177421;
+        --menu-bar-image: linear-gradient(135deg, var(--menu-bar-bg) 0%, var(--menu-bar-dark) 100%);
+        --link-color: #1665d8;
+        --btn-bg: #ffffff;
+        --btn-hover: #eaf3eb;
+        --warn-bg: #fff8db;
+        --warn-border: #d9a016;
+        --warn-text: #4a3300;
+        --radius: 8px;
+        --font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-family: var(--font-family);
+        color: var(--text);
+        background-color: var(--bg);
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #121712;
+        --surface: #1b221b;
+        --surface-hover: #243024;
+        --input-bg: #1b221b;
+        --border: rgba(255, 255, 255, 0.18);
+        --text: #eef4ee;
+        --muted: #a2b4a2;
+        --accent-soft: rgba(34, 166, 48, 0.22);
+        --link-color: #6ab4ff;
+        --btn-bg: #222b22;
+        --btn-hover: #2c382c;
+        --warn-bg: rgba(234, 179, 8, 0.16);
+        --warn-border: rgba(250, 204, 21, 0.45);
+        --warn-text: #fde68a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
         margin: 0;
-        padding: 0;
-        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        color: black;
-        background-color: white;
-        accent-color: #ff4c4c;
-      }
-      main {
-        padding: 20px;
-        box-sizing: border-box;
-        width: 100%;
+        padding: 12px;
         min-height: 100vh;
-        border: 20px solid hsla(0, 100%, 65%, 1);
+        font-family: var(--font-family);
+        color: var(--text);
+        background: var(--menu-bar-image);
+        accent-color: var(--accent);
       }
+
+      main {
+        padding: 20px 22px;
+        width: 100%;
+        min-height: calc(100vh - 24px);
+        background-color: var(--bg);
+        border-radius: calc(var(--radius) + 4px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      }
+
       .title {
         margin-top: 0;
+        margin-bottom: 14px;
+        font-size: 22px;
       }
+
+      a {
+        color: var(--link-color);
+      }
+
       label {
         display: block;
-        margin: 0.5rem 0;
+        margin: 0.65rem 0;
       }
+
       .label {
         font-weight: bold;
-        margin-bottom: 0.25rem;
+        margin-bottom: 0.3rem;
       }
+
       select {
         width: 100%;
         font: inherit;
+        color: var(--text);
+        background-color: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 7px 10px;
       }
+
+      select option {
+        background-color: var(--surface);
+        color: var(--text);
+      }
+
+      select:focus-visible,
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
       button {
-        display: block;
+        display: inline-block;
         cursor: pointer;
         font: inherit;
         margin: 0.5rem 0;
+        padding: 7px 13px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background-color: var(--btn-bg);
+        color: var(--text);
+        transition: background-color 0.12s ease, border-color 0.12s ease;
       }
+
+      button:hover {
+        background-color: var(--btn-hover);
+        border-color: var(--accent);
+      }
+
       .button-row {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
-        margin: 0.5rem 0;
+        margin: 0.75rem 0 0.25rem;
       }
+
       .button-row button {
         margin: 0;
       }
+
       .warning {
-        background-color: yellow;
-        color: black;
-        border: 1px solid black;
-        border-radius: 0.25rem;
-        padding: 0.5rem;
+        background-color: var(--warn-bg);
+        color: var(--warn-text);
+        border: 1px solid var(--warn-border);
+        border-radius: var(--radius);
+        padding: 0.55rem 0.75rem;
+        margin: 0.4rem 0 0.75rem;
+        font-size: 0.92em;
+      }
+
+      .scratch-link-bridge-note {
+        font-size: 0.85em;
+        color: var(--muted);
+        margin: 4px 0 8px 22px;
       }
 
       [hidden] {
@@ -65,52 +168,67 @@
   <body>
     <main>
       <script>
-        const {locale, strings, settings} = DesktopSettingsPreload.init();
+        const applyWindowTheme = (theme) => {
+          if (!theme || typeof theme !== 'object') return;
+          const root = document.documentElement;
+          root.setAttribute('data-theme', theme.isDark ? 'dark' : 'light');
+
+          const setOrClear = (prop, value) => {
+            if (value) {
+              root.style.setProperty(prop, value);
+            } else {
+              root.style.removeProperty(prop);
+            }
+          };
+
+          setOrClear('--accent', theme.accentColor);
+          setOrClear('--accent-hover', theme.accentHover);
+          setOrClear('--accent-soft', theme.accentSoft);
+          setOrClear('--menu-bar-bg', theme.menuBarColor);
+          setOrClear('--menu-bar-dark', theme.menuBarDark);
+          setOrClear('--menu-bar-image', theme.menuBarBackgroundImage);
+          setOrClear('--bg', theme.bgColor);
+          setOrClear('--surface', theme.surfaceColor);
+          setOrClear('--surface-hover', theme.surfaceHoverColor);
+          setOrClear('--input-bg', theme.inputBgColor || theme.surfaceColor);
+          setOrClear('--btn-bg', theme.surfaceColor);
+          setOrClear('--btn-hover', theme.surfaceHoverColor);
+          setOrClear('--text', theme.textColor);
+          setOrClear('--border', theme.borderColor);
+          setOrClear('--link-color', theme.linkColor);
+
+          if (typeof theme.uiRoundness === 'number' && !Number.isNaN(theme.uiRoundness)) {
+            root.style.setProperty('--radius', `${Math.max(4, Math.min(16, theme.uiRoundness))}px`);
+          } else {
+            root.style.removeProperty('--radius');
+          }
+
+          let fontStyle = document.getElementById('uli-window-font');
+          if (theme.customFontDataUrl && theme.customFontFaceName) {
+            if (!fontStyle) {
+              fontStyle = document.createElement('style');
+              fontStyle.id = 'uli-window-font';
+              document.head.appendChild(fontStyle);
+            }
+            const safeUrl = theme.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            fontStyle.textContent = `@font-face { font-family: "${theme.customFontFaceName}"; src: url("${safeUrl}"); font-display: swap; }`;
+          } else if (fontStyle) {
+            fontStyle.remove();
+          }
+
+          setOrClear('--font-family', theme.fontFamily);
+        };
+
+        const {locale, strings, settings, theme: initialTheme} = DesktopSettingsPreload.init();
         document.documentElement.lang = locale;
+        applyWindowTheme(initialTheme);
+        if (typeof DesktopSettingsPreload.onThemeChanged === 'function') {
+          DesktopSettingsPreload.onThemeChanged(applyWindowTheme);
+        }
       </script>
 
       <h1 class="title"></h1>
       <script>document.querySelector('.title').textContent = strings['desktop-settings.title'];</script>
-
-      <p class="update-checker-disabled"></p>
-      <label class="update-checker-outer">
-        <div class="label update-checker-label"></div>
-        <select class="update-checker-select" autocomplete="off">
-          <option value="unstable"></option>
-          <option value="stable"></option>
-          <option value="security"></option>
-          <option value="never"></option>
-        </select>
-      </label>
-      <div class="warning update-checker-warning"></div>
-      <script>
-        const updateCheckerDisabledMessage = document.querySelector('.update-checker-disabled');
-        const updateCheckerOuter = document.querySelector('.update-checker-outer');
-        const updateCheckerWarning = document.querySelector('.update-checker-warning');
-
-        updateCheckerDisabledMessage.hidden = settings.updateCheckerAllowed;
-        updateCheckerOuter.hidden = !settings.updateCheckerAllowed;
-        updateCheckerWarning.hidden = !settings.updateCheckerAllowed;
-
-        if (settings.updateCheckerAllowed) {
-          const updateCheckerSelect = document.querySelector('.update-checker-select');
-          updateCheckerSelect.onchange = () => {
-            DesktopSettingsPreload.setUpdateChecker(updateCheckerSelect.value);
-            updateCheckerWarning.hidden = updateCheckerSelect.value !== 'never';
-          };
-          updateCheckerSelect.value = settings.updateChecker;
-          updateCheckerWarning.hidden = updateCheckerSelect.value !== 'never';
-  
-          document.querySelector('.update-checker-label').textContent = strings['desktop-settings.update-checker'];
-          updateCheckerSelect.querySelector('[value=unstable]').textContent = strings['desktop-settings.notify-unstable'];
-          updateCheckerSelect.querySelector('[value=stable]').textContent = strings['desktop-settings.notify-stable'];
-          updateCheckerSelect.querySelector('[value=security]').textContent = strings['desktop-settings.notify-security'];
-          updateCheckerSelect.querySelector('[value=never]').textContent = strings['desktop-settings.notify-never'];
-          updateCheckerWarning.textContent = strings['desktop-settings.disabled-updates'];
-        } else {
-          updateCheckerDisabledMessage.textContent = strings['desktop-settings.update-checker-not-allowed'];
-        }
-      </script>
 
       <label>
         <div class="label selected-microphone-label"></div>
@@ -140,7 +258,7 @@
             DesktopSettingsPreload.setCamera(selectedCameraSelect.value);
             mediaDeviceWarning.hidden = false;
           };
-          selectedCameraSelect.value = settings.microphone;
+          selectedCameraSelect.value = settings.camera;
 
           document.querySelector('.selected-camera-label').textContent = strings['desktop-settings.camera'];
           selectedCameraSelect.firstChild.textContent = strings['desktop-settings.loading'];
@@ -339,7 +457,7 @@
           <input type="checkbox" class="scratch-link-bridge-checkbox" autocomplete="off">
           <span class="scratch-link-bridge-label"></span>
         </label>
-        <div class="scratch-link-bridge-note" style="font-size: 0.85em; opacity: 0.8; margin: 4px 0 8px 22px;"></div>
+        <div class="scratch-link-bridge-note"></div>
         <div style="margin: 0 0 10px 22px;">
           <button type="button" class="open-abb-button"></button>
         </div>

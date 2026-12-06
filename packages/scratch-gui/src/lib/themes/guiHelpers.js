@@ -46,7 +46,29 @@ const evaluateCSS = css => {
     return css;
 };
 
-const syncWindowThemeToMain = (effectiveTheme, customTheme) => {
+const readComputedThemeColors = () => {
+    if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+        return {};
+    }
+    const style = window.getComputedStyle(document.documentElement);
+    const readVar = name => {
+        const value = style.getPropertyValue(name);
+        return value ? value.trim() : '';
+    };
+    const menuBarImage = readVar('--menu-bar-background-image');
+    return {
+        bgColor: readVar('--ui-primary'),
+        surfaceColor: readVar('--ui-modal-background') || readVar('--ui-secondary'),
+        surfaceHoverColor: readVar('--ui-tertiary'),
+        textColor: readVar('--text-primary'),
+        linkColor: readVar('--link-color'),
+        borderColor: readVar('--ui-black-transparent'),
+        inputBgColor: readVar('--input-background') || readVar('--ui-secondary'),
+        menuBarBackgroundImage: menuBarImage && menuBarImage.toLowerCase() !== 'none' ? menuBarImage : ''
+    };
+};
+
+const syncWindowThemeToMain = (effectiveTheme, customTheme, isDarkMode = effectiveTheme.isDark()) => {
     if (
         typeof window === 'undefined' ||
         !window.EditorPreload ||
@@ -69,15 +91,24 @@ const syncWindowThemeToMain = (effectiveTheme, customTheme) => {
     const uiRoundness = customTheme && typeof customTheme.uiRoundness === 'number' ?
         customTheme.uiRoundness :
         null;
+    const computedColors = customTheme ? readComputedThemeColors() : {};
 
     const payload = {
-        isDark: effectiveTheme.isDark(),
+        isDark: Boolean(isDarkMode),
         accentColor,
         menuBarColor,
         fontFamily: resolvedFont.cssFontFamily || '',
         customFontFaceName: resolvedFont.fontFaceName || '',
         customFontDataUrl: resolvedFont.customFontDataUrl || '',
-        uiRoundness
+        uiRoundness,
+        bgColor: computedColors.bgColor || '',
+        surfaceColor: computedColors.surfaceColor || '',
+        surfaceHoverColor: computedColors.surfaceHoverColor || '',
+        textColor: computedColors.textColor || '',
+        linkColor: computedColors.linkColor || '',
+        borderColor: computedColors.borderColor || '',
+        inputBgColor: computedColors.inputBgColor || '',
+        menuBarBackgroundImage: computedColors.menuBarBackgroundImage || ''
     };
 
     const sig = JSON.stringify([
@@ -87,7 +118,15 @@ const syncWindowThemeToMain = (effectiveTheme, customTheme) => {
         payload.fontFamily,
         payload.customFontFaceName,
         payload.customFontDataUrl.length,
-        payload.uiRoundness
+        payload.uiRoundness,
+        payload.bgColor,
+        payload.surfaceColor,
+        payload.surfaceHoverColor,
+        payload.textColor,
+        payload.linkColor,
+        payload.borderColor,
+        payload.inputBgColor,
+        payload.menuBarBackgroundImage
     ]);
     if (sig === lastSyncedThemeSignature) {
         return;
@@ -149,7 +188,6 @@ const applyGuiColors = (theme, previewCustomTheme = null) => {
         applyCustomTheme(previewCustomTheme);
     } else {
         applyActiveCustomTheme();
-        syncWindowThemeToMain(effectiveTheme, activeCustom);
     }
 
     let isDarkMode = effectiveTheme.isDark();
@@ -160,6 +198,10 @@ const applyGuiColors = (theme, previewCustomTheme = null) => {
         }
     }
     doc.setAttribute('data-uli-theme-mode', isDarkMode ? 'dark' : 'light');
+
+    if (!previewCustomTheme) {
+        syncWindowThemeToMain(effectiveTheme, activeCustom, isDarkMode);
+    }
 };
 
 export {

@@ -193,6 +193,18 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.6 — Тёмные/пользовательские темы в настройках рабочего стола и окне политики конфиденциальности
+
+- **Поддержка тёмной и пользовательской тем в окнах «Настройки рабочего стола» и «Политика конфиденциальности» (`src-main/window-theme.js`, `packages/scratch-gui/src/lib/themes/guiHelpers.js`, `src-main/protocols.js`)**:
+  - `guiHelpers.js` и `window-theme.js` теперь передают в дочерние окна реальные вычисленные цвета активной пользовательской темы (`--ui-primary`, `--ui-modal-background` / `--ui-secondary`, `--ui-tertiary`, `--text-primary`, `--link-color`, `--ui-black-transparent`, `--input-background`, `--menu-bar-background-image`), а также учитывают `--color-scheme: dark` из `customCss`.
+  - В CSP протоколов `tw-desktop-settings` и `tw-privacy` разрешены встроенные шрифты `font-src data:`.
+- **Окно «Настройки рабочего стола» (`src-main/windows/desktop-settings.js`, `src-preload/desktop-settings.js`, `src-renderer/desktop-settings/desktop-settings.html`)**:
+  - Переведено на единую систему тем UliBlock (поддержка светлого, тёмного и пользовательского режимов с динамическим обновлением, цветами акцента/шапки/фона, шрифтом и скруглениями) без красной рамки TurboWarp.
+  - Удалён выбор режима уведомлений об обновлениях из интерфейса и IPC окна настроек рабочего стола.
+- **Окно «Политика конфиденциальности» (`src-main/windows/privacy.js`, `src-preload/privacy.js`, `src-renderer/privacy/privacy.html`)**:
+  - Добавлена полноценная поддержка светлого, тёмного и пользовательского режимов оформления.
+  - Текст политики полностью переписан под UliBlock (локальная работа без собственных серверов, телеметрии и рекламы; локальное хранение проектов, тем и кэша расширений; проверки обновлений на GitHub; `unsandboxed`-расширения; Uli Packager; Uli ABB / Web Serial; Discord Rich Presence; контакты `ulitka431@gmail.com`) с двуязычным отображением RU / EN по локали и ручным переключателем языка.
+
 ## v1.12.5 — Исправление цветов в редакторе костюмов (Paint) и окне выбора цвета
 
 - **Исправление цветов в окне выбора цвета `ColorPicker` и всплывающих окнах `Popover` (`packages/scratch-gui/src/lib/themes/global-styles.css`, `scripts/patch-penguinmod-paint.cjs`)**:
