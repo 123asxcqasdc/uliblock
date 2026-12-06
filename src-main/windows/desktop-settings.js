@@ -5,14 +5,19 @@ const DocsWindow = require('./docs');
 const {translate, getStrings, getLocale} = require('../l10n');
 const {APP_NAME} = require('../brand');
 const settings = require('../settings');
-const {isUpdateCheckerAllowed} = require('../update-checker');
 const RichPresence = require('../rich-presence');
 const scratchLinkBridge = require('../scratch-link-bridge');
 const ABBWindow = require('./abb');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 class DesktopSettingsWindow extends AbstractWindow {
   constructor () {
     super();
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.bgColor || (initialTheme.isDark ? '#121712' : '#f6faf6'));
+    }
 
     this.window.setTitle(`${translate('desktop-settings.title')} - ${APP_NAME}`);
     this.window.setMinimizable(false);
@@ -22,9 +27,8 @@ class DesktopSettingsWindow extends AbstractWindow {
       event.returnValue = {
         locale: getLocale(),
         strings: getStrings(),
+        theme: getResolvedWindowTheme(),
         settings: {
-          updateCheckerAllowed: isUpdateCheckerAllowed(),
-          updateChecker: settings.updateChecker,
           microphone: settings.microphone,
           camera: settings.camera,
           hardwareAcceleration: settings.hardwareAcceleration,
@@ -42,9 +46,14 @@ class DesktopSettingsWindow extends AbstractWindow {
       };
     });
 
-    this.ipc.handle('set-update-checker', async (event, updateChecker) => {
-      settings.updateChecker = updateChecker;
-      await settings.save();
+    const unsubscribeTheme = onWindowThemeChanged((theme) => {
+      if (!this.window.isDestroyed() && this.window.webContents && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send('window-theme-changed', theme);
+      }
+    });
+
+    this.window.on('closed', () => {
+      unsubscribeTheme();
     });
 
     this.ipc.handle('set-crash-dumps', async (event, crashDumps) => {

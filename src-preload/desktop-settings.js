@@ -2,7 +2,6 @@ const {contextBridge, ipcRenderer} = require('electron');
 
 contextBridge.exposeInMainWorld('DesktopSettingsPreload', {
   init: () => ipcRenderer.sendSync('init'),
-  setUpdateChecker: (updateChecker) => ipcRenderer.invoke('set-update-checker', updateChecker),
   enumerateMediaDevices: () => ipcRenderer.invoke('enumerate-media-devices'),
   setMicrophone: (microphone) => ipcRenderer.invoke('set-microphone', microphone),
   setCamera: (camera) => ipcRenderer.invoke('set-camera', camera),
@@ -16,5 +15,10 @@ contextBridge.exposeInMainWorld('DesktopSettingsPreload', {
   openABB: () => ipcRenderer.invoke('open-abb'),
   setCrashDumps: (crashDumps) => ipcRenderer.invoke('set-crash-dumps', crashDumps),
   openUserData: () => ipcRenderer.invoke('open-user-data'),
-  openCrashDumps: () => ipcRenderer.invoke('open-crash-dumps')
+  openCrashDumps: () => ipcRenderer.invoke('open-crash-dumps'),
+  onThemeChanged: (callback) => {
+    const listener = (_event, theme) => callback(theme);
+    ipcRenderer.on('window-theme-changed', listener);
+    return () => ipcRenderer.removeListener('window-theme-changed', listener);
+  }
 });

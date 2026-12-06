@@ -39,6 +39,26 @@ const shadeHex = (hex, factor) => {
   return `#${[adjust(rgb.r), adjust(rgb.g), adjust(rgb.b)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 };
 
+const sanitizeCssColor = (value) => {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.replace(/[\r\n;{}<>]/g, '').trim();
+  if (!trimmed || trimmed.length > 80) return '';
+  if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) return trimmed;
+  if (/^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.,%\s/+-]+\s*\)$/i.test(trimmed)) return trimmed;
+  return '';
+};
+
+const sanitizeBackgroundImage = (value) => {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.replace(/[\r\n;{}<>]/g, '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'none' || trimmed.length > 400) return '';
+  if (/url\s*\(/i.test(trimmed)) return '';
+  if (/^(?:linear-gradient|radial-gradient|conic-gradient)\(/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+};
+
 const sanitizePayload = (payload) => {
   const p = payload && typeof payload === 'object' ? payload : {};
   const accentColor = normalizeHex(p.accentColor, DEFAULT_ACCENT);
@@ -67,7 +87,15 @@ const sanitizePayload = (payload) => {
     fontFamily,
     customFontFaceName,
     customFontDataUrl,
-    uiRoundness
+    uiRoundness,
+    bgColor: sanitizeCssColor(p.bgColor),
+    surfaceColor: sanitizeCssColor(p.surfaceColor),
+    surfaceHoverColor: sanitizeCssColor(p.surfaceHoverColor),
+    textColor: sanitizeCssColor(p.textColor),
+    linkColor: sanitizeCssColor(p.linkColor),
+    borderColor: sanitizeCssColor(p.borderColor),
+    inputBgColor: sanitizeCssColor(p.inputBgColor),
+    menuBarBackgroundImage: sanitizeBackgroundImage(p.menuBarBackgroundImage)
   };
 };
 
@@ -98,7 +126,15 @@ const resolveTheme = (raw) => {
     fontFamily: base.fontFamily,
     customFontFaceName: base.customFontFaceName,
     customFontDataUrl: base.customFontDataUrl,
-    uiRoundness: base.uiRoundness
+    uiRoundness: base.uiRoundness,
+    bgColor: base.bgColor,
+    surfaceColor: base.surfaceColor,
+    surfaceHoverColor: base.surfaceHoverColor,
+    textColor: base.textColor,
+    linkColor: base.linkColor,
+    borderColor: base.borderColor,
+    inputBgColor: base.inputBgColor,
+    menuBarBackgroundImage: base.menuBarBackgroundImage
   };
 };
 
