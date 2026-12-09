@@ -193,6 +193,12 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.8 — Поддержка тем оформления и тёмного режима в окне «Подробнее об UliBlock»
+
+- **Темизация окна «Подробнее об UliBlock» (`src-main/windows/about.js`, `src-preload/about.js`, `src-renderer/about/about.html`, `src-main/protocols.js`)**:
+  - Подключена общая система тем UliBlock (`window-theme.js` с начальным `setBackgroundColor`, передачей темы через `AboutPreload.getInfo()` и живой подпиской на `window-theme-changed`).
+  - Окно «Подробнее об UliBlock» теперь поддерживает светлый, тёмный и пользовательские режимы оформления (акцентный цвет, градиент шапки, цвета фона/текста/ссылок, скругление углов и пользовательский шрифт, включая загруженные шрифты `font-src data:` в CSP протокола `tw-about`), а также адаптированный под тёмную тему блок предупреждения безопасности.
+
 ## v1.12.7 — Исправление размытия (мыла) сцены в полноэкранном режиме
 
 - **Исправление низкого разрешения WebGL-холста при переходе в полноэкранный режим (`packages/scratch-gui/src/containers/stage.jsx`, `packages/scratch-gui/src/addons/addons/fullscreen/userscript.js`, `packages/scratch-gui/src/lib/uli-fullscreen-transition.js`)**:

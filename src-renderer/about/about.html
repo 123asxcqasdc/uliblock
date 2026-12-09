@@ -4,31 +4,93 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6faf6;
+        --surface: #ffffff;
+        --surface-hover: #eef6ef;
+        --border: rgba(0, 0, 0, 0.14);
+        --text: #182218;
+        --muted: #526252;
+        --accent: #22a630;
+        --accent-hover: #177421;
+        --accent-soft: rgba(34, 166, 48, 0.14);
+        --menu-bar-bg: #22a630;
+        --menu-bar-dark: #177421;
+        --menu-bar-image: linear-gradient(135deg, var(--menu-bar-bg) 0%, var(--menu-bar-dark) 100%);
+        --link-color: #1665d8;
+        --warn-bg: #fff8e6;
+        --warn-border: #e6a817;
+        --warn-text: #3d2c00;
+        --radius: 8px;
+        --font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-family: var(--font-family);
+        color: var(--text);
+        background-color: var(--bg);
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #121712;
+        --surface: #1b221b;
+        --surface-hover: #243024;
+        --border: rgba(255, 255, 255, 0.16);
+        --text: #eef4ee;
+        --muted: #a2b4a2;
+        --accent-soft: rgba(34, 166, 48, 0.22);
+        --link-color: #6ab4ff;
+        --warn-bg: rgba(234, 179, 8, 0.16);
+        --warn-border: rgba(250, 204, 21, 0.45);
+        --warn-text: #fde68a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
         margin: 0;
-        padding: 0;
-        font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        color: black;
-        background-color: white;
-      }
-      main {
-        padding: 20px;
-        box-sizing: border-box;
-        width: 100%;
+        padding: 12px;
         min-height: 100vh;
-        border: 20px solid #22a630;
+        font-family: var(--font-family);
+        line-height: 1.5;
+        color: var(--text);
+        background: var(--menu-bar-image);
+        accent-color: var(--accent);
       }
+
+      main {
+        padding: 24px 28px;
+        width: 100%;
+        min-height: calc(100vh - 24px);
+        background-color: var(--bg);
+        border-radius: calc(var(--radius) + 4px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      }
+
       pre {
         font-size: inherit;
-        overflow-x: hidden;
+        overflow-x: auto;
+        color: var(--text);
       }
+
       h1 {
         margin-top: 0;
       }
+
+      .more-version {
+        color: var(--muted);
+      }
+
+      a {
+        color: var(--link-color);
+      }
+
       .security-note {
-        background: #fff8e6;
-        border: 2px solid #e6a817;
-        border-radius: 8px;
+        background-color: var(--warn-bg);
+        border: 2px solid var(--warn-border);
+        color: var(--warn-text);
+        border-radius: var(--radius);
         padding: 10px 14px;
         margin: 12px 0;
       }
@@ -39,7 +101,59 @@
       <h1>UliBlock <span class="version"></span></h1>
       <p class="more-version"></p>
       <script>
+        const applyWindowTheme = (theme) => {
+          if (!theme || typeof theme !== 'object') return;
+          const root = document.documentElement;
+          root.setAttribute('data-theme', theme.isDark ? 'dark' : 'light');
+
+          const setOrClear = (prop, value) => {
+            if (value) {
+              root.style.setProperty(prop, value);
+            } else {
+              root.style.removeProperty(prop);
+            }
+          };
+
+          setOrClear('--accent', theme.accentColor);
+          setOrClear('--accent-hover', theme.accentHover);
+          setOrClear('--accent-soft', theme.accentSoft);
+          setOrClear('--menu-bar-bg', theme.menuBarColor);
+          setOrClear('--menu-bar-dark', theme.menuBarDark);
+          setOrClear('--menu-bar-image', theme.menuBarBackgroundImage);
+          setOrClear('--bg', theme.bgColor);
+          setOrClear('--surface', theme.surfaceColor);
+          setOrClear('--surface-hover', theme.surfaceHoverColor);
+          setOrClear('--text', theme.textColor);
+          setOrClear('--border', theme.borderColor);
+          setOrClear('--link-color', theme.linkColor);
+
+          if (typeof theme.uiRoundness === 'number' && !Number.isNaN(theme.uiRoundness)) {
+            root.style.setProperty('--radius', `${Math.max(4, Math.min(16, theme.uiRoundness))}px`);
+          } else {
+            root.style.removeProperty('--radius');
+          }
+
+          let fontStyle = document.getElementById('uli-window-font');
+          if (theme.customFontDataUrl && theme.customFontFaceName) {
+            if (!fontStyle) {
+              fontStyle = document.createElement('style');
+              fontStyle.id = 'uli-window-font';
+              document.head.appendChild(fontStyle);
+            }
+            const safeUrl = theme.customFontDataUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            fontStyle.textContent = `@font-face { font-family: "${theme.customFontFaceName}"; src: url("${safeUrl}"); font-display: swap; }`;
+          } else if (fontStyle) {
+            fontStyle.remove();
+          }
+
+          setOrClear('--font-family', theme.fontFamily);
+        };
+
         var info = AboutPreload.getInfo();
+        applyWindowTheme(info.theme);
+        if (typeof AboutPreload.onThemeChanged === 'function') {
+          AboutPreload.onThemeChanged(applyWindowTheme);
+        }
         document.querySelector('.version').textContent = info.version;
         document.querySelector('.more-version').textContent = `(Debug info: Electron ${info.electron}, Platform ${info.platform} ${info.arch}, Distribution ${info.dist})`;
       </script>

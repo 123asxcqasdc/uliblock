@@ -42,7 +42,7 @@ const FILE_SCHEMES = {
   },
   'tw-about': {
     root: path.resolve(__dirname, '../src-renderer/about'),
-    csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    csp: "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:"
   },
   'tw-packager': {
     root: path.resolve(__dirname, '../src-renderer/packager'),
