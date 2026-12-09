@@ -117,25 +117,32 @@ export default async function ({ addon, console }) {
 
   // Properly resize the canvas and scale variable monitors on stage resize.
   let monitorScaler, resizeObserver, stage;
+  const syncScaler = () => {
+    if (!stage || !monitorScaler) return;
+    // Use clientWidth/clientHeight instead of getBoundingClientRect() so CSS/WAAPI
+    // transform: scale(...) during fullscreen transition doesn't shrink the renderer buffer.
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    if (!width || !height) return;
+    const renderer = addon.tab.traps.vm.runtime.renderer;
+    if (renderer) renderer.resize(width, height);
+    // Scratch uses the `transform` CSS property on a stage overlay element
+    // to control the scaling of variable monitors.
+    const scale = width / vm.runtime.stageWidth;
+    monitorScaler.style.transform = `scale(${scale}, ${scale})`;
+  };
   async function initScaler() {
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+      resizeObserver = null;
+    }
     monitorScaler = await addon.tab.waitForElement("[class*=monitor-list_monitor-list-scaler]");
     stage = await addon.tab.waitForElement('[class*="stage-wrapper_full-screen"] [class*="stage_stage"] canvas');
-    resizeObserver = new ResizeObserver(() => {
-      const stageSize = stage.getBoundingClientRect();
-      // When switching between project page and editor, the canvas
-      // is removed from the DOM and inserted again in a different place.
-      // This causes the size to be reported as 0x0.
-      if (!stageSize.width || !stageSize.height) return;
-      // Width and height attributes of the canvas need to match the actual size.
-      const renderer = addon.tab.traps.vm.runtime.renderer;
-      if (renderer) renderer.resize(stageSize.width, stageSize.height);
-      // Scratch uses the `transform` CSS property on a stage overlay element
-      // to control the scaling of variable monitors.
-      const scale = stageSize.width / vm.runtime.stageWidth;
-      monitorScaler.style.transform = `scale(${scale}, ${scale})`;
-    });
+    resizeObserver = new ResizeObserver(syncScaler);
     resizeObserver.observe(stage);
+    syncScaler();
   }
+  window.addEventListener("uli:fullscreen-transition-end", syncScaler);
 
   initScaler();
 
