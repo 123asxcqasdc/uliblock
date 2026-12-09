@@ -3,10 +3,16 @@ const {translate} = require('../l10n');
 const packageJSON = require('../../package.json');
 const {APP_NAME} = require('../brand');
 const {getDist, getPlatform} = require('../platform');
+const {getResolvedWindowTheme, onWindowThemeChanged} = require('../window-theme');
 
 class AboutWindow extends AbstractWindow {
   constructor () {
     super();
+
+    const initialTheme = getResolvedWindowTheme();
+    if (typeof this.window.setBackgroundColor === 'function') {
+      this.window.setBackgroundColor(initialTheme.bgColor || (initialTheme.isDark ? '#121712' : '#f6faf6'));
+    }
 
     this.window.setMinimizable(false);
     this.window.setMaximizable(false);
@@ -18,8 +24,19 @@ class AboutWindow extends AbstractWindow {
         dist: getDist(),
         electron: process.versions.electron,
         platform: getPlatform(),
-        arch: process.arch
+        arch: process.arch,
+        theme: getResolvedWindowTheme()
       };
+    });
+
+    const unsubscribeTheme = onWindowThemeChanged((theme) => {
+      if (!this.window.isDestroyed() && this.window.webContents && !this.window.webContents.isDestroyed()) {
+        this.window.webContents.send('window-theme-changed', theme);
+      }
+    });
+
+    this.window.on('closed', () => {
+      unsubscribeTheme();
     });
 
     this.loadURL('tw-about://./about.html');
