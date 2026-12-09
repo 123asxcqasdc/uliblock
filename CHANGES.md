@@ -193,6 +193,11 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.9 — Исправление смещения поля ввода в окне «Создать блок»
+
+- **Исправление позиционирования `Blockly.WidgetDiv` и кнопки удаления в модалке «Создать блок» (`packages/scratch-gui/src/addons/addons/editor-animations/userscript.js`)**:
+  - Устранено смещение поля ввода текста блока и иконки удаления (`< 🗑 >`) вниз за пределы блока (поверх полосы прокрутки и кнопок): при открытии окна «Создать блок» (`custom-procedures`) анимация больше не сжимает модалку через `transform: scale(0) -> scale(1)` (используется плавное появление по `opacity`), благодаря чему `getBoundingClientRect()` с первого кадра возвращает точные координаты полей внутри SVG-блока.
+
 ## v1.12.8 — Поддержка тем оформления и тёмного режима в окне «Подробнее об UliBlock»
 
 - **Темизация окна «Подробнее об UliBlock» (`src-main/windows/about.js`, `src-preload/about.js`, `src-renderer/about/about.html`, `src-main/protocols.js`)**:

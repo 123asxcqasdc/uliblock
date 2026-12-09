@@ -220,8 +220,18 @@ export default async function ({addon}) {
                 element.style.transformOrigin = 'center bottom';
             }
         }
+        // Modals embedding a live Blockly workspace (Make a Block) position
+        // body-attached WidgetDiv/remove icons via getBoundingClientRect();
+        // scaling the modal from 0 shifts them into the modal center.
+        const isCustomProceduresModal = Boolean(
+            elementName === 'customProcedures' ||
+            (typeof element.className === 'string' && element.className.includes('custom-procedures')) ||
+            (typeof element.querySelector === 'function' && element.querySelector('[class*="custom-procedures_workspace"]'))
+        );
         element.animate(
-            [{transform: 'scale(0)', opacity: 0}, {transform: 'scale(1)', opacity: 1}],
+            isCustomProceduresModal ?
+                [{opacity: 0}, {opacity: 1}] :
+                [{transform: 'scale(0)', opacity: 0}, {transform: 'scale(1)', opacity: 1}],
             {duration: animTime * animationSpeed, easing: getEasing()}
         );
     }
