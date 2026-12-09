@@ -212,6 +212,9 @@ export const playFullscreenTransition = (wrapperEl, snapshot, isFullScreen) => {
             }
         }
         cleanups.length = 0;
+        if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('uli:fullscreen-transition-end'));
+        }
     };
 
     const runAnim = (el, keyframes, options) => {
@@ -343,12 +346,9 @@ export const playFullscreenTransition = (wrapperEl, snapshot, isFullScreen) => {
             const sy = before.height / afterStageRect.height;
 
             const prevStageOrigin = stageEl.style.transformOrigin;
-            const prevStageWillChange = stageEl.style.willChange;
             stageEl.style.transformOrigin = 'center center';
-            stageEl.style.willChange = 'transform';
             cleanups.push(() => {
                 stageEl.style.transformOrigin = prevStageOrigin;
-                stageEl.style.willChange = prevStageWillChange;
             });
 
             const fromTransform =
@@ -366,15 +366,12 @@ export const playFullscreenTransition = (wrapperEl, snapshot, isFullScreen) => {
 
             if (stageOverlaysEl) {
                 const prevOvOrigin = stageOverlaysEl.style.transformOrigin;
-                const prevOvWillChange = stageOverlaysEl.style.willChange;
                 // Offset origin so overlays remain aligned with stage center
                 const ovOriginX = `${(afterStageRect.width * 0.5).toFixed(1)}px`;
                 const ovOriginY = `${(afterStageRect.height * 0.5).toFixed(1)}px`;
                 stageOverlaysEl.style.transformOrigin = `${ovOriginX} ${ovOriginY}`;
-                stageOverlaysEl.style.willChange = 'transform';
                 cleanups.push(() => {
                     stageOverlaysEl.style.transformOrigin = prevOvOrigin;
-                    stageOverlaysEl.style.willChange = prevOvWillChange;
                 });
 
                 const existingOvTransform = stageOverlaysEl.style.transform || '';

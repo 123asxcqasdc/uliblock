@@ -39,6 +39,8 @@ class Stage extends React.Component {
             'onWheel',
             'onContextMenu',
             'updateRect',
+            'resizeRendererToLayout',
+            'handleFullscreenTransitionEnd',
             'questionListener',
             'setDragCanvas',
             'clearDragCanvas',
@@ -90,7 +92,7 @@ class Stage extends React.Component {
         this.attachRectEvents();
         this.attachMouseEvents(this.canvas);
         this.updateRect();
-        this.renderer.resize(this.rect.width, this.rect.height);
+        this.resizeRendererToLayout();
         this.props.vm.runtime.addListener('QUESTION', this.questionListener);
     }
     shouldComponentUpdate (nextProps, nextState) {
@@ -112,7 +114,7 @@ class Stage extends React.Component {
             this.stopColorPickingLoop();
         }
         this.updateRect();
-        this.renderer.resize(this.rect.width, this.rect.height);
+        this.resizeRendererToLayout();
     }
     componentWillUnmount () {
         this.detachMouseEvents(this.canvas);
@@ -163,13 +165,31 @@ class Stage extends React.Component {
     attachRectEvents () {
         window.addEventListener('resize', this.updateRect);
         window.addEventListener('scroll', this.updateRect);
+        window.addEventListener('uli:fullscreen-transition-end', this.handleFullscreenTransitionEnd);
     }
     detachRectEvents () {
         window.removeEventListener('resize', this.updateRect);
         window.removeEventListener('scroll', this.updateRect);
+        window.removeEventListener('uli:fullscreen-transition-end', this.handleFullscreenTransitionEnd);
     }
     updateRect () {
         this.rect = this.canvas.getBoundingClientRect();
+    }
+    resizeRendererToLayout () {
+        // Use layout clientWidth/clientHeight so CSS/WAAPI transform: scale(...)
+        // during fullscreen transition never downscales the WebGL canvas buffer.
+        const width = (this.canvas && this.canvas.clientWidth) || (this.rect && this.rect.width) || 0;
+        const height = (this.canvas && this.canvas.clientHeight) || (this.rect && this.rect.height) || 0;
+        if (width > 0 && height > 0) {
+            this.renderer.resize(width, height);
+        }
+    }
+    handleFullscreenTransitionEnd () {
+        this.updateRect();
+        this.resizeRendererToLayout();
+        if (this.renderer && typeof this.renderer.draw === 'function') {
+            this.renderer.draw();
+        }
     }
     getScratchCoords (x, y) {
         const nativeSize = this.renderer.getNativeSize();

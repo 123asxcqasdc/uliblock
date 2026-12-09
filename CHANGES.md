@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.12.7 — Исправление размытия (мыла) сцены в полноэкранном режиме
+
+- **Исправление низкого разрешения WebGL-холста при переходе в полноэкранный режим (`packages/scratch-gui/src/containers/stage.jsx`, `packages/scratch-gui/src/addons/addons/fullscreen/userscript.js`, `packages/scratch-gui/src/lib/uli-fullscreen-transition.js`)**:
+  - Устранена причина «мыла» при входе в полноэкранный режим (особенно заметного на векторной графике): во время FLIP-анимации перехода (`transform: scale(...)`) вызовы `canvas.getBoundingClientRect()` возвращали уменьшенный размер сцены редактора, из-за чего `renderer.resize()` сжимал WebGL-буфер до ~480×360 с последующим растягиванием на весь экран.
+  - `Stage.resizeRendererToLayout()` и `ResizeObserver` в аддоне `fullscreen` теперь используют `clientWidth` / `clientHeight` (не искажаемые CSS/WAAPI `transform: scale`), а также отключается предыдущий `ResizeObserver` при повторной инициализации.
+  - По завершении/отмене анимации перехода (`uli:fullscreen-transition-end`) сцена гарантированно пересчитывает `updateRect()`, обновляет размер WebGL-рендерера и выполняет `renderer.draw()`, а с `stageEl` убрано `will-change: transform` для предотвращения кэширования слоя в низком масштабе.
+
 ## v1.12.6 — Тёмные/пользовательские темы в настройках рабочего стола и окне политики конфиденциальности
 
 - **Поддержка тёмной и пользовательской тем в окнах «Настройки рабочего стола» и «Политика конфиденциальности» (`src-main/window-theme.js`, `packages/scratch-gui/src/lib/themes/guiHelpers.js`, `src-main/protocols.js`)**:
