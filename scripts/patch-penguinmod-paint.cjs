@@ -232,6 +232,35 @@ const patchScratchPaintDir = (paintDir) => {
         }
     }
 
+    // 5. Upstream TurboWarp/scratch-paint fix (d83cd9aa8b):
+    // Fix eyedropper breaking when tab is zoomed out and oversized buffer canvas on HiDPI screens
+    if (replaceAndWrite(path.join(srcDir, 'helper', 'tools', 'eye-dropper.js'), js => {
+        if (js.includes('paper.view.viewSize.width * ZOOM_SCALE')) {
+            return js;
+        }
+        return js.replace(
+            /\n(\s*)\/\/ Canvas from which loupe is cut, shows art and grid\r?\n\s*this\.bufferCanvas = createCanvas\(canvas\.width \* ZOOM_SCALE, canvas\.height \* ZOOM_SCALE\);\r?\n(\s*const bufferCanvasContext = this\.bufferCanvas\.getContext\('2d'\);\r?\n\s*\/\/ Canvas to sample colors from; just the art\r?\n)\s*this\.colorCanvas = createCanvas\(canvas\.width \* ZOOM_SCALE, canvas\.height \* ZOOM_SCALE\);/,
+            '\n$1const bufferWidth = Math.ceil(paper.view.viewSize.width * ZOOM_SCALE);\n$1const bufferHeight = Math.ceil(paper.view.viewSize.height * ZOOM_SCALE);\n$1// Canvas from which loupe is cut, shows art and grid\n$1this.bufferCanvas = createCanvas(bufferWidth, bufferHeight);\n$2$1this.colorCanvas = createCanvas(bufferWidth, bufferHeight);'
+        );
+    })) {
+        changedCount++;
+    }
+
+    // 6. Upstream TurboWarp/scratch-paint fix (5951da5b7f):
+    // Fix crash when converting costumes with unexpected clip masks (e.g. "Rays" backdrop)
+    if (replaceAndWrite(path.join(srcDir, 'helper', 'bitmap.js'), js => js
+        .replace(
+            'if (item.clipMask === false) {',
+            'if (item.clipMask === false || !item.guide) {'
+        )
+        .replace(
+            'if (item.clipMask === true) {',
+            'if (item.clipMask === true && item.guide) {'
+        )
+    )) {
+        changedCount++;
+    }
+
     return changedCount;
 };
 

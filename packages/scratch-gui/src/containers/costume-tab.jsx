@@ -35,7 +35,7 @@ import surpriseIcon from '../components/action-menu/icon--surprise.svg';
 import searchIcon from '../components/action-menu/icon--search.svg';
 import uliSnailIcon from '../lib/default-project/uli-snail.svg';
 /* eslint-disable import/no-unresolved */
-import uliSnailSvgRaw from '!raw-loader!../lib/default-project/uli-snail.svg';
+import uliSnailSvgRaw from '!!raw-loader!../lib/default-project/uli-snail.svg';
 /* eslint-enable import/no-unresolved */
 import {TextEncoder} from '../lib/tw-text-encoder';
 

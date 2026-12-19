@@ -1,8 +1,8 @@
 # CHANGES.md — Отличия UliBlock от upstream TurboWarp
 
 Этот документ фиксирует все изменения, внесённые в **UliBlock** относительно upstream-версий:
-- **`TurboWarp/desktop`**: `v1.17.1` + синхронизация `master` до коммита `49ea82164f`
-- **`TurboWarp/scratch-gui`**: ветка `develop` (синхронизирована до коммита `9355adca33`, вендоринг в `packages/scratch-gui`)
+- **`TurboWarp/desktop`**: `v1.17.1` + синхронизация `master` до коммита `7eb36d3662`
+- **`TurboWarp/scratch-gui`**: ветка `develop` (синхронизирована до коммита `3f6dae284e`, вендоринг в `packages/scratch-gui`)
 
 История коммитов разбита строго по фазам (`Phase 0` – `Phase 7`) для упрощения аудита и редкой синхронизации багфиксов/крупных обновлений из upstream.
 
@@ -192,6 +192,19 @@
   - **Редактор тем и живые Lottie-обои**: `packages/scratch-gui/src/components/menu-bar/uli-theme-editor-menu-item.jsx`, `packages/scratch-gui/src/containers/uli-theme-editor-modal.jsx`, `packages/scratch-gui/src/components/uli-theme-editor/theme-editor-modal.jsx`, `packages/scratch-gui/src/lib/themes/uli-custom-themes.js`.
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
+
+## v1.12.10 — Синхронизация с upstream TurboWarp и PenguinMod (редактор костюмов и звуков)
+
+- **Синхронизация `TurboWarp/desktop` (`49ea82164f` → `7eb36d3662`) и `TurboWarp/scratch-gui` (`9355adca33` → `3f6dae284e`)**:
+  - **Сборка на Webpack 5 (`5.113.0`) и Babel 8 (`^8.1.9`)**: обновлены `package.json`, `webpack.config.cjs`, `.browserslistrc` (`electron >= 22`), `packages/scratch-gui/package.json`, `packages/scratch-gui/webpack.config.js`, `css-loader` (`^7.1.5`), `style-loader` (`^4.0.0`), `postcss-loader` (`^8.2.2`), `copy-webpack-plugin` (`^14.0.0`), добавлена поддержка `?raw` через `asset/source` и обновлены все inline-импорты (`!!` в компонентах и `_runtime_entry.js` аддонов, `addons/pull.js`, `global: globalThis` в `addons/api.js`), убран флаг `NODE_OPTIONS=--openssl-legacy-provider`.
+  - **Обновлены зависимости ядра и расширений**: `scratch-vm` (`80d86f92d0`, фикс `fixUpVariableReferences()` для трансляций, iframe-only песочница, самодекларация расширений), `scratch-render` (`5b4834d069`, ускорение быстрого переключения пера/штампов, сырые GLSL-шейдеры), `scratch-blocks` (`906d9f2fae`, откат `will-change: transform`), `scratch-audio` (`d6cfda6401`), `@turbowarp/extensions` (`4adc46b0ee`), `@turbowarp/scratch-storage` (`^3.0.0`), `@turbowarp/scratch-svg-renderer` (`^2.0.0`), `@turbowarp/scratch-render-fonts` (`^1.0.0`), `@turbowarp/firmware` (`^1.0.0` вместо `scripts/prepublish.mjs`).
+  - **Облачные переменные и очистка мёртвого кода**: `packages/scratch-gui/src/lib/cloud-provider.js` переведён на покадровую буферизацию без лишнего троттлинга (`lodash.throttle` удалён); удалены устаревшие заглушки `analytics.js` / `react-ga`, `webgl-modal`, `core-js` и `regenerator-runtime/runtime`.
+  - **Сохранены все модификации UliBlock**: 14 шрифтов (включая 7 шрифтов PenguinMod через алиас `tw-scratch-render-fonts`), все кастомные окна, темы, оптимизатор ресурсов, `UliLock`, `Uli ABB` и встроенный звуковой редактор.
+- **Синхронизация редактора костюмов и звуков (`PenguinMod` + фиксы `TurboWarp/scratch-paint`)**:
+  - `PenguinMod-Paint` (`37f65d73e7`, актуален на ветке `develop`): в `scripts/patch-penguinmod-paint.cjs` перенесены исправления из `TurboWarp/scratch-paint`:
+    - фикс пипетки при масштабировании вкладки и на HiDPI-экранах (`eye-dropper.js` — расчёт буфера по `paper.view.viewSize`);
+    - фикс падения при конвертации костюмов с нестандартными `clipMask` (например, фон «Лучи» в `bitmap.js`).
+  - Проверен и синхронизирован звуковой редактор относительно `PenguinMod/penguinmod.github.io`: сохранены улучшенные React-модалки «Изменить звук» / «Формат звука» с RU/EN локализацией, валидация частоты дискретизации и защита от пустого `audioBuffer`, а иконки редактора звука переведены на Webpack 5 (`!!`).
 
 ## v1.12.9 — Исправление смещения поля ввода в окне «Создать блок»
 
