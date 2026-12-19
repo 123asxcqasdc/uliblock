@@ -115,7 +115,18 @@ class GUIComponent extends React.Component {
         super(props);
         const isBusy = Boolean(props.loading || props.isCreating);
         const initiallyCollapsed = Boolean(props.rightPaneCollapsed);
+        const bootLoader = typeof window !== 'undefined' ? window.__uliBootLoader : null;
+        const bootPending = Boolean(
+            !props.isPlayerOnly &&
+            !props.children &&
+            bootLoader &&
+            typeof bootLoader.isComplete === 'function' &&
+            !bootLoader.isComplete()
+        );
         this.state = {
+            bootPending,
+            bootTransition: bootPending,
+            stage2Hold: false,
             loaderExiting: false,
             activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
             rightPanePhase: initiallyCollapsed ? 'collapsed' : 'expanded',
@@ -125,9 +136,11 @@ class GUIComponent extends React.Component {
         this.rightPaneEl = null;
         this.rightPaneInnerEl = null;
         this.loaderExitTimer = null;
+        this.stage2HoldTimer = null;
+        this.unsubscribeBoot = null;
         this.introRaf = null;
         this.introAnimations = [];
-        this.hasPlayedInitialIntro = isBusy;
+        this.hasPlayedInitialIntro = isBusy || bootPending;
         this.rightPaneAnims = [];
         this.rightPaneAnimToken = 0;
         this.lastExpandedInnerWidth = null;
@@ -136,11 +149,84 @@ class GUIComponent extends React.Component {
         this.setPageWrapperRef = this.setPageWrapperRef.bind(this);
         this.setRightPaneRef = this.setRightPaneRef.bind(this);
         this.setRightPaneInnerRef = this.setRightPaneInnerRef.bind(this);
+        this.startLoaderExit = this.startLoaderExit.bind(this);
     }
 
     componentDidMount () {
         const isBusy = Boolean(this.props.loading || this.props.isCreating);
-        if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
+        const bootLoader = typeof window !== 'undefined' ? window.__uliBootLoader : null;
+        if (this.state.bootPending && bootLoader && typeof bootLoader.onComplete === 'function') {
+            this.unsubscribeBoot = bootLoader.onComplete(() => {
+                this.unsubscribeBoot = null;
+                const stillBusy = Boolean(this.props.loading || this.props.isCreating);
+                if (stillBusy) {
+                    this.setState({
+                        bootPending: false,
+                        stage2Hold: false
+                    });
+                    return;
+                }
+                if (isReducedMotion()) {
+                    this.setState({
+                        bootPending: false,
+                        bootTransition: false,
+                        stage2Hold: false,
+                        loaderExiting: false
+                    });
+                    if (!this.hasPlayedInitialIntro && !this.props.isPlayerOnly && !this.props.children) {
+                        this.hasPlayedInitialIntro = true;
+                        this.scheduleEditorIntro();
+                    }
+                    return;
+                }
+                this.setState({
+                    bootPending: false,
+                    stage2Hold: true
+                });
+                if (this.stage2HoldTimer) {
+                    clearTimeout(this.stage2HoldTimer);
+                }
+                this.stage2HoldTimer = setTimeout(() => {
+                    this.stage2HoldTimer = null;
+                    this.setState({stage2Hold: false}, () => {
+                        if (!this.props.loading && !this.props.isCreating) {
+                            this.startLoaderExit(this.state.activeLoaderMessageId);
+                        }
+                    });
+                }, 900);
+            });
+        } else if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
+            this.hasPlayedInitialIntro = true;
+            this.scheduleEditorIntro();
+        }
+    }
+
+    startLoaderExit (msgId) {
+        if (isReducedMotion()) {
+            this.setState({
+                loaderExiting: false,
+                bootTransition: false,
+                stage2Hold: false
+            });
+            this.hasPlayedInitialIntro = true;
+            return;
+        }
+        this.setState({
+            loaderExiting: true,
+            activeLoaderMessageId: msgId
+        });
+        if (this.loaderExitTimer) {
+            clearTimeout(this.loaderExitTimer);
+        }
+        this.loaderExitTimer = setTimeout(() => {
+            this.loaderExitTimer = null;
+            this.setState({
+                loaderExiting: false,
+                bootTransition: false
+            });
+        }, LOADER_EXIT_DURATION_MS);
+
+        if (!this.props.isPlayerOnly && !this.props.children) {
             this.hasPlayedInitialIntro = true;
             this.scheduleEditorIntro();
         }
@@ -155,6 +241,10 @@ class GUIComponent extends React.Component {
                 clearTimeout(this.loaderExitTimer);
                 this.loaderExitTimer = null;
             }
+            if (this.stage2HoldTimer) {
+                clearTimeout(this.stage2HoldTimer);
+                this.stage2HoldTimer = null;
+            }
             if (this.introRaf) {
                 cancelAnimationFrame(this.introRaf);
                 this.introRaf = null;
@@ -162,38 +252,24 @@ class GUIComponent extends React.Component {
             cancelEditorIntro(this.introAnimations);
             this.introAnimations = [];
             // eslint-disable-next-line react/no-did-update-set-state
-            this.setState({
+            this.setState(prevState => ({
                 loaderExiting: false,
+                stage2Hold: false,
+                bootTransition: prevState.bootPending ? prevState.bootTransition : false,
                 activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
-            });
+            }));
         } else if (isBusy && prevProps.isCreating !== this.props.isCreating) {
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
             });
         } else if (wasBusy && !isBusy) {
-            if (isReducedMotion()) {
-                // eslint-disable-next-line react/no-did-update-set-state
-                this.setState({loaderExiting: false});
-                this.hasPlayedInitialIntro = true;
-                return;
-            }
             const msgId = prevProps.isCreating ? 'gui.loader.creating' : 'gui.loader.headline';
-            // eslint-disable-next-line react/no-did-update-set-state
-            this.setState({
-                loaderExiting: true,
-                activeLoaderMessageId: msgId
-            });
-            if (this.loaderExitTimer) {
-                clearTimeout(this.loaderExitTimer);
-            }
-            this.loaderExitTimer = setTimeout(() => {
-                this.loaderExitTimer = null;
-                this.setState({loaderExiting: false});
-            }, LOADER_EXIT_DURATION_MS);
-
-            if (!this.props.isPlayerOnly && !this.props.children) {
-                this.scheduleEditorIntro();
+            if (this.state.bootPending) {
+                // eslint-disable-next-line react/no-did-update-set-state
+                this.setState({activeLoaderMessageId: msgId});
+            } else {
+                this.startLoaderExit(msgId);
             }
         }
 
@@ -207,6 +283,14 @@ class GUIComponent extends React.Component {
     }
 
     componentWillUnmount () {
+        if (this.unsubscribeBoot) {
+            this.unsubscribeBoot();
+            this.unsubscribeBoot = null;
+        }
+        if (this.stage2HoldTimer) {
+            clearTimeout(this.stage2HoldTimer);
+            this.stage2HoldTimer = null;
+        }
         if (this.loaderExitTimer) {
             clearTimeout(this.loaderExitTimer);
             this.loaderExitTimer = null;
@@ -534,7 +618,20 @@ class GUIComponent extends React.Component {
             return <Box {...componentProps}>{children}</Box>;
         }
 
-        const isLoaderShown = Boolean(loading || isCreating || this.state.loaderExiting);
+        const isLoaderShown = Boolean(
+            loading ||
+            isCreating ||
+            this.state.bootPending ||
+            this.state.stage2Hold ||
+            this.state.loaderExiting
+        );
+        const isLoaderExiting = Boolean(
+            !loading &&
+            !isCreating &&
+            !this.state.bootPending &&
+            !this.state.stage2Hold &&
+            this.state.loaderExiting
+        );
         const loaderMessageId = isCreating ?
             'gui.loader.creating' :
             (loading ? 'gui.loader.headline' : this.state.activeLoaderMessageId);
@@ -628,9 +725,11 @@ class GUIComponent extends React.Component {
                     ) : null}
                     {isLoaderShown ? (
                         <Loader
-                            isExiting={!loading && !isCreating && this.state.loaderExiting}
+                            bootTransition={this.state.bootTransition}
+                            isExiting={isLoaderExiting}
                             isFullScreen
                             messageId={loaderMessageId}
+                            waitForBoot={this.state.bootPending}
                         />
                     ) : null}
                 {isBrowserSupported() ? null : (
