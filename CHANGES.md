@@ -193,6 +193,15 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.13.0 — Плавный зум в костюмах и новая двухэтапная анимация загрузки
+
+- **Плавный зум в редакторе костюмов (`scripts/patch-penguinmod-paint.cjs` → `scratch-paint`: `helper/view.js`, `containers/paint-editor.jsx`, `containers/scrollable-canvas.jsx`, `containers/paper-canvas.jsx`)**:
+  - Приближение/отдаление по кнопкам `+`, `-`, сброс `=` и `Ctrl/Cmd + колесо мыши` (или pinch на тачпаде) теперь анимируются плавно с логарифмической интерполяцией (`requestAnimationFrame`) и сохранением точки под курсором / центром выделения.
+  - Прокрутка, перетаскивание полос, переключение костюма и режим сниженной анимации (`uli-no-animations` / `prefers-reduced-motion`) корректно останавливают или пропускают анимацию.
+- **Новая двухэтапная анимация загрузки редактора и проекта (`src-renderer-webpack/editor/gui/gui.html`, `src-renderer-webpack/editor/gui/index.jsx`, `packages/scratch-gui/src/components/gui/gui.jsx`, `packages/scratch-gui/src/components/loader/loader.{jsx,css}`)**:
+  - **Этап 1 (загрузка редактора)**: на зелёном фоне `#22a630` логотип UliBlock собирается в центре из 16 квадратных кусочков пазла; прогресс сборки синхронизируется с реальными этапами загрузки редактора (инициализация HTML/DOM, выполнение бандла `index.js`, монтирование React/Redux/VM, аддоны и шрифты), а к моменту завершения сборки редактор гарантированно загружен.
+  - **Этап 2 (загрузка / создание проекта)**: логотип остаётся точно в центре экрана, фон плавно меняется на цвет установленной темы (или остаётся зелёным `#22a630`, если выбрана стандартная тема по умолчанию), под логотипом появляется надпись «Создать проект» / «Загрузка проекта», а снизу экрана во всю ширину плавно выезжает полоса прогресса с текстом статуса загрузки ресурсов.
+
 ## v1.12.10 — Синхронизация с upstream TurboWarp и PenguinMod (редактор костюмов и звуков)
 
 - **Синхронизация `TurboWarp/desktop` (`49ea82164f` → `7eb36d3662`) и `TurboWarp/scratch-gui` (`9355adca33` → `3f6dae284e`)**:

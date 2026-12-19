@@ -261,6 +261,361 @@ const patchScratchPaintDir = (paintDir) => {
         changedCount++;
     }
 
+    // 7. UliBlock: Smooth zoom in costume paint editor (buttons & Ctrl/Cmd + wheel/pinch)
+    if (replaceAndWrite(path.join(srcDir, 'helper', 'view.js'), js => {
+        if (js.includes('/* uliblock-smooth-zoom */')) {
+            return js;
+        }
+        let next = js
+            .replace(
+                'const resetZoom = () => {',
+                'const resetZoom = () => {\n    stopSmoothZoom();'
+            )
+            .replace(
+                'const pan = (dx, dy) => {',
+                'const pan = (dx, dy) => {\n    stopSmoothZoom();'
+            )
+            .replace(
+                'export {\n    ART_BOARD_BOUNDS,',
+                `/* uliblock-smooth-zoom */
+const isReducedMotion = () => {
+    if (typeof document !== 'undefined' &&
+        document.documentElement &&
+        document.documentElement.classList &&
+        document.documentElement.classList.contains('uli-no-animations')) {
+        return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        try {
+            return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (_e) {
+            return false;
+        }
+    }
+    return false;
+};
+
+const smoothZoomState = {
+    active: false,
+    rafId: 0,
+    lastTime: 0,
+    targetZoom: 0.5,
+    fixedPoint: null,
+    resetting: false,
+    listeners: new Set()
+};
+
+const subscribeSmoothZoom = listener => {
+    if (typeof listener !== 'function') return () => {};
+    smoothZoomState.listeners.add(listener);
+    return () => {
+        smoothZoomState.listeners.delete(listener);
+    };
+};
+
+const notifySmoothZoom = isDone => {
+    for (const listener of smoothZoomState.listeners) {
+        try {
+            listener(isDone);
+        } catch (_e) {
+            // ignore listener errors
+        }
+    }
+};
+
+const stopSmoothZoom = () => {
+    if (smoothZoomState.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(smoothZoomState.rafId);
+    }
+    smoothZoomState.rafId = 0;
+    smoothZoomState.active = false;
+    smoothZoomState.resetting = false;
+    smoothZoomState.fixedPoint = null;
+};
+
+const getSmoothTargetZoom = () => {
+    if (smoothZoomState.active && !smoothZoomState.resetting) {
+        return smoothZoomState.targetZoom;
+    }
+    return paper.view ? paper.view.zoom : 0.5;
+};
+
+const getSelectionAnchorPoint = () => {
+    const items = getSelectedRootItems();
+    if (items.length > 0) {
+        let rect = null;
+        for (const item of items) {
+            if (rect) {
+                rect = rect.unite(item.bounds);
+            } else {
+                rect = item.bounds;
+            }
+        }
+        return rect.center;
+    }
+    return paper.project.view.center;
+};
+
+const stepSmoothZoom = now => {
+    if (!smoothZoomState.active || !paper.project || !paper.view || !paper.view.element) {
+        stopSmoothZoom();
+        return;
+    }
+
+    const dt = Math.min(0.032, Math.max(0.001, (now - smoothZoomState.lastTime) / 1000));
+    smoothZoomState.lastTime = now;
+    const lerp = 1 - Math.exp(-dt * 18);
+
+    const curZoom = Math.max(OUTERMOST_ZOOM_LEVEL, paper.view.zoom);
+    const curLog = Math.log(curZoom);
+    const tgtLog = Math.log(Math.max(OUTERMOST_ZOOM_LEVEL, smoothZoomState.targetZoom));
+    const settled = Math.abs(tgtLog - curLog) < 0.0012;
+    const nextZoom = settled ?
+        smoothZoomState.targetZoom :
+        Math.exp(curLog + ((tgtLog - curLog) * lerp));
+
+    const anchor = smoothZoomState.fixedPoint || paper.project.view.center;
+    zoomOnFixedPoint(nextZoom - paper.view.zoom, anchor);
+
+    if (settled) {
+        const wasResetting = smoothZoomState.resetting;
+        stopSmoothZoom();
+        if (wasResetting) {
+            paper.project.view.zoom = 0.5;
+            setWorkspaceBounds(true /* clipEmpty */);
+            resizeCrosshair();
+            clampViewBounds();
+        }
+        notifySmoothZoom(true);
+        return;
+    }
+
+    notifySmoothZoom(false);
+    smoothZoomState.rafId = requestAnimationFrame(stepSmoothZoom);
+};
+
+const startSmoothZoomLoop = () => {
+    if (smoothZoomState.rafId) return;
+    smoothZoomState.active = true;
+    smoothZoomState.lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    smoothZoomState.rafId = requestAnimationFrame(stepSmoothZoom);
+};
+
+const smoothZoomOnFixedPoint = (deltaZoom, fixedPoint) => {
+    if (isReducedMotion() || typeof requestAnimationFrame !== 'function') {
+        stopSmoothZoom();
+        zoomOnFixedPoint(deltaZoom, fixedPoint);
+        notifySmoothZoom(true);
+        return;
+    }
+
+    const baseZoom = smoothZoomState.active && !smoothZoomState.resetting ?
+        smoothZoomState.targetZoom :
+        paper.view.zoom;
+    const nextTarget = Math.max(OUTERMOST_ZOOM_LEVEL, baseZoom + deltaZoom);
+
+    if (Math.abs(nextTarget - paper.view.zoom) < 1e-4 && !smoothZoomState.active) {
+        return;
+    }
+
+    smoothZoomState.targetZoom = nextTarget;
+    smoothZoomState.fixedPoint = fixedPoint;
+    smoothZoomState.resetting = false;
+    startSmoothZoomLoop();
+};
+
+const smoothZoomOnSelection = deltaZoom => {
+    smoothZoomOnFixedPoint(deltaZoom, getSelectionAnchorPoint());
+};
+
+const smoothResetZoom = () => {
+    if (isReducedMotion() || typeof requestAnimationFrame !== 'function') {
+        stopSmoothZoom();
+        resetZoom();
+        notifySmoothZoom(true);
+        return;
+    }
+
+    if (Math.abs(paper.view.zoom - 0.5) < 1e-4 && !smoothZoomState.active) {
+        resetZoom();
+        notifySmoothZoom(true);
+        return;
+    }
+
+    smoothZoomState.targetZoom = 0.5;
+    smoothZoomState.fixedPoint = paper.project.view.center;
+    smoothZoomState.resetting = true;
+    startSmoothZoomLoop();
+};
+
+export {
+    ART_BOARD_BOUNDS,`
+            )
+            .replace(
+                '    zoomToFit\n};',
+                '    zoomToFit,\n    smoothZoomOnSelection,\n    smoothZoomOnFixedPoint,\n    smoothResetZoom,\n    stopSmoothZoom,\n    subscribeSmoothZoom,\n    getSmoothTargetZoom\n};'
+            );
+        return next;
+    })) {
+        changedCount++;
+    }
+
+    if (replaceAndWrite(path.join(srcDir, 'containers', 'paint-editor.jsx'), js => {
+        if (js.includes('/* uliblock-smooth-zoom */')) {
+            return js;
+        }
+        return js
+            .replace(
+                "import {resizeView, resetZoom, zoomOnSelection, OUTERMOST_ZOOM_LEVEL} from '../helper/view';",
+                "/* uliblock-smooth-zoom */\nimport {resizeView, smoothResetZoom, smoothZoomOnSelection, stopSmoothZoom, subscribeSmoothZoom, getSmoothTargetZoom, OUTERMOST_ZOOM_LEVEL} from '../helper/view';"
+            )
+            .replace(
+                "document.addEventListener('touchend', this.onMouseUp);\n    }",
+                "document.addEventListener('touchend', this.onMouseUp);\n        this.unsubscribeSmoothZoom = subscribeSmoothZoom(() => {\n            if (paper.view) {\n                this.props.updateViewBounds(paper.view.matrix);\n            }\n            this.handleSetSelectedItems();\n        });\n    }"
+            )
+            .replace(
+                "document.removeEventListener('touchend', this.onMouseUp);\n    }",
+                "document.removeEventListener('touchend', this.onMouseUp);\n        if (this.unsubscribeSmoothZoom) {\n            this.unsubscribeSmoothZoom();\n            this.unsubscribeSmoothZoom = null;\n        }\n        stopSmoothZoom();\n    }"
+            )
+            .replace(
+                `    handleZoomIn () {
+        // Make the "next step" after the outermost zoom level be the default
+        // zoom level (0.5)
+        let zoomIncrement = PaintEditor.ZOOM_INCREMENT;
+        if (paper.view.zoom === OUTERMOST_ZOOM_LEVEL) {
+            zoomIncrement = 0.5 - OUTERMOST_ZOOM_LEVEL;
+        }
+        zoomOnSelection(zoomIncrement);
+        this.props.updateViewBounds(paper.view.matrix);
+        this.handleSetSelectedItems();
+    }
+    handleZoomOut () {
+        zoomOnSelection(-PaintEditor.ZOOM_INCREMENT);
+        this.props.updateViewBounds(paper.view.matrix);
+        this.handleSetSelectedItems();
+    }
+    handleZoomReset () {
+        resetZoom();
+        this.props.updateViewBounds(paper.view.matrix);
+        this.handleSetSelectedItems();
+    }`,
+                `    handleZoomIn () {
+        // Make the "next step" after the outermost zoom level be the default
+        // zoom level (0.5)
+        const currentTarget = getSmoothTargetZoom();
+        let zoomIncrement = PaintEditor.ZOOM_INCREMENT;
+        if (Math.abs(currentTarget - OUTERMOST_ZOOM_LEVEL) < 1e-4) {
+            zoomIncrement = 0.5 - OUTERMOST_ZOOM_LEVEL;
+        }
+        smoothZoomOnSelection(zoomIncrement);
+    }
+    handleZoomOut () {
+        smoothZoomOnSelection(-PaintEditor.ZOOM_INCREMENT);
+    }
+    handleZoomReset () {
+        smoothResetZoom();
+    }`
+            );
+    })) {
+        changedCount++;
+    }
+
+    if (replaceAndWrite(path.join(srcDir, 'containers', 'scrollable-canvas.jsx'), js => {
+        if (js.includes('/* uliblock-smooth-zoom */')) {
+            return js;
+        }
+        return js
+            .replace(
+                "import {clampViewBounds, pan, zoomOnFixedPoint, getWorkspaceBounds} from '../helper/view';",
+                "/* uliblock-smooth-zoom */\nimport {clampViewBounds, pan, smoothZoomOnFixedPoint, stopSmoothZoom, subscribeSmoothZoom, getWorkspaceBounds} from '../helper/view';"
+            )
+            .replace(
+                `        if (this.props.canvas) {
+            this.props.canvas.addEventListener('wheel', this.handleWheel);
+            this.props.canvas.addEventListener('mousedown', this.handleMouseDown);
+        }
+    }`,
+                `        if (this.props.canvas) {
+            this.props.canvas.addEventListener('wheel', this.handleWheel);
+            this.props.canvas.addEventListener('mousedown', this.handleMouseDown);
+        }
+        this.unsubscribeSmoothZoom = subscribeSmoothZoom(() => {
+            this.props.redrawSelectionBox();
+        });
+    }
+    componentWillUnmount () {
+        if (this.unsubscribeSmoothZoom) {
+            this.unsubscribeSmoothZoom();
+            this.unsubscribeSmoothZoom = null;
+        }
+        if (this.props.canvas) {
+            this.props.canvas.removeEventListener('wheel', this.handleWheel);
+            this.props.canvas.removeEventListener('mousedown', this.handleMouseDown);
+        }
+    }`
+            )
+            .replace(
+                `    handleMouseDown (event) {
+        if (event.button === 1) {
+            event.preventDefault();`,
+                `    handleMouseDown (event) {
+        if (event.button === 1) {
+            stopSmoothZoom();
+            event.preventDefault();`
+            )
+            .replace(
+                `    handleHorizontalScrollbarMouseDown (event) {
+        this.initialMouseX = getEventXY(event).x;`,
+                `    handleHorizontalScrollbarMouseDown (event) {
+        stopSmoothZoom();
+        this.initialMouseX = getEventXY(event).x;`
+            )
+            .replace(
+                `    handleVerticalScrollbarMouseDown (event) {
+        this.initialMouseY = getEventXY(event).y;`,
+                `    handleVerticalScrollbarMouseDown (event) {
+        stopSmoothZoom();
+        this.initialMouseY = getEventXY(event).y;`
+            )
+            .replace(
+                `        if (event.metaKey || event.ctrlKey) {
+            // Zoom keeping mouse location fixed
+            zoomOnFixedPoint(-deltaY / 500, fixedPoint);
+            this.props.updateViewBounds(paper.view.matrix);
+            this.props.redrawSelectionBox(); // Selection handles need to be resized after zoom`,
+                `        if (event.metaKey || event.ctrlKey) {
+            // Zoom keeping mouse location fixed
+            smoothZoomOnFixedPoint(-deltaY / 500, fixedPoint);`
+            );
+    })) {
+        changedCount++;
+    }
+
+    if (replaceAndWrite(path.join(srcDir, 'containers', 'paper-canvas.jsx'), js => {
+        if (js.includes('/* uliblock-smooth-zoom */')) {
+            return js;
+        }
+        return js
+            .replace(
+                'clampViewBounds, resetZoom, setWorkspaceBounds, zoomToFit, resizeCrosshair',
+                'clampViewBounds, resetZoom, setWorkspaceBounds, zoomToFit, resizeCrosshair, stopSmoothZoom /* uliblock-smooth-zoom */'
+            )
+            .replace(
+                `    componentWillUnmount () {
+        this.clearQueuedImport();`,
+                `    componentWillUnmount () {
+        stopSmoothZoom();
+        this.clearQueuedImport();`
+            )
+            .replace(
+                `    switchCostume (format, image, rotationCenterX, rotationCenterY, oldZoomLevelId, newZoomLevelId) {`,
+                `    switchCostume (format, image, rotationCenterX, rotationCenterY, oldZoomLevelId, newZoomLevelId) {
+        stopSmoothZoom();`
+            );
+    })) {
+        changedCount++;
+    }
+
     return changedCount;
 };
 
