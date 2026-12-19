@@ -27,6 +27,10 @@ contextBridge.exposeInMainWorld('EditorPreload', {
     return () => ipcRenderer.removeListener('update:deferred-progress', listener);
   },
   syncUiTheme: (payload) => ipcRenderer.invoke('theme:sync', payload),
+  customThemes: {
+    loadSync: () => ipcRenderer.sendSync('custom-themes:load-sync'),
+    save: (json) => ipcRenderer.invoke('custom-themes:save', json)
+  },
   ulilock: {
     decrypt: (params) => ipcRenderer.invoke('ulilock:decrypt', params),
     encryptAndSave: (params) => ipcRenderer.invoke('ulilock:encrypt-and-save', params)

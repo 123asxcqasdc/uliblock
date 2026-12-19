@@ -393,85 +393,293 @@ def wait_for_pid_exit(pid, timeout=6.0):
         time.sleep(0.2)
 
 
-def run_gtk_gui(pkg_format="deb", preferred_tag=None, auto_install=False, wait_pid=None, relaunch=True):
+_HEX_RE = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_CSS_COLOR_RE = re.compile(
+    r"^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba)\(\s*[0-9.,%\s+-]+\s*\))$"
+)
+
+
+def _hex_to_rgb(hex_str):
+    if not isinstance(hex_str, str):
+        return None
+    m = _HEX_RE.match(hex_str.strip())
+    if not m:
+        return None
+    raw = m.group(1)
+    if len(raw) == 3:
+        raw = "".join(ch * 2 for ch in raw)
+    return int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16)
+
+
+def normalize_hex(hex_str, fallback="#22a630"):
+    rgb = _hex_to_rgb(hex_str)
+    if not rgb:
+        return fallback
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def shade_hex(hex_str, factor):
+    r, g, b = _hex_to_rgb(hex_str) or (34, 166, 48)
+
+    def adj(c):
+        nxt = c * (1.0 + factor) if factor < 0 else c + (255.0 - c) * factor
+        return max(0, min(255, int(round(nxt))))
+
+    return "#{:02x}{:02x}{:02x}".format(adj(r), adj(g), adj(b))
+
+
+def mix_hex(hex_a, hex_b, weight_b):
+    ra, ga, ba = _hex_to_rgb(hex_a) or (34, 166, 48)
+    rb, gb, bb = _hex_to_rgb(hex_b) or (255, 255, 255)
+    w = max(0.0, min(1.0, float(weight_b)))
+    return "#{:02x}{:02x}{:02x}".format(
+        int(round(ra * (1.0 - w) + rb * w)),
+        int(round(ga * (1.0 - w) + gb * w)),
+        int(round(ba * (1.0 - w) + bb * w)),
+    )
+
+
+def contrast_fg(hex_str):
+    r, g, b = _hex_to_rgb(hex_str) or (34, 166, 48)
+    luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+    return "#111827" if luma > 0.68 else "#ffffff"
+
+
+def sanitize_css_color(value):
+    if not isinstance(value, str):
+        return ""
+    cleaned = re.sub(r"[\r\n;{}<>]", "", value).strip()
+    if not cleaned or len(cleaned) > 80:
+        return ""
+    if _CSS_COLOR_RE.match(cleaned):
+        return cleaned
+    return ""
+
+
+def parse_theme_config(raw_theme=None, dark_override=None, accent_override=None):
+    data = {}
+    if isinstance(raw_theme, dict):
+        data = raw_theme
+    elif isinstance(raw_theme, str) and raw_theme.strip():
+        try:
+            parsed = json.loads(raw_theme)
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            data = {}
+
+    is_dark = bool(data.get("isDark", False))
+    if dark_override is not None:
+        is_dark = bool(dark_override)
+
+    accent = normalize_hex(accent_override or data.get("accentColor"), "#22a630")
+    default_header = shade_hex(accent, -0.06) if not data.get("menuBarColor") else accent
+    menu_bar = normalize_hex(data.get("menuBarColor"), default_header)
+    if accent_override and not data.get("menuBarColor"):
+        menu_bar = shade_hex(accent, -0.06)
+
+    roundness = data.get("uiRoundness")
+    if isinstance(roundness, (int, float)) and not isinstance(roundness, bool):
+        roundness = max(0, min(18, int(round(roundness))))
+    else:
+        roundness = None
+
+    return {
+        "isDark": is_dark,
+        "accentColor": accent,
+        "menuBarColor": menu_bar,
+        "bgColor": sanitize_css_color(data.get("bgColor")),
+        "surfaceColor": sanitize_css_color(data.get("surfaceColor")),
+        "textColor": sanitize_css_color(data.get("textColor")),
+        "borderColor": sanitize_css_color(data.get("borderColor")),
+        "uiRoundness": roundness,
+    }
+
+
+def build_gtk_theme_css(theme):
+    t = theme or parse_theme_config()
+    is_dark = bool(t.get("isDark"))
+    accent = t.get("accentColor") or "#22a630"
+    header_bg = t.get("menuBarColor") or shade_hex(accent, -0.06)
+    accent_hover = shade_hex(accent, -0.16)
+    accent_active = shade_hex(accent, -0.25)
+    accent_border = shade_hex(accent, -0.24)
+    accent_fg = contrast_fg(accent)
+    header_fg = contrast_fg(header_bg)
+    header_sub_fg = "rgba(255, 255, 255, 0.86)" if header_fg == "#ffffff" else "rgba(17, 24, 39, 0.78)"
+
+    if is_dark:
+        win_bg = t.get("bgColor") or "#16181d"
+        card_bg = t.get("surfaceColor") or "#1f232b"
+        card_border = t.get("borderColor") or "#2f3542"
+        text_fg = t.get("textColor") or "#eef2f6"
+        btn_bg = "#2a2f3a"
+        btn_hover = "#343b48"
+        btn_border = "#3e4656"
+        trough_bg = "#272c36"
+        log_bg = "#111318"
+        log_fg = "#d8dee9"
+        disabled_bg = mix_hex(accent, "#1f232b", 0.55)
+        disabled_border = mix_hex(accent, "#1f232b", 0.62)
+        disabled_fg = "rgba(238, 242, 246, 0.65)"
+    else:
+        win_bg = t.get("bgColor") or "#f6faf6"
+        card_bg = t.get("surfaceColor") or "#ffffff"
+        card_border = t.get("borderColor") or mix_hex(accent, "#ffffff", 0.78)
+        text_fg = t.get("textColor") or "#182026"
+        btn_bg = "#ffffff"
+        btn_hover = "#f0f3f6"
+        btn_border = "#d0d7de"
+        trough_bg = "#e4eae5"
+        log_bg = "#ffffff"
+        log_fg = "#1f2328"
+        disabled_bg = mix_hex(accent, "#ffffff", 0.45)
+        disabled_border = mix_hex(accent, "#ffffff", 0.38)
+        disabled_fg = mix_hex(accent_fg, "#ffffff", 0.15) if accent_fg == "#ffffff" else "rgba(17, 24, 39, 0.55)"
+
+    card_radius = t["uiRoundness"] if t.get("uiRoundness") is not None else 10
+    btn_radius = min(card_radius, 12) if t.get("uiRoundness") is not None else 8
+
+    css = f"""
+    window {{
+        background-color: {win_bg};
+        color: {text_fg};
+    }}
+    window label,
+    expander label {{
+        color: {text_fg};
+    }}
+    .uli-header {{
+        background-color: {header_bg};
+        color: {header_fg};
+        padding: 18px 20px;
+    }}
+    .uli-title {{
+        font-size: 20px;
+        font-weight: 800;
+        color: {header_fg};
+    }}
+    .uli-subtitle {{
+        font-size: 13px;
+        color: {header_sub_fg};
+    }}
+    .uli-card {{
+        background-color: {card_bg};
+        border: 1px solid {card_border};
+        border-radius: {card_radius}px;
+        padding: 14px 16px;
+        color: {text_fg};
+    }}
+    .uli-card label {{
+        color: {text_fg};
+    }}
+    button {{
+        background-image: none;
+        background-color: {btn_bg};
+        border: 1px solid {btn_border};
+        border-radius: {btn_radius}px;
+        color: {text_fg};
+        text-shadow: none;
+        box-shadow: none;
+    }}
+    button:hover {{
+        background-image: none;
+        background-color: {btn_hover};
+    }}
+    button label {{
+        color: {text_fg};
+        text-shadow: none;
+    }}
+    button.uli-primary,
+    .uli-primary {{
+        background-image: none;
+        background-color: {accent};
+        border: 1px solid {accent_border};
+        color: {accent_fg};
+        font-weight: 700;
+        padding: 8px 18px;
+        border-radius: {btn_radius}px;
+        text-shadow: none;
+        box-shadow: none;
+    }}
+    button.uli-primary label,
+    .uli-primary label,
+    button.uli-primary:hover label,
+    button.uli-primary:active label,
+    button.uli-primary:focus label {{
+        color: {accent_fg};
+        text-shadow: none;
+    }}
+    button.uli-primary:hover,
+    .uli-primary:hover {{
+        background-image: none;
+        background-color: {accent_hover};
+        border-color: {accent_active};
+        color: {accent_fg};
+    }}
+    button.uli-primary:active,
+    .uli-primary:active {{
+        background-image: none;
+        background-color: {accent_active};
+        color: {accent_fg};
+    }}
+    button.uli-primary:disabled,
+    .uli-primary:disabled {{
+        background-image: none;
+        background-color: {disabled_bg};
+        border-color: {disabled_border};
+        color: {disabled_fg};
+    }}
+    button.uli-primary:disabled label,
+    .uli-primary:disabled label {{
+        color: {disabled_fg};
+    }}
+    progressbar trough {{
+        background-color: {trough_bg};
+        border-radius: 6px;
+        min-height: 18px;
+    }}
+    progressbar progress {{
+        background-image: none;
+        background-color: {accent};
+        border-radius: 6px;
+        min-height: 18px;
+    }}
+    progressbar text {{
+        color: {text_fg};
+        font-weight: 600;
+    }}
+    scrolledwindow {{
+        border: 1px solid {card_border};
+        border-radius: {btn_radius}px;
+    }}
+    .uli-log,
+    .uli-log text {{
+        font-family: monospace;
+        font-size: 11px;
+        background-color: {log_bg};
+        color: {log_fg};
+    }}
+    """
+    return css.encode("utf-8")
+
+
+def run_gtk_gui(pkg_format="deb", preferred_tag=None, auto_install=False, wait_pid=None, relaunch=True, theme=None):
     import gi
 
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
-    css = b"""
-    window {
-        background-color: #f6faf6;
-    }
-    .uli-header {
-        background-color: #1f9d2e;
-        color: #ffffff;
-        padding: 18px 20px;
-    }
-    .uli-title {
-        font-size: 20px;
-        font-weight: 800;
-        color: #ffffff;
-    }
-    .uli-subtitle {
-        font-size: 13px;
-        color: #e4fbe6;
-    }
-    .uli-card {
-        background-color: #ffffff;
-        border: 1px solid #d4e8d6;
-        border-radius: 10px;
-        padding: 14px 16px;
-    }
-    button.uli-primary,
-    .uli-primary {
-        background-image: none;
-        background-color: #22a630;
-        border: 1px solid #177421;
-        color: #ffffff;
-        font-weight: 700;
-        padding: 8px 18px;
-        border-radius: 8px;
-        text-shadow: none;
-        box-shadow: none;
-    }
-    button.uli-primary label,
-    .uli-primary label,
-    button.uli-primary:hover label,
-    button.uli-primary:active label,
-    button.uli-primary:focus label {
-        color: #ffffff;
-        text-shadow: none;
-    }
-    button.uli-primary:hover,
-    .uli-primary:hover {
-        background-image: none;
-        background-color: #1b8c27;
-        border-color: #14631c;
-        color: #ffffff;
-    }
-    button.uli-primary:active,
-    .uli-primary:active {
-        background-image: none;
-        background-color: #177421;
-        color: #ffffff;
-    }
-    button.uli-primary:disabled,
-    .uli-primary:disabled {
-        background-image: none;
-        background-color: #7cc984;
-        border-color: #6ab972;
-        color: #f3fff4;
-    }
-    button.uli-primary:disabled label,
-    .uli-primary:disabled label {
-        color: #f3fff4;
-    }
-    .uli-log {
-        font-family: monospace;
-        font-size: 11px;
-    }
-    """
+    resolved_theme = theme or parse_theme_config()
+    if resolved_theme.get("isDark"):
+        try:
+            gtk_settings = Gtk.Settings.get_default()
+            if gtk_settings is not None:
+                gtk_settings.set_property("gtk-application-prefer-dark-theme", True)
+        except Exception:
+            pass
+
+    css = build_gtk_theme_css(resolved_theme)
     provider = Gtk.CssProvider()
     provider.load_from_data(css)
     Gtk.StyleContext.add_provider_for_screen(
@@ -936,6 +1144,9 @@ def main():
     auto_install = False
     wait_pid = None
     relaunch = True
+    raw_theme = os.environ.get("ULIBLOCK_THEME")
+    dark_override = None
+    accent_override = None
 
     i = 0
     while i < len(args):
@@ -955,6 +1166,20 @@ def main():
             auto_install = True
         elif arg == "--no-relaunch":
             relaunch = False
+        elif arg == "--dark":
+            dark_override = True
+        elif arg == "--light":
+            dark_override = False
+        elif arg == "--accent" and i + 1 < len(args):
+            i += 1
+            accent_override = args[i]
+        elif arg.startswith("--accent="):
+            accent_override = arg.split("=", 1)[1]
+        elif arg == "--theme" and i + 1 < len(args):
+            i += 1
+            raw_theme = args[i]
+        elif arg.startswith("--theme="):
+            raw_theme = arg.split("=", 1)[1]
         elif arg == "--tag" and i + 1 < len(args):
             i += 1
             preferred_tag = args[i]
@@ -966,6 +1191,8 @@ def main():
                 wait_pid = None
         i += 1
 
+    theme_config = parse_theme_config(raw_theme, dark_override=dark_override, accent_override=accent_override)
+
     try:
         pkg_format = detect_package_format(forced_format)
     except Exception as exc:
@@ -975,7 +1202,14 @@ def main():
     has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
     if has_display and not force_cli:
         try:
-            run_gtk_gui(pkg_format=pkg_format, preferred_tag=preferred_tag, auto_install=auto_install, wait_pid=wait_pid, relaunch=relaunch)
+            run_gtk_gui(
+                pkg_format=pkg_format,
+                preferred_tag=preferred_tag,
+                auto_install=auto_install,
+                wait_pid=wait_pid,
+                relaunch=relaunch,
+                theme=theme_config,
+            )
             return
         except Exception as exc:
             print(f"GTK3 недоступен ({exc}), переключение на zenity/CLI...", file=sys.stderr)

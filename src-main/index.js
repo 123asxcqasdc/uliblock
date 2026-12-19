@@ -24,6 +24,7 @@ const ABBWindow = require('./windows/abb');
 const UpdateWindow = require('./windows/update');
 const {checkForUpdates} = require('./update-checker');
 const {hasPendingDeferredUpdate, launchDeferredUpdateBeforeQuit} = require('./auto-updater');
+const {hasPendingCustomThemeWrites, flushCustomThemes} = require('./custom-themes-store');
 const {tranlateOrNull} = require('./l10n');
 const migrate = require('./migrate');
 const framelessPermissions = require('./frameless-permissions');
@@ -273,6 +274,7 @@ app.on('web-contents-created', (event, webContents) => {
 });
 
 let isLaunchingDeferredQuit = false;
+let isFlushingCustomThemes = false;
 
 app.on('browser-window-created', (_event, browserWindow) => {
   browserWindow.on('closed', () => {
@@ -287,18 +289,32 @@ app.on('browser-window-created', (_event, browserWindow) => {
 });
 
 app.on('before-quit', async (event) => {
-  if (isMigrating || isLaunchingDeferredQuit || !hasPendingDeferredUpdate()) {
+  if (isMigrating) {
+    return;
+  }
+  const needsThemeFlush = hasPendingCustomThemeWrites() && !isFlushingCustomThemes;
+  const needsDeferredUpdate = hasPendingDeferredUpdate() && !isLaunchingDeferredQuit;
+  if (!needsThemeFlush && !needsDeferredUpdate) {
     return;
   }
   event.preventDefault();
-  isLaunchingDeferredQuit = true;
-  try {
-    await launchDeferredUpdateBeforeQuit();
-  } catch (err) {
-    console.error('Error launching deferred update on quit:', err);
-  } finally {
-    app.quit();
+  if (needsThemeFlush) {
+    isFlushingCustomThemes = true;
+    try {
+      await flushCustomThemes();
+    } catch (err) {
+      console.error('Error flushing custom themes on quit:', err);
+    }
   }
+  if (needsDeferredUpdate) {
+    isLaunchingDeferredQuit = true;
+    try {
+      await launchDeferredUpdateBeforeQuit();
+    } catch (err) {
+      console.error('Error launching deferred update on quit:', err);
+    }
+  }
+  app.quit();
 });
 
 app.on('window-all-closed', async () => {

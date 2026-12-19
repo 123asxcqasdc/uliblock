@@ -9,7 +9,7 @@ import {
     createEmptyTheme,
     sanitizeTheme,
     loadCustomThemeStore,
-    saveCustomThemeStore,
+    saveCustomThemeStoreAsync,
     applyCustomTheme,
     applyActiveCustomTheme
 } from '../lib/themes/uli-custom-themes';
@@ -44,10 +44,10 @@ class UliThemeEditorModal extends React.Component {
         return Boolean(this.props.locale && this.props.locale.toLowerCase().startsWith('ru'));
     }
 
-    persistStore (themes, activeThemeId, extraState = {}) {
+    async persistStore (themes, activeThemeId, extraState = {}) {
         const isRu = this.isRu();
         try {
-            const saved = saveCustomThemeStore({themes, activeThemeId});
+            const saved = await saveCustomThemeStoreAsync({themes, activeThemeId});
             this.setState(Object.assign({
                 themes: saved.themes,
                 activeThemeId: saved.activeThemeId,
@@ -57,8 +57,8 @@ class UliThemeEditorModal extends React.Component {
         } catch (err) {
             this.setState({
                 errorMessage: isRu ?
-                    `Не удалось сохранить тему (возможно, картинка или шрифт слишком большие для хранилища): ${err.message}` :
-                    `Failed to save theme (wallpaper, font, or asset may exceed storage quota): ${err.message}`
+                    `Не удалось сохранить тему на диск: ${err.message}` :
+                    `Failed to save theme to disk: ${err.message}`
             });
             return null;
         }
@@ -78,7 +78,7 @@ class UliThemeEditorModal extends React.Component {
         applyGuiColors(this.props.theme, draft);
     };
 
-    handleCreateTheme = () => {
+    handleCreateTheme = async () => {
         const isRu = this.isRu();
         const nextNum = this.state.themes.length + 1;
         const fresh = sanitizeTheme(Object.assign(
@@ -86,7 +86,7 @@ class UliThemeEditorModal extends React.Component {
             {darkMode: this.props.theme.gui === GUI_DARK}
         ));
         const nextThemes = [...this.state.themes, fresh];
-        if (this.persistStore(nextThemes, fresh.id, {
+        if (await this.persistStore(nextThemes, fresh.id, {
             selectedThemeId: fresh.id,
             draft: fresh,
             statusMessage: isRu ? `Создана и активирована «${fresh.name}»` : `Created and activated "${fresh.name}"`
@@ -97,7 +97,7 @@ class UliThemeEditorModal extends React.Component {
         }
     };
 
-    handleDuplicateTheme = () => {
+    handleDuplicateTheme = async () => {
         if (!this.state.draft) return;
         const isRu = this.isRu();
         const copy = sanitizeTheme(Object.assign({}, this.state.draft, {
@@ -105,7 +105,7 @@ class UliThemeEditorModal extends React.Component {
             name: `${this.state.draft.name} (${isRu ? 'копия' : 'copy'})`
         }));
         const nextThemes = [...this.state.themes, copy];
-        if (this.persistStore(nextThemes, copy.id, {
+        if (await this.persistStore(nextThemes, copy.id, {
             selectedThemeId: copy.id,
             draft: copy,
             statusMessage: isRu ? `Создана копия «${copy.name}»` : `Created copy "${copy.name}"`
@@ -116,7 +116,7 @@ class UliThemeEditorModal extends React.Component {
         }
     };
 
-    handleDeleteTheme = () => {
+    handleDeleteTheme = async () => {
         const isRu = this.isRu();
         const {selectedThemeId, themes, activeThemeId} = this.state;
         if (!selectedThemeId) return;
@@ -124,7 +124,7 @@ class UliThemeEditorModal extends React.Component {
         const nextActive = activeThemeId === selectedThemeId ? null : activeThemeId;
         const nextSelected = nextThemes[0] ? nextThemes[0].id : null;
         const nextDraft = nextSelected ? sanitizeTheme(nextThemes[0]) : null;
-        if (this.persistStore(nextThemes, nextActive, {
+        if (await this.persistStore(nextThemes, nextActive, {
             selectedThemeId: nextSelected,
             draft: nextDraft,
             statusMessage: isRu ? 'Тема удалена' : 'Theme deleted'
@@ -149,7 +149,7 @@ class UliThemeEditorModal extends React.Component {
         applyGuiColors(this.props.theme, nextDraft);
     };
 
-    handleApplyTheme = () => {
+    handleApplyTheme = async () => {
         const isRu = this.isRu();
         const {draft, themes} = this.state;
         if (!draft) return;
@@ -158,7 +158,7 @@ class UliThemeEditorModal extends React.Component {
         const nextThemes = exists ?
             themes.map(t => (t.id === clean.id ? clean : t)) :
             [...themes, clean];
-        if (this.persistStore(nextThemes, clean.id, {
+        if (await this.persistStore(nextThemes, clean.id, {
             selectedThemeId: clean.id,
             draft: clean,
             statusMessage: isRu ? `Тема «${clean.name}» сохранена и применена!` : `Theme "${clean.name}" saved and applied!`
@@ -169,9 +169,9 @@ class UliThemeEditorModal extends React.Component {
         }
     };
 
-    handleResetDefaultTheme = () => {
+    handleResetDefaultTheme = async () => {
         const isRu = this.isRu();
-        if (this.persistStore(this.state.themes, null, {
+        if (await this.persistStore(this.state.themes, null, {
             selectedThemeId: null,
             draft: null,
             statusMessage: isRu ? 'Включена стандартная тема UliBlock' : 'Default UliBlock theme enabled'
@@ -206,7 +206,7 @@ class UliThemeEditorModal extends React.Component {
         });
     };
 
-    handleImportThemeJson = jsonText => {
+    handleImportThemeJson = async jsonText => {
         const isRu = this.isRu();
         try {
             const parsed = JSON.parse(jsonText);
@@ -214,7 +214,7 @@ class UliThemeEditorModal extends React.Component {
                 id: createEmptyTheme().id
             }));
             const nextThemes = [...this.state.themes, imported];
-            if (this.persistStore(nextThemes, imported.id, {
+            if (await this.persistStore(nextThemes, imported.id, {
                 selectedThemeId: imported.id,
                 draft: imported,
                 statusMessage: isRu ? `Импортирована тема «${imported.name}»` : `Imported theme "${imported.name}"`

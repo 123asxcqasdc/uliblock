@@ -82,14 +82,71 @@ const getFullscreenBackgroundColor = () => {
 const fullscreenBackgroundColor = getFullscreenBackgroundColor();
 
 const LOADER_EXIT_DURATION_MS = 480;
-const RIGHT_PANE_ANIM_DURATION_MS = 300;
+const RIGHT_PANE_ANIM_DURATION_MS = 280;
 const RIGHT_PANE_ANIM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const TAB_TRANSITION_DURATION_MS = 340;
+const TAB_TRANSITION_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const isReducedMotion = isUliReducedMotion;
 
 const emitWindowResize = () => {
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('resize'));
+    }
+};
+
+const stripIds = root => {
+    if (!root || !(root instanceof Element)) return;
+    if (root.hasAttribute('id')) {
+        root.removeAttribute('id');
+    }
+    const withIds = root.querySelectorAll('[id]');
+    for (let i = 0; i < withIds.length; i++) {
+        withIds[i].removeAttribute('id');
+    }
+};
+
+const cloneTabPanelSnapshot = sourceEl => {
+    if (!sourceEl || typeof sourceEl.cloneNode !== 'function') return null;
+    try {
+        const clone = sourceEl.cloneNode(true);
+        stripIds(clone);
+
+        const origCanvases = sourceEl.querySelectorAll('canvas');
+        const cloneCanvases = clone.querySelectorAll('canvas');
+        for (let i = 0; i < origCanvases.length; i++) {
+            const src = origCanvases[i];
+            const dst = cloneCanvases[i];
+            if (!dst || src.width <= 0 || src.height <= 0) continue;
+            dst.width = src.width;
+            dst.height = src.height;
+            try {
+                const ctx = dst.getContext('2d');
+                if (ctx) {
+                    ctx.drawImage(src, 0, 0);
+                }
+            } catch {
+                // Ignore WebGL preserveDrawingBuffer / tainted canvas limitations
+            }
+        }
+
+        const origInputs = sourceEl.querySelectorAll('input, textarea');
+        const cloneInputs = clone.querySelectorAll('input, textarea');
+        for (let i = 0; i < origInputs.length; i++) {
+            if (cloneInputs[i]) {
+                cloneInputs[i].value = origInputs[i].value;
+                if (origInputs[i].tagName === 'TEXTAREA') {
+                    cloneInputs[i].textContent = origInputs[i].value;
+                }
+            }
+        }
+
+        return {
+            clone,
+            scrollTop: sourceEl.scrollTop || 0
+        };
+    } catch {
+        return null;
     }
 };
 
@@ -130,9 +187,12 @@ class GUIComponent extends React.Component {
             loaderExiting: false,
             activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
             rightPanePhase: initiallyCollapsed ? 'collapsed' : 'expanded',
-            rightPaneInnerWidthPx: null
+            rightPaneOverlayWidthPx: null,
+            rightPaneInnerWidthPx: null,
+            rightPaneHiddenDuringPrep: false
         };
         this.pageWrapperEl = null;
+        this.tabViewportEl = null;
         this.rightPaneEl = null;
         this.rightPaneInnerEl = null;
         this.loaderExitTimer = null;
@@ -141,12 +201,17 @@ class GUIComponent extends React.Component {
         this.introRaf = null;
         this.introAnimations = [];
         this.hasPlayedInitialIntro = isBusy || bootPending;
+        this.tabTransitionToken = 0;
+        this.tabTransitionAnims = [];
+        this.tabLeavingClone = null;
         this.rightPaneAnims = [];
         this.rightPaneAnimToken = 0;
+        this.lastExpandedPaneWidth = null;
         this.lastExpandedInnerWidth = null;
         this.lastExpandedPadL = 8;
         this.lastExpandedPadR = 8;
         this.setPageWrapperRef = this.setPageWrapperRef.bind(this);
+        this.setTabViewportRef = this.setTabViewportRef.bind(this);
         this.setRightPaneRef = this.setRightPaneRef.bind(this);
         this.setRightPaneInnerRef = this.setRightPaneInnerRef.bind(this);
         this.startLoaderExit = this.startLoaderExit.bind(this);
@@ -232,7 +297,54 @@ class GUIComponent extends React.Component {
         }
     }
 
-    componentDidUpdate (prevProps) {
+    getSnapshotBeforeUpdate (prevProps) {
+        if (
+            prevProps.activeTabIndex !== this.props.activeTabIndex &&
+            !isReducedMotion() &&
+            this.tabViewportEl &&
+            typeof this.tabViewportEl.animate === 'function'
+        ) {
+            const fromIndex = prevProps.activeTabIndex;
+            const toIndex = this.props.activeTabIndex;
+            if (fromIndex === 3 && this.tabViewportEl._uliLeavingVarManager) {
+                const captured = this.tabViewportEl._uliLeavingVarManager;
+                this.tabViewportEl._uliLeavingVarManager = null;
+                if (captured && captured.clone) {
+                    stripIds(captured.clone);
+                    return {
+                        fromIndex,
+                        toIndex,
+                        clone: captured.clone,
+                        scrollTop: captured.scrollTop || 0
+                    };
+                }
+            }
+            let prevPanel = null;
+            if (fromIndex === 3) {
+                prevPanel = this.tabViewportEl.querySelector('.sa-var-manager');
+            } else {
+                const panels = this.tabViewportEl.querySelectorAll(':scope > [role="tabpanel"]');
+                prevPanel = panels[fromIndex] || null;
+            }
+            if (prevPanel) {
+                const snapshot = cloneTabPanelSnapshot(prevPanel);
+                if (snapshot && snapshot.clone) {
+                    return {
+                        fromIndex,
+                        toIndex,
+                        clone: snapshot.clone,
+                        scrollTop: snapshot.scrollTop
+                    };
+                }
+            }
+        }
+        if (this.tabViewportEl && this.tabViewportEl._uliLeavingVarManager) {
+            this.tabViewportEl._uliLeavingVarManager = null;
+        }
+        return null;
+    }
+
+    componentDidUpdate (prevProps, _prevState, tabSnapshot) {
         const wasBusy = Boolean(prevProps.loading || prevProps.isCreating);
         const isBusy = Boolean(this.props.loading || this.props.isCreating);
 
@@ -273,6 +385,10 @@ class GUIComponent extends React.Component {
             }
         }
 
+        if (tabSnapshot && tabSnapshot.clone && prevProps.activeTabIndex !== this.props.activeTabIndex) {
+            this.runTabSlideTransition(tabSnapshot);
+        }
+
         if (Boolean(this.props.rightPaneCollapsed) !== Boolean(prevProps.rightPaneCollapsed)) {
             if (this.props.rightPaneCollapsed) {
                 this.startRightPaneCollapse();
@@ -299,10 +415,89 @@ class GUIComponent extends React.Component {
             cancelAnimationFrame(this.introRaf);
             this.introRaf = null;
         }
+        this.tabTransitionToken++;
+        this.cancelTabTransition();
         this.rightPaneAnimToken++;
         this.cancelRightPaneAnimations();
         cancelEditorIntro(this.introAnimations);
         this.introAnimations = [];
+    }
+
+    cancelTabTransition () {
+        if (this.tabTransitionAnims && this.tabTransitionAnims.length) {
+            this.tabTransitionAnims.forEach(anim => {
+                try {
+                    anim.cancel();
+                } catch {
+                    // Ignore
+                }
+            });
+            this.tabTransitionAnims = [];
+        }
+        if (this.tabLeavingClone && this.tabLeavingClone.parentNode) {
+            this.tabLeavingClone.remove();
+        }
+        this.tabLeavingClone = null;
+    }
+
+    runTabSlideTransition (tabSnapshot) {
+        if (!this.tabViewportEl || !tabSnapshot || !tabSnapshot.clone) return;
+        const {fromIndex, toIndex, clone, scrollTop} = tabSnapshot;
+        if (fromIndex === toIndex) return;
+
+        this.cancelTabTransition();
+        const token = ++this.tabTransitionToken;
+
+        let enteringPanel = null;
+        if (toIndex === 3) {
+            enteringPanel = this.tabViewportEl.querySelector('.sa-var-manager');
+        } else {
+            const panels = this.tabViewportEl.querySelectorAll(':scope > [role="tabpanel"]');
+            enteringPanel = panels[toIndex] || null;
+        }
+        if (!enteringPanel || typeof enteringPanel.animate !== 'function') {
+            return;
+        }
+
+        const rawDir = toIndex > fromIndex ? 1 : -1;
+        const dir = this.props.isRtl ? -rawDir : rawDir;
+        const leaveEndX = `${-100 * dir}%`;
+        const enterStartX = `${100 * dir}%`;
+
+        clone.classList.add(styles.tabTransitionLeaving);
+        enteringPanel.classList.add(styles.tabTransitionEntering);
+        this.tabViewportEl.appendChild(clone);
+        if (scrollTop) {
+            clone.scrollTop = scrollTop;
+        }
+        this.tabLeavingClone = clone;
+
+        const leaveAnim = clone.animate([
+            {transform: 'translate3d(0%, 0, 0)'},
+            {transform: `translate3d(${leaveEndX}, 0, 0)`}
+        ], {
+            duration: TAB_TRANSITION_DURATION_MS,
+            easing: TAB_TRANSITION_EASING,
+            fill: 'forwards'
+        });
+
+        const enterAnim = enteringPanel.animate([
+            {transform: `translate3d(${enterStartX}, 0, 0)`},
+            {transform: 'translate3d(0%, 0, 0)'}
+        ], {
+            duration: TAB_TRANSITION_DURATION_MS,
+            easing: TAB_TRANSITION_EASING
+        });
+
+        this.tabTransitionAnims = [leaveAnim, enterAnim];
+
+        Promise.all([leaveAnim.finished, enterAnim.finished]).then(() => {
+            if (token !== this.tabTransitionToken) return;
+            enteringPanel.classList.remove(styles.tabTransitionEntering);
+            this.cancelTabTransition();
+        }).catch(() => {
+            enteringPanel.classList.remove(styles.tabTransitionEntering);
+        });
     }
 
     cancelRightPaneAnimations () {
@@ -330,7 +525,9 @@ class GUIComponent extends React.Component {
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 rightPanePhase: 'collapsed',
-                rightPaneInnerWidthPx: null
+                rightPaneOverlayWidthPx: null,
+                rightPaneInnerWidthPx: null,
+                rightPaneHiddenDuringPrep: false
             }, emitWindowResize);
             return;
         }
@@ -338,16 +535,17 @@ class GUIComponent extends React.Component {
         const paneRect = this.rightPaneEl.getBoundingClientRect();
         const innerRect = this.rightPaneInnerEl.getBoundingClientRect();
         const cs = window.getComputedStyle(this.rightPaneEl);
-        const startW = Math.max(0, paneRect.width);
-        const startPadL = parseFloat(cs.paddingLeft) || 0;
-        const startPadR = parseFloat(cs.paddingRight) || 0;
+        const startW = Math.max(0, paneRect.width || this.lastExpandedPaneWidth || 424);
+        const startPadL = parseFloat(cs.paddingLeft) || this.lastExpandedPadL || 8;
+        const startPadR = parseFloat(cs.paddingRight) || this.lastExpandedPadR || 8;
+        const innerW = Math.max(240, innerRect.width || this.lastExpandedInnerWidth || 408);
         const parsedOpacity = parseFloat(cs.opacity);
         const startOpacity = Number.isFinite(parsedOpacity) ? parsedOpacity : 1;
-        const innerW = Math.max(240, innerRect.width || this.lastExpandedInnerWidth || 408);
-        const startInnerTx = getTranslateX(this.rightPaneInnerEl);
-        const endInnerTx = this.props.isRtl ? -24 : 24;
+        const startTx = getTranslateX(this.rightPaneEl);
+        const endTx = this.props.isRtl ? -startW : startW;
 
         if (this.state.rightPanePhase === 'expanded' && startW > 0) {
+            this.lastExpandedPaneWidth = startW;
             this.lastExpandedInnerWidth = innerW;
             this.lastExpandedPadL = startPadL;
             this.lastExpandedPadR = startPadR;
@@ -357,20 +555,18 @@ class GUIComponent extends React.Component {
         // eslint-disable-next-line react/no-did-update-set-state
         this.setState({
             rightPanePhase: 'animating',
-            rightPaneInnerWidthPx: Math.round(innerW)
+            rightPaneOverlayWidthPx: Math.round(startW),
+            rightPaneInnerWidthPx: Math.round(innerW),
+            rightPaneHiddenDuringPrep: false
         }, () => {
             if (token !== this.rightPaneAnimToken || !this.rightPaneEl || !this.rightPaneInnerEl) return;
             const paneAnim = this.rightPaneEl.animate([
                 {
-                    width: `${startW}px`,
-                    paddingLeft: `${startPadL}px`,
-                    paddingRight: `${startPadR}px`,
+                    transform: `translate3d(${startTx}px, 0, 0)`,
                     opacity: startOpacity
                 },
                 {
-                    width: '0px',
-                    paddingLeft: '0px',
-                    paddingRight: '0px',
+                    transform: `translate3d(${endTx}px, 0, 0)`,
                     opacity: 0
                 }
             ], {
@@ -378,23 +574,21 @@ class GUIComponent extends React.Component {
                 easing: RIGHT_PANE_ANIM_EASING,
                 fill: 'forwards'
             });
-            const innerAnim = this.rightPaneInnerEl.animate([
-                {transform: `translateX(${startInnerTx}px)`},
-                {transform: `translateX(${endInnerTx}px)`}
-            ], {
-                duration: RIGHT_PANE_ANIM_DURATION_MS,
-                easing: RIGHT_PANE_ANIM_EASING,
-                fill: 'forwards'
-            });
-            this.rightPaneAnims = [paneAnim, innerAnim];
+            this.rightPaneAnims = [paneAnim];
 
-            Promise.all([paneAnim.finished, innerAnim.finished]).then(() => {
+            paneAnim.finished.then(() => {
                 if (token !== this.rightPaneAnimToken) return;
                 this.setState({
                     rightPanePhase: 'collapsed',
-                    rightPaneInnerWidthPx: null
+                    rightPaneOverlayWidthPx: null,
+                    rightPaneInnerWidthPx: null,
+                    rightPaneHiddenDuringPrep: false
                 }, () => {
                     this.cancelRightPaneAnimations();
+                    if (this.rightPaneEl) {
+                        this.rightPaneEl.style.width = '';
+                        this.rightPaneEl.style.opacity = '';
+                    }
                     if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
                     emitWindowResize();
                 });
@@ -414,50 +608,59 @@ class GUIComponent extends React.Component {
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
                 rightPanePhase: 'expanded',
-                rightPaneInnerWidthPx: null
+                rightPaneOverlayWidthPx: null,
+                rightPaneInnerWidthPx: null,
+                rightPaneHiddenDuringPrep: false
             }, () => {
+                if (this.rightPaneEl) {
+                    this.rightPaneEl.style.width = '';
+                    this.rightPaneEl.style.opacity = '';
+                }
                 if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
                 emitWindowResize();
             });
             return;
         }
 
-        const wasCollapsed = this.state.rightPanePhase === 'collapsed';
-        const paneRect = this.rightPaneEl.getBoundingClientRect();
+        const wasAnimating = this.state.rightPanePhase === 'animating';
         const cs = window.getComputedStyle(this.rightPaneEl);
-        const startW = wasCollapsed ? 0 : Math.max(0, paneRect.width);
-        const startPadL = wasCollapsed ? 0 : (parseFloat(cs.paddingLeft) || 0);
-        const startPadR = wasCollapsed ? 0 : (parseFloat(cs.paddingRight) || 0);
         const parsedOpacity = parseFloat(cs.opacity);
-        const startOpacity = wasCollapsed ? 0 : (Number.isFinite(parsedOpacity) ? parsedOpacity : 0);
-        const defaultCollapsedTx = this.props.isRtl ? -24 : 24;
-        const startInnerTx = wasCollapsed ? defaultCollapsedTx : getTranslateX(this.rightPaneInnerEl);
+        const currentTx = wasAnimating ? getTranslateX(this.rightPaneEl) : null;
+        const currentOpacity = wasAnimating && Number.isFinite(parsedOpacity) ? parsedOpacity : 0;
 
         this.cancelRightPaneAnimations();
         // eslint-disable-next-line react/no-did-update-set-state
         this.setState({
             rightPanePhase: 'animating',
-            rightPaneInnerWidthPx: null
+            rightPaneOverlayWidthPx: this.lastExpandedPaneWidth ? Math.round(this.lastExpandedPaneWidth) : null,
+            rightPaneInnerWidthPx: this.lastExpandedInnerWidth ? Math.round(this.lastExpandedInnerWidth) : null,
+            rightPaneHiddenDuringPrep: !wasAnimating
         }, () => {
             if (token !== this.rightPaneAnimToken || !this.rightPaneEl || !this.rightPaneInnerEl) return;
+            const measuredPane = this.rightPaneEl.getBoundingClientRect().width;
             const measuredInner = this.rightPaneInnerEl.getBoundingClientRect().width;
-            const targetInnerW = Math.max(240, Math.round(measuredInner) || this.lastExpandedInnerWidth || 408);
-            this.rightPaneInnerEl.style.width = `${targetInnerW}px`;
+            const targetInnerW = Math.max(240, Math.round(this.lastExpandedInnerWidth || measuredInner || 408));
             const targetPadL = Number.isFinite(this.lastExpandedPadL) ? this.lastExpandedPadL : 8;
             const targetPadR = Number.isFinite(this.lastExpandedPadR) ? this.lastExpandedPadR : 8;
-            const targetW = targetInnerW + targetPadL + targetPadR;
+            const targetW = Math.max(
+                targetInnerW + targetPadL + targetPadR,
+                Math.round(this.lastExpandedPaneWidth || measuredPane || (targetInnerW + targetPadL + targetPadR))
+            );
+
+            this.rightPaneEl.style.width = `${targetW}px`;
+            this.rightPaneInnerEl.style.width = `${targetInnerW}px`;
+            this.rightPaneEl.style.opacity = '';
+
+            const defaultStartTx = this.props.isRtl ? -targetW : targetW;
+            const startTx = currentTx !== null ? currentTx : defaultStartTx;
 
             const paneAnim = this.rightPaneEl.animate([
                 {
-                    width: `${startW}px`,
-                    paddingLeft: `${startPadL}px`,
-                    paddingRight: `${startPadR}px`,
-                    opacity: startOpacity
+                    transform: `translate3d(${startTx}px, 0, 0)`,
+                    opacity: currentOpacity
                 },
                 {
-                    width: `${targetW}px`,
-                    paddingLeft: `${targetPadL}px`,
-                    paddingRight: `${targetPadR}px`,
+                    transform: 'translate3d(0px, 0, 0)',
                     opacity: 1
                 }
             ], {
@@ -465,23 +668,21 @@ class GUIComponent extends React.Component {
                 easing: RIGHT_PANE_ANIM_EASING,
                 fill: 'forwards'
             });
-            const innerAnim = this.rightPaneInnerEl.animate([
-                {transform: `translateX(${startInnerTx}px)`},
-                {transform: 'translateX(0px)'}
-            ], {
-                duration: RIGHT_PANE_ANIM_DURATION_MS,
-                easing: RIGHT_PANE_ANIM_EASING,
-                fill: 'forwards'
-            });
-            this.rightPaneAnims = [paneAnim, innerAnim];
+            this.rightPaneAnims = [paneAnim];
 
-            Promise.all([paneAnim.finished, innerAnim.finished]).then(() => {
+            paneAnim.finished.then(() => {
                 if (token !== this.rightPaneAnimToken) return;
                 this.setState({
                     rightPanePhase: 'expanded',
-                    rightPaneInnerWidthPx: null
+                    rightPaneOverlayWidthPx: null,
+                    rightPaneInnerWidthPx: null,
+                    rightPaneHiddenDuringPrep: false
                 }, () => {
                     this.cancelRightPaneAnimations();
+                    if (this.rightPaneEl) {
+                        this.rightPaneEl.style.width = '';
+                        this.rightPaneEl.style.opacity = '';
+                    }
                     if (this.rightPaneInnerEl) this.rightPaneInnerEl.style.width = '';
                     emitWindowResize();
                 });
@@ -491,6 +692,10 @@ class GUIComponent extends React.Component {
 
     setPageWrapperRef (el) {
         this.pageWrapperEl = el;
+    }
+
+    setTabViewportRef (el) {
+        this.tabViewportEl = el;
     }
 
     setRightPaneRef (el) {
@@ -887,47 +1092,52 @@ class GUIComponent extends React.Component {
                                         />
                                     </Tab>
                                 </TabList>
-                                <TabPanel className={tabClassNames.tabPanel}>
-                                    <Box className={styles.blocksWrapper}>
-                                        <Blocks
-                                            key={`${blocksId}/${theme.id}`}
-                                            canUseCloud={canUseCloud}
-                                            grow={1}
-                                            isVisible={blocksTabVisible}
-                                            options={{
-                                                media: `${basePath}static/${theme.getBlocksMediaFolder()}/`
-                                            }}
-                                            stageSize={stageSize}
-                                            onOpenCustomExtensionModal={onOpenCustomExtensionModal}
-                                            theme={theme}
-                                            vm={vm}
-                                        />
-                                    </Box>
-                                    <Box className={styles.extensionButtonContainer}>
-                                        <button
-                                            className={styles.extensionButton}
-                                            title={intl.formatMessage(messages.addExtension)}
-                                            onClick={onExtensionButtonClick}
-                                        >
-                                            <img
-                                                className={styles.extensionButtonIcon}
-                                                draggable={false}
-                                                src={addExtensionIcon}
+                                <Box
+                                    className={styles.tabPanelsViewport}
+                                    componentRef={this.setTabViewportRef}
+                                >
+                                    <TabPanel className={tabClassNames.tabPanel}>
+                                        <Box className={styles.blocksWrapper}>
+                                            <Blocks
+                                                key={`${blocksId}/${theme.id}`}
+                                                canUseCloud={canUseCloud}
+                                                grow={1}
+                                                isVisible={blocksTabVisible}
+                                                options={{
+                                                    media: `${basePath}static/${theme.getBlocksMediaFolder()}/`
+                                                }}
+                                                stageSize={stageSize}
+                                                onOpenCustomExtensionModal={onOpenCustomExtensionModal}
+                                                theme={theme}
+                                                vm={vm}
                                             />
-                                        </button>
-                                    </Box>
-                                    <Box className={styles.watermark}>
-                                        <Watermark />
-                                    </Box>
-                                </TabPanel>
-                                <TabPanel className={tabClassNames.tabPanel}>
-                                    {costumesTabVisible ? <CostumeTab
-                                        vm={vm}
-                                    /> : null}
-                                </TabPanel>
-                                <TabPanel className={tabClassNames.tabPanel}>
-                                    {soundsTabVisible ? <SoundTab vm={vm} /> : null}
-                                </TabPanel>
+                                        </Box>
+                                        <Box className={styles.extensionButtonContainer}>
+                                            <button
+                                                className={styles.extensionButton}
+                                                title={intl.formatMessage(messages.addExtension)}
+                                                onClick={onExtensionButtonClick}
+                                            >
+                                                <img
+                                                    className={styles.extensionButtonIcon}
+                                                    draggable={false}
+                                                    src={addExtensionIcon}
+                                                />
+                                            </button>
+                                        </Box>
+                                        <Box className={styles.watermark}>
+                                            <Watermark />
+                                        </Box>
+                                    </TabPanel>
+                                    <TabPanel className={tabClassNames.tabPanel}>
+                                        {costumesTabVisible ? <CostumeTab
+                                            vm={vm}
+                                        /> : null}
+                                    </TabPanel>
+                                    <TabPanel className={tabClassNames.tabPanel}>
+                                        {soundsTabVisible ? <SoundTab vm={vm} /> : null}
+                                    </TabPanel>
+                                </Box>
                             </Tabs>
                             {backpackVisible ? (
                                 <Backpack host={backpackHost} />
@@ -938,8 +1148,16 @@ class GUIComponent extends React.Component {
                             const phase = this.state.rightPanePhase;
                             const isAnimating = phase === 'animating';
                             const isCollapsed = phase === 'collapsed';
+                            let paneStyle;
                             let innerStyle;
                             if (isAnimating) {
+                                paneStyle = {};
+                                if (this.state.rightPaneOverlayWidthPx !== null) {
+                                    paneStyle.width = `${this.state.rightPaneOverlayWidthPx}px`;
+                                }
+                                if (this.state.rightPaneHiddenDuringPrep) {
+                                    paneStyle.opacity = 0;
+                                }
                                 innerStyle = this.state.rightPaneInnerWidthPx !== null ?
                                     {width: `${this.state.rightPaneInnerWidthPx}px`, flexShrink: 0} :
                                     {width: 'max-content', flexShrink: 0};
@@ -956,6 +1174,7 @@ class GUIComponent extends React.Component {
                                         }
                                     )}
                                     componentRef={this.setRightPaneRef}
+                                    style={paneStyle}
                                 >
                                     <Box
                                         className={styles.stageAndTargetInner}

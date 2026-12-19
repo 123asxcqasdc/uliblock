@@ -1,21 +1,118 @@
 import {isUliReducedMotion} from './uli-animations';
 
 const PANEL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const FLYOUT_BACK_OUT_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 const GRAVITY_DROP_EASE = 'cubic-bezier(0.62, 0.04, 0.96, 0.34)';
 
 const isReducedMotion = isUliReducedMotion;
 
 const animateElement = (animations, el, keyframes, options) => {
-    if (!el || typeof el.animate !== 'function') return;
-    if (!(el instanceof HTMLElement)) return;
+    if (!el || typeof el.animate !== 'function') return null;
+    if (!(el instanceof Element)) return null;
     try {
         const anim = el.animate(keyframes, {
             fill: 'backwards',
             ...options
         });
         animations.push(anim);
+        return anim;
     } catch {
         // Ignore animation failures on detached/unsupported elements
+        return null;
+    }
+};
+
+const animateFlyoutBlocksCascade = (animations, rootEl, isRtl) => {
+    const flyout = rootEl.querySelector('svg.blocklyFlyout');
+    if (!flyout) return;
+
+    const flyoutBg = flyout.querySelector('.blocklyFlyoutBackground');
+    if (flyoutBg) {
+        animateElement(
+            animations,
+            flyoutBg,
+            [{opacity: 0}, {opacity: 1}],
+            {duration: 280, delay: 320, easing: PANEL_EASE}
+        );
+    }
+
+    const flyoutRect = flyout.getBoundingClientRect();
+    if (!flyoutRect || flyoutRect.height <= 0 || flyoutRect.width <= 0) return;
+
+    const candidates = flyout.querySelectorAll(
+        'g.blocklyBlockCanvas > g.blocklyDraggable, ' +
+        'g.blocklyBlockCanvas > g.blocklyFlyoutCheckbox, ' +
+        'g.blocklyWorkspace > g.blocklyFlyoutLabel, ' +
+        'g.blocklyWorkspace > g.blocklyFlyoutButton'
+    );
+
+    const visibleItems = [];
+    const seen = new Set();
+    for (const node of candidates) {
+        if (!(node instanceof Element) || seen.has(node)) continue;
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        // Only animate items currently inside the visible screen viewport of the flyout;
+        // everything off-screen below/above stays immediately rendered at its final position.
+        if (rect.bottom <= flyoutRect.top || rect.top >= flyoutRect.bottom) continue;
+        seen.add(node);
+        visibleItems.push({node, top: rect.top});
+    }
+
+    if (!visibleItems.length) return;
+
+    visibleItems.sort((a, b) => a.top - b.top);
+
+    const fromX = isRtl ? 240 : -240;
+    const midX = isRtl ? 204 : -204;
+    const baseDelay = 380;
+    const stepDelay = 100; // 0.1s per visible block row (from блоки.sb3)
+    const duration = 500; // 0.5s back out (from блоки.sb3)
+
+    const flyoutAnims = [];
+    let rowIndex = -1;
+    let lastRowTop = -Infinity;
+
+    for (const item of visibleItems) {
+        if (item.top - lastRowTop > 18) {
+            rowIndex++;
+            lastRowTop = item.top;
+        }
+        const anim = animateElement(
+            animations,
+            item.node,
+            [
+                {translate: `${fromX}px 0px`, opacity: 0},
+                {translate: `${midX}px 0px`, opacity: 1, offset: 0.14},
+                {translate: '0px 0px', opacity: 1}
+            ],
+            {
+                duration,
+                delay: baseDelay + rowIndex * stepDelay,
+                easing: FLYOUT_BACK_OUT_EASE
+            }
+        );
+        if (anim) {
+            flyoutAnims.push(anim);
+        }
+    }
+
+    if (flyoutAnims.length) {
+        const stopCascadeEarly = () => {
+            for (const anim of flyoutAnims) {
+                try {
+                    anim.cancel();
+                } catch {
+                    // Ignore
+                }
+            }
+            flyout.removeEventListener('pointerdown', stopCascadeEarly, true);
+            flyout.removeEventListener('wheel', stopCascadeEarly, true);
+        };
+        flyout.addEventListener('pointerdown', stopCascadeEarly, {capture: true, once: true});
+        flyout.addEventListener('wheel', stopCascadeEarly, {capture: true, once: true, passive: true});
     }
 };
 
@@ -100,20 +197,7 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
         {duration: 380, delay: 320, easing: PANEL_EASE}
     );
 
-    const flyout = rootEl.querySelector('svg.blocklyFlyout');
-    if (flyout && typeof flyout.animate === 'function') {
-        try {
-            animations.push(flyout.animate(
-                [
-                    {opacity: 0, transform: `translateX(${fromSideStart})`},
-                    {opacity: 1, transform: 'translateX(0)'}
-                ],
-                {duration: 400, delay: 380, easing: PANEL_EASE, fill: 'backwards'}
-            ));
-        } catch {
-            // Ignore SVG WAAPI limitations
-        }
-    }
+    animateFlyoutBlocksCascade(animations, rootEl, isRtl);
 
     const extButtonContainer = rootEl.querySelector('[class*="gui_extension-button-container_"]');
     animateElement(

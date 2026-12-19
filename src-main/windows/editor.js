@@ -23,6 +23,7 @@ const DocsWindow = require('./docs');
 const SecurityPromptWindow = require('./security-prompt');
 const {extensionCache} = require('../extension-cache');
 const {inspectUliLock, encryptUliLock, decryptUliLock} = require('../ulilock');
+const {loadCustomThemesSync, saveCustomThemes} = require('../custom-themes-store');
 
 const TYPE_FILE = 'file';
 const TYPE_URL = 'url';
@@ -596,6 +597,12 @@ class EditorWindow extends ProjectRunningWindow {
     this.ipc.handle('open-devtools', () => {
       this.openDetachedDevTools({toggle: false});
     });
+
+    this.ipc.on('custom-themes:load-sync', (event) => {
+      event.returnValue = loadCustomThemesSync();
+    });
+
+    this.ipc.handle('custom-themes:save', (_event, json) => saveCustomThemes(json));
 
     this.ipc.handle('ulilock:decrypt', (_event, {data, password, fileId} = {}) => {
       try {
