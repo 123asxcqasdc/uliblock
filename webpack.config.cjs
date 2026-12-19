@@ -9,21 +9,53 @@ const base = {
     mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
     devtool: process.env.NODE_ENV === 'production' ? false : 'cheap-source-map',
     target: 'web',
+    performance: {
+        hints: false
+    },
+    ignoreWarnings: [
+        {
+            module: /react-virtualized/,
+            message: /bpfrpt_proptype_WindowScroller/
+        }
+    ],
     module: {
         rules: [
             {
+                resourceQuery: /raw/,
+                type: 'asset/source'
+            },
+            {
                 test: /\.jsx?$/,
                 loader: 'babel-loader',
+                include: [
+                    path.resolve(__dirname, 'src-renderer-webpack'),
+                    path.resolve(__dirname, 'packages/scratch-gui/src'),
+                    /node_modules[\\/]scratch-[^\\/]+[\\/]src/,
+                    /node_modules[\\/](htmlparser2|domhandler|domutils|dom-serializer|entities)[\\/]/,
+                    /node_modules[\\/]pify/,
+                    /node_modules[\\/]@vernier[\\/]godirect/
+                ],
                 options: {
-                    presets: ['@babel/preset-env', '@babel/preset-react']
+                    babelrc: false,
+                    presets: [
+                        '@babel/preset-env',
+                        ['@babel/preset-react', {runtime: 'classic'}]
+                    ]
                 }
             },
             {
+                test: /\.js$/,
+                include: [
+                    path.resolve(__dirname, 'src-renderer-webpack'),
+                    path.resolve(__dirname, 'packages/scratch-gui/src')
+                ],
+                type: 'javascript/auto'
+            },
+            {
                 test: /\.(svg|png|wav|gif|jpg|mp3|woff2|ttf|otf|hex)$/,
-                loader: 'file-loader',
-                options: {
-                    outputPath: 'static/assets/',
-                    esModule: false
+                type: 'asset/resource',
+                generator: {
+                    filename: 'static/assets/[contenthash][ext]'
                 }
             },
             {
@@ -35,10 +67,13 @@ const base = {
                     {
                         loader: 'css-loader',
                         options: {
-                            modules: true,
+                            modules: {
+                                localIdentName: '[name]_[local]_[hash:base64:5]',
+                                namedExport: false,
+                                exportLocalsConvention: 'camelCase'
+                            },
                             importLoaders: 1,
-                            localIdentName: '[name]_[local]_[hash:base64:5]',
-                            camelCase: true
+                            sourceMap: false
                         }
                     },
                     {
@@ -57,19 +92,22 @@ const base = {
             }
         ]
     }
-}
+};
 
 module.exports = [
     {
         ...base,
         output: {
             path: path.resolve(__dirname, 'dist-renderer-webpack/editor/gui'),
-            filename: 'index.js'
+            filename: 'index.js',
+            clean: true
         },
         entry: './src-renderer-webpack/editor/gui/index.jsx',
         plugins: [
             new DefinePlugin({
-                'process.env.ROOT': '""'
+                'process.env.DEBUG': Boolean(process.env.DEBUG),
+                'process.env.ROOT': '""',
+                'process.env.ENABLE_WINDCHIMES': '""'
             }),
             new CopyWebpackPlugin({
                 patterns: [
@@ -98,6 +136,7 @@ module.exports = [
                 'scratch-gui$': path.resolve(__dirname, 'packages/scratch-gui/src/index.js'),
                 'scratch-gui/src': path.resolve(__dirname, 'packages/scratch-gui/src'),
                 'scratch-render-fonts$': path.resolve(__dirname, 'packages/scratch-gui/src/lib/tw-scratch-render-fonts'),
+                '@turbowarp/scratch-render-fonts$': path.resolve(__dirname, 'packages/scratch-gui/src/lib/tw-scratch-render-fonts')
             }
         }
     },
@@ -106,7 +145,8 @@ module.exports = [
         ...base,
         output: {
             path: path.resolve(__dirname, 'dist-renderer-webpack/editor/addons'),
-            filename: 'index.js'
+            filename: 'index.js',
+            clean: true
         },
         entry: './src-renderer-webpack/editor/addons/index.jsx',
         plugins: [
