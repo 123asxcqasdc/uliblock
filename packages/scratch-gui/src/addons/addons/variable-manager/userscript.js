@@ -338,14 +338,42 @@ export default async function ({ addon, console, msg }) {
         addon.tab.scratchClass("react-tabs_react-tabs__tab--selected"),
         addon.tab.scratchClass("gui_is-selected")
       );
-      const contentArea = document.querySelector("[class^=gui_tabs]");
-      contentArea.insertAdjacentElement("beforeend", manager);
+      const contentArea =
+        document.querySelector("[class*='gui_tab-panels-viewport']") ||
+        document.querySelector("[class^=gui_tabs]");
+      if (contentArea) {
+        contentArea.insertAdjacentElement("beforeend", manager);
+      }
       fullReload();
     } else {
       varTab.classList.remove(
         addon.tab.scratchClass("react-tabs_react-tabs__tab--selected"),
         addon.tab.scratchClass("gui_is-selected")
       );
+      const parent = manager.parentElement;
+      if (parent && document.body.contains(manager)) {
+        try {
+          const clone = manager.cloneNode(true);
+          const origInputs = manager.querySelectorAll("input, textarea");
+          const cloneInputs = clone.querySelectorAll("input, textarea");
+          for (let i = 0; i < origInputs.length; i++) {
+            if (cloneInputs[i]) {
+              cloneInputs[i].value = origInputs[i].value;
+              if (origInputs[i].tagName === "TEXTAREA") {
+                cloneInputs[i].textContent = origInputs[i].value;
+              }
+            }
+          }
+          clone.scrollTop = manager.scrollTop;
+          parent._uliLeavingVarManager = {
+            fromIndex: 3,
+            scrollTop: manager.scrollTop,
+            clone,
+          };
+        } catch (_e) {
+          // ignore snapshot error
+        }
+      }
       manager.remove();
       cleanup();
     }

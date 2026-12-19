@@ -7,6 +7,7 @@ const {spawn} = require('child_process');
 const {app} = require('electron');
 const AbstractWindow = require('./windows/abstract');
 const {getLocale} = require('./l10n');
+const {getResolvedWindowTheme} = require('./window-theme');
 const {name: pkgName, version: pkgVersion} = require('../package.json');
 
 const isRuLocale = () => String(getLocale() || '').toLowerCase().startsWith('ru');
@@ -289,14 +290,35 @@ const launchPreparedUpdate = (prepared, {relaunch = true} = {}) => {
   }
 
   if (prepared.kind === 'linux-installer') {
-    const args = ['-autoupdate', '--tag', prepared.releaseTag, '--wait-pid', String(process.pid)];
+    const theme = getResolvedWindowTheme();
+    const themePayload = JSON.stringify({
+      isDark: Boolean(theme.isDark),
+      accentColor: theme.accentColor || '#22a630',
+      menuBarColor: theme.menuBarColor || theme.accentColor || '#22a630',
+      bgColor: theme.bgColor || '',
+      surfaceColor: theme.surfaceColor || '',
+      textColor: theme.textColor || '',
+      borderColor: theme.borderColor || '',
+      uiRoundness: typeof theme.uiRoundness === 'number' ? theme.uiRoundness : null
+    });
+    const args = [
+      '-autoupdate',
+      '--tag',
+      prepared.releaseTag,
+      '--wait-pid',
+      String(process.pid),
+      '--theme',
+      themePayload
+    ];
     if (!relaunch) {
       args.push('--no-relaunch');
     }
+    const env = getCleanEnvForSpawn();
+    env.ULIBLOCK_THEME = themePayload;
     const child = spawn(prepared.installerPath, args, {
       detached: true,
       stdio: 'ignore',
-      env: getCleanEnvForSpawn()
+      env
     });
     child.unref();
     return;

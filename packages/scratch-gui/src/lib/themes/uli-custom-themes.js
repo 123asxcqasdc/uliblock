@@ -306,15 +306,31 @@ const sanitizeTheme = raw => {
     return base;
 };
 
-const loadCustomThemeStore = () => {
+const IDB_NAME = 'uliblock-custom-themes';
+const IDB_STORE = 'stores';
+const IDB_KEY = 'v1';
+
+let memoryStoreCache = null;
+let idbHydrationStarted = false;
+let lastPersistPromise = Promise.resolve({ok: true});
+
+const hasDiskBridge = () => (
+    typeof window !== 'undefined' &&
+    Boolean(window.EditorPreload) &&
+    Boolean(window.EditorPreload.customThemes) &&
+    typeof window.EditorPreload.customThemes.loadSync === 'function' &&
+    typeof window.EditorPreload.customThemes.save === 'function'
+);
+
+const parseRawStore = raw => {
+    if (!raw || typeof raw !== 'string') {
+        return {themes: [], activeThemeId: null};
+    }
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            return {themes: [], activeThemeId: null};
-        }
         const parsed = JSON.parse(raw);
-        const themes = Array.isArray(parsed.themes) ? parsed.themes.map(sanitizeTheme) : [];
-        const activeThemeId = typeof parsed.activeThemeId === 'string' &&
+        const themes = Array.isArray(parsed && parsed.themes) ? parsed.themes.map(sanitizeTheme) : [];
+        const activeThemeId = parsed &&
+            typeof parsed.activeThemeId === 'string' &&
             themes.some(t => t.id === parsed.activeThemeId) ?
             parsed.activeThemeId :
             null;
@@ -324,12 +340,73 @@ const loadCustomThemeStore = () => {
     }
 };
 
-const saveCustomThemeStore = store => {
-    const payload = {
-        themes: (store.themes || []).map(sanitizeTheme),
-        activeThemeId: store.activeThemeId || null
+const readLegacyLocalStorage = () => {
+    try {
+        if (typeof localStorage === 'undefined') return null;
+        return localStorage.getItem(STORAGE_KEY);
+    } catch (_e) {
+        return null;
+    }
+};
+
+const clearLegacyLocalStorage = () => {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem(STORAGE_KEY);
+        }
+    } catch (_e) {
+        // ignore
+    }
+};
+
+const openThemeIdb = () => new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+        }
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+});
+
+const readStoreFromIdb = async () => {
+    const db = await openThemeIdb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.get(IDB_KEY);
+        req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
+        req.onerror = () => reject(req.error || new Error('Failed to read IndexedDB'));
+        tx.oncomplete = () => db.close();
+        tx.onerror = () => db.close();
+    });
+};
+
+const writeStoreToIdb = async serialized => {
+    const db = await openThemeIdb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.put(serialized, IDB_KEY);
+        tx.oncomplete = () => {
+            db.close();
+            resolve({ok: true});
+        };
+        tx.onerror = () => {
+            const err = tx.error || new Error('Failed to write IndexedDB');
+            db.close();
+            reject(err);
+        };
+    });
+};
+
+const dispatchStoreChanged = payload => {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         try {
             window.dispatchEvent(new CustomEvent('uliblock:custom-theme-changed', {detail: payload}));
@@ -337,6 +414,117 @@ const saveCustomThemeStore = store => {
             // ignore
         }
     }
+};
+
+const persistSerializedStore = serialized => {
+    if (hasDiskBridge()) {
+        const p = Promise.resolve(window.EditorPreload.customThemes.save(serialized)).then(res => {
+            if (res && res.ok === false) {
+                throw new Error(res.error || 'Disk write failed');
+            }
+            clearLegacyLocalStorage();
+            return {ok: true};
+        });
+        lastPersistPromise = p;
+        return p;
+    }
+    const p = writeStoreToIdb(serialized).then(() => {
+        clearLegacyLocalStorage();
+        return {ok: true};
+    }).catch(idbErr => {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(STORAGE_KEY, serialized);
+                return {ok: true};
+            }
+        } catch (_lsErr) {
+            // fall through to throw idbErr
+        }
+        throw idbErr;
+    });
+    lastPersistPromise = p;
+    return p;
+};
+
+const startIdbHydration = () => {
+    if (idbHydrationStarted || hasDiskBridge() || typeof indexedDB === 'undefined') return;
+    idbHydrationStarted = true;
+    const hadUserSaveBeforeHydrate = memoryStoreCache;
+    readStoreFromIdb().then(raw => {
+        if (typeof raw === 'string' && raw.length > 0) {
+            // Only replace cache if user hasn't already modified store during this session
+            if (memoryStoreCache === hadUserSaveBeforeHydrate) {
+                memoryStoreCache = parseRawStore(raw);
+                clearLegacyLocalStorage();
+                dispatchStoreChanged(memoryStoreCache);
+                if (typeof document !== 'undefined') {
+                    applyActiveCustomTheme();
+                }
+            }
+            return;
+        }
+        const legacy = readLegacyLocalStorage();
+        if (legacy) {
+            return writeStoreToIdb(legacy).then(() => {
+                clearLegacyLocalStorage();
+            });
+        }
+        return null;
+    }).catch(() => {
+        // ignore IndexedDB errors
+    });
+};
+
+const loadCustomThemeStore = () => {
+    if (memoryStoreCache) {
+        return memoryStoreCache;
+    }
+
+    if (hasDiskBridge()) {
+        try {
+            const diskRaw = window.EditorPreload.customThemes.loadSync();
+            if (typeof diskRaw === 'string' && diskRaw.length > 0) {
+                memoryStoreCache = parseRawStore(diskRaw);
+                clearLegacyLocalStorage();
+                return memoryStoreCache;
+            }
+            const legacyRaw = readLegacyLocalStorage();
+            if (legacyRaw) {
+                const migrated = parseRawStore(legacyRaw);
+                memoryStoreCache = migrated;
+                persistSerializedStore(JSON.stringify(migrated)).catch(() => {});
+                return memoryStoreCache;
+            }
+        } catch (_e) {
+            // ignore
+        }
+        memoryStoreCache = {themes: [], activeThemeId: null};
+        return memoryStoreCache;
+    }
+
+    const legacyRaw = readLegacyLocalStorage();
+    memoryStoreCache = legacyRaw ? parseRawStore(legacyRaw) : {themes: [], activeThemeId: null};
+    startIdbHydration();
+    return memoryStoreCache;
+};
+
+const saveCustomThemeStore = store => {
+    const payload = {
+        themes: (store.themes || []).map(sanitizeTheme),
+        activeThemeId: store.activeThemeId || null
+    };
+    memoryStoreCache = payload;
+    const serialized = JSON.stringify(payload);
+    persistSerializedStore(serialized).catch(err => {
+        console.error('Failed to persist custom themes:', err);
+    });
+    dispatchStoreChanged(payload);
+    return payload;
+};
+
+const saveCustomThemeStoreAsync = async store => {
+    const payload = saveCustomThemeStore(store);
+    await lastPersistPromise;
     return payload;
 };
 
@@ -793,6 +981,7 @@ export {
     sanitizeTheme,
     loadCustomThemeStore,
     saveCustomThemeStore,
+    saveCustomThemeStoreAsync,
     getActiveCustomTheme,
     hasActiveCustomTheme,
     applyCustomTheme,

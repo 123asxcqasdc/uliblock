@@ -38,35 +38,6 @@ const readFileAsText = (file, isRu) => new Promise((resolve, reject) => {
     reader.readAsText(file);
 });
 
-const compressWallpaperIfNeeded = dataUrl => new Promise(resolve => {
-    if (!dataUrl || dataUrl.startsWith('data:image/svg') || dataUrl.startsWith('data:image/gif') || dataUrl.length < 900000) {
-        resolve(dataUrl);
-        return;
-    }
-    const img = new Image();
-    img.onload = () => {
-        const maxDim = 1920;
-        let {width, height} = img;
-        if (width > maxDim || height > maxDim) {
-            const scale = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * scale);
-            height = Math.round(height * scale);
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        try {
-            resolve(canvas.toDataURL('image/jpeg', 0.85));
-        } catch (_e) {
-            resolve(dataUrl);
-        }
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-});
-
 const readFileAsArrayBuffer = (file, isRu) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -255,9 +226,8 @@ class ThemeEditorModalComponent extends React.Component {
 
         this.setState({wallpaperError: ''});
         const raw = await readFileAsDataUrl(file, isRu);
-        const compressed = await compressWallpaperIfNeeded(raw);
         this.props.onUpdateDraft({
-            wallpaperDataUrl: compressed,
+            wallpaperDataUrl: raw,
             wallpaperLottieData: null,
             wallpaperLottieName: ''
         });
@@ -312,14 +282,6 @@ class ThemeEditorModalComponent extends React.Component {
         e.target.value = '';
         if (!file) return;
         const {isRu} = this.props;
-        if (file.size > 2 * 1024 * 1024) {
-            this.setState({
-                fontError: isRu ?
-                    'Файл шрифта больше 2 МБ — выберите более лёгкий (.woff2 / .ttf)' :
-                    'Font file exceeds 2 MB — please choose a smaller .woff2 / .ttf file'
-            });
-            return;
-        }
         try {
             const dataUrl = await readFileAsDataUrl(file, isRu);
             this.setState({fontError: '', customFontInputMode: true});

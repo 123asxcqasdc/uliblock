@@ -996,9 +996,346 @@
       flex-wrap: wrap;
       font-weight: 600;
     }
+
+    /* Startup puzzle splash screen */
+    html.uli-site-splash-active,
+    html.uli-site-splash-active body {
+      overflow: hidden;
+    }
+    .uli-site-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background-color: #22a630;
+      overflow: hidden;
+      user-select: none;
+      transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html.uli-site-splash-active .uli-site-splash {
+      display: flex;
+    }
+    .uli-site-splash.is-exiting {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .uli-site-splash[hidden] {
+      display: none !important;
+    }
+    .uli-site-logo-stage {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.22));
+    }
+    .uli-site-tile {
+      position: absolute;
+      width: 25%;
+      height: 25%;
+      overflow: hidden;
+      will-change: transform, opacity;
+      transform-origin: center center;
+      opacity: 0;
+    }
+    .uli-site-tile svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .uli-site-logo-solid {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .uli-site-tile {
+        display: none;
+      }
+      .uli-site-logo-solid {
+        opacity: 1;
+      }
+      .uli-site-splash {
+        transition: opacity 0.15s ease;
+      }
+    }
   </style>
+  <script>
+    document.documentElement.classList.add('uli-site-splash-active');
+  </script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+    <defs>
+      <g id="uli-site-logo-def" transform="translate(39.41,24) scale(1.3311)">
+        <g transform="translate(-77.28528,-5.70785)" stroke-miterlimit="10">
+          <path d="M100.11522,34.35637l278.93951,-4.98106c0.13833,-0.00247 0.27668,-0.0037 0.41502,-0.0037c12.83784,0 23.24496,10.40712 23.24496,23.24496v237.84204c0,12.83784 -10.40712,23.24496 -23.24496,23.24496h-41.15205c-3.38844,0 -6.60816,1.47872 -8.81615,4.04901l-24.4326,28.44157c-4.41598,5.14056 -10.85542,8.09801 -17.6323,8.09801h-94.87331c-6.77689,0 -13.21633,-2.95745 -17.6323,-8.09801l-24.4326,-28.44157c-2.20798,-2.57028 -5.42771,-4.04901 -8.81615,-4.04901h-41.15205c-12.83784,0 -23.24496,-10.40712 -23.24496,-23.24496v-232.86097c0,-12.67605 10.15591,-23.01493 22.82994,-23.24125z" fill="#177421" fill-rule="evenodd"/>
+          <path d="M100.53024,5.70785h278.93951c12.83784,0 23.24496,10.40712 23.24496,23.24496v244.07207c0,12.83784 -10.40712,23.24496 -23.24496,23.24496h-46.55309c-3.62263,0 -7.0381,1.68917 -9.23685,4.56822l-18.58984,24.34153c-4.39751,5.7581 -11.22844,9.13643 -18.4737,9.13643h-93.23255c-7.24526,0 -14.07619,-3.37834 -18.4737,-9.13643l-18.58984,-24.34153c-2.19875,-2.87905 -5.61422,-4.56822 -9.23685,-4.56822h-46.55309c-12.83784,0 -23.24496,-10.40712 -23.24496,-23.24496v-244.07207c0,-12.83784 10.40712,-23.24496 23.24496,-23.24496z" fill="#22a630" fill-rule="evenodd"/>
+          <path d="M88.90776,28.95281v244.07207c0,6.41892 5.20356,11.62248 11.62248,11.62248h46.55309c7.24526,0 14.07619,3.37834 18.4737,9.13643l18.58984,24.34153c2.19876,2.87905 5.61422,4.56822 9.23685,4.56822h93.23255c3.62263,0 7.03809,-1.68917 9.23685,-4.56822l18.58984,-24.34153c4.39751,-5.7581 11.22844,-9.13643 18.4737,-9.13643h46.55309c6.41892,0 11.62248,-5.20356 11.62248,-11.62248v-244.07207c0,-6.41892 -5.20356,-11.62248 -11.62248,-11.62248h-278.93951c-6.41892,0 -11.62248,5.20356 -11.62248,11.62248zM77.28529,28.95281c0,-12.83784 10.40712,-23.24496 23.24496,-23.24496h278.93951c12.83784,0 23.24496,10.40712 23.24496,23.24496v244.07207c0,12.83784 -10.40712,23.24496 -23.24496,23.24496h-46.55309c-3.62263,0 -7.0381,1.68917 -9.23685,4.56822l-18.58984,24.34153c-4.39751,5.7581 -11.22844,9.13643 -18.4737,9.13643h-93.23255c-7.24526,0 -14.07619,-3.37834 -18.4737,-9.13643l-18.58984,-24.34153c-2.19875,-2.87905 -5.61422,-4.56822 -9.23685,-4.56822h-46.55309c-12.83784,0 -23.24496,-10.40712 -23.24496,-23.24496z" fill-opacity="0.2" fill="#ffffff" fill-rule="nonzero"/>
+          <path d="M338.48141,100.30526c0,1.1545 -0.05248,2.30899 -0.20991,3.46349c-1.1545,9.65579 -6.24478,20.28242 -16.5303,27.10445c0.47229,9.1835 -0.15743,21.09581 -1.88918,36.26171c-0.94459,8.18643 -1.86294,16.26791 -2.78129,24.29692c-0.05248,0.49853 -0.13119,0.99707 -0.20991,1.4956c-2.70257,16.11048 -7.53047,28.99362 -14.71984,39.3841c-3.35854,5.03781 -8.10772,9.73451 -14.45745,14.3525c-6.34973,4.59175 -12.35837,7.66166 -18.39324,9.39341c-11.3613,3.43725 -21.41068,5.11652 -30.75161,5.11652c-6.92698,0 -13.32919,-0.91835 -19.07544,-2.75505c-12.69947,-3.90955 -24.03453,-11.12515 -33.48042,-21.33196c-6.13983,-6.61212 -10.65286,-13.17176 -13.82773,-20.04627c-3.77835,-8.10772 -5.92992,-19.25911 -6.95322,-35.99932c-0.02624,-0.18367 -0.02624,-0.3411 -0.02624,-0.52477c-0.49853,-11.12515 -1.31193,-26.73711 -2.44019,-46.62594c-10.15433,-5.169 -17.3437,-14.32626 -19.78388,-25.63509c-0.99707,-4.56551 -0.86587,-9.28845 0.39358,-13.80149c3.51597,-12.69947 12.80442,-22.69637 25.50389,-27.41931c3.38478,-1.28569 7.32056,-2.12532 14.53617,-3.04367c2.44019,-0.55101 5.32643,-1.04954 8.81616,-1.52184c0.52477,-0.07872 1.04954,-0.13119 1.57431,-0.18367c2.9912,-0.23615 6.55964,-0.28862 12.46332,-0.10495h7.18937c6.95322,-0.39358 14.16883,0.57725 21.59435,2.83377c5.77249,1.73175 10.78405,4.85414 14.6936,8.97359c0.10495,-0.02624 0.20991,-0.05248 0.3411,-0.07872c1.65303,-0.47229 4.11946,-1.04954 10.75781,-2.38771c0.49853,-0.10495 0.99707,-0.18367 1.4956,-0.26239c1.1545,-0.20991 6.08735,-1.10202 26.8683,-5.09028c9.26222,-1.86294 18.52443,-1.44312 26.42224,1.39064c5.43138,1.91542 12.80442,6.1923 18.10461,15.7169c2.07285,3.72588 4.77542,9.49836 4.77542,17.02883z" fill="#00cc15" stroke="#ffffff" stroke-width="5.5"/>
+          <path d="M309.62948,100.29477c-0.76879,6.31825 -6.15557,9.24385 -16.15247,8.78467c-0.4618,4.77804 -0.6927,11.86771 -0.6927,21.26899c0.60873,7.55146 0.07609,18.72647 -1.61367,33.51715c-0.92885,8.17332 -1.84982,16.26004 -2.77342,24.2733c-1.99938,11.87295 -5.38678,21.19552 -10.1517,27.97557c-1.38802,2.15943 -3.88856,4.54977 -7.50161,7.16838c-3.6183,2.62123 -6.80891,4.31362 -9.57708,5.08504c-8.61937,2.61861 -16.15509,3.93054 -22.61765,3.93054c-4.00138,0 -7.46487,-0.46705 -10.38523,-1.38802c-8.00276,-2.47167 -15.00322,-6.94273 -21.00398,-13.4289c-4.00138,-4.31887 -6.92436,-8.48818 -8.77155,-12.50793c-2.15419,-4.63111 -3.61568,-13.19538 -4.38447,-25.70068c-0.61661,-14.35775 -1.7711,-35.89437 -3.46087,-64.60461c0,-1.07841 -0.6927,-2.62123 -2.07809,-4.63111c-5.84858,-0.46442 -9.23073,-0.76879 -10.15433,-0.92885c-4.00138,-1.07841 -6.38647,-3.39265 -7.15526,-6.94535c1.06791,-3.85969 3.66553,-6.55964 7.7981,-8.10247c1.21747,-0.4618 4.42907,-1.00231 9.62693,-1.62154c1.68189,-0.4618 4.20342,-0.92622 7.5672,-1.38802c1.83145,-0.15218 5.04305,-0.15218 9.62956,0c-0.30962,0 2.56351,0 8.62199,0c3.7285,-0.30699 7.84271,0.23352 12.34787,1.61892c2.17255,0.61398 3.26145,2.15419 3.26145,4.62324c0,3.08303 -1.23321,5.31856 -3.69177,6.70396c-1.69501,1.08365 -4.53927,1.77635 -8.53803,2.08072c-2.77079,-0.15218 -6.23166,0.23615 -10.38785,1.15712c-1.07841,0.61661 -1.61367,1.69501 -1.61367,3.23784c0.15218,1.23321 0.2309,2.39033 0.2309,3.46349c-0.15743,4.93548 0.07347,11.94905 0.6927,21.04334c0.4618,6.4783 0.6927,10.48493 0.6927,12.02514v14.33413c0,0.4618 0.15218,1.61892 0.4618,3.46874c0.30699,1.84982 0.46442,2.92822 0.46442,3.23259v17.11017c0.4618,1.23321 0.9236,3.08303 1.38277,5.54683c0.4618,6.93748 4.03812,13.57059 10.73158,19.88621c6.69346,6.31825 13.57846,9.47737 20.65763,9.47737c2.92035,0 8.30713,-1.07841 16.15509,-3.23784c3.07516,-0.9236 5.92205,-3.15912 8.53803,-6.7092c2.61599,-3.54483 4.22966,-6.93748 4.84626,-10.17532c0.76879,-1.3854 1.69239,-3.54745 2.77342,-6.4783c1.38277,-7.70627 3.15125,-19.42179 5.30806,-35.15182c1.53233,-17.5746 1.76323,-33.30462 0.6927,-47.1822c-1.84982,-0.15218 -4.69933,0.15743 -8.54328,0.9236c-4.30837,1.07841 -7.30744,1.6163 -8.99983,1.6163c-4.00138,0 -6.92436,-1.69239 -8.77155,-5.07979c-0.61398,-3.07516 0.99969,-5.38416 4.84889,-6.92436c1.07316,-0.30437 3.92267,-0.9236 8.54066,-1.84457c0.30437,0 9.6899,-1.76848 28.15399,-5.30806c4.61799,-0.9236 8.38322,-0.84226 11.31145,0.2309c0.9236,0.30962 1.76848,1.15712 2.53727,2.54252c0.76092,1.39064 1.14663,2.39296 1.14663,3.01219z" fill="#ffffff"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+
+  <div class="uli-site-splash" id="uli-site-splash" aria-hidden="true">
+    <div class="uli-site-logo-stage" id="uli-site-logo-stage">
+      <svg class="uli-site-logo-solid" id="uli-site-logo-solid" viewBox="0 0 512 512">
+        <use href="#uli-site-logo-def" />
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var splash = document.getElementById('uli-site-splash');
+      var stage = document.getElementById('uli-site-logo-stage');
+      var solidLogo = document.getElementById('uli-site-logo-solid');
+      if (!splash || !stage || !solidLogo) {
+        document.documentElement.classList.remove('uli-site-splash-active');
+        return;
+      }
+
+      var reducedMotion = false;
+      try {
+        reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (e) {
+        reducedMotion = false;
+      }
+
+      var GRID = 4;
+      var TOTAL = GRID * GRID;
+      var ORDER = [0, 5, 10, 15, 2, 7, 8, 13, 1, 6, 11, 14, 3, 4, 9, 12];
+      var SCATTER = [
+        [-118, -108, -24], [-42, -124, 16], [48, -122, -14], [118, -106, 22],
+        [-126, -38, 18], [-72, -56, -15], [76, -52, 14], [128, -36, -20],
+        [-128, 38, -19], [-76, 54, 15], [72, 56, -14], [126, 40, 21],
+        [-116, 112, 23], [-44, 126, -16], [46, 124, 15], [116, 110, -25]
+      ];
+
+      var tiles = [];
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var xlinkNS = 'http://www.w3.org/1999/xlink';
+
+      if (!reducedMotion) {
+        for (var row = 0; row < GRID; row++) {
+          for (var col = 0; col < GRID; col++) {
+            var idx = row * GRID + col;
+            var tileEl = document.createElement('div');
+            tileEl.className = 'uli-site-tile';
+            tileEl.style.left = (col * 25) + '%';
+            tileEl.style.top = (row * 25) + '%';
+
+            var tileSvg = document.createElementNS(svgNS, 'svg');
+            tileSvg.setAttribute('viewBox', (col * 128) + ' ' + (row * 128) + ' 128 128');
+            var useEl = document.createElementNS(svgNS, 'use');
+            useEl.setAttribute('href', '#uli-site-logo-def');
+            useEl.setAttributeNS(xlinkNS, 'xlink:href', '#uli-site-logo-def');
+            tileSvg.appendChild(useEl);
+            tileEl.appendChild(tileSvg);
+            stage.insertBefore(tileEl, solidLogo);
+
+            var orderPos = ORDER.indexOf(idx);
+            var startAt = (orderPos / TOTAL) * 0.64;
+            tiles.push({
+              el: tileEl,
+              dx: SCATTER[idx][0],
+              dy: SCATTER[idx][1],
+              rot: SCATTER[idx][2],
+              startAt: startAt,
+              endAt: startAt + 0.36
+            });
+          }
+        }
+      } else {
+        solidLogo.style.opacity = '1';
+      }
+
+      var targetProgress = 0.08;
+      var displayedProgress = reducedMotion ? 1 : 0.02;
+      var allImagesReady = false;
+      var finished = false;
+      var rafId = 0;
+      var lastTime = performance.now();
+
+      function clamp01(v) {
+        return v < 0 ? 0 : (v > 1 ? 1 : v);
+      }
+
+      function renderTiles(progress) {
+        if (reducedMotion) {
+          solidLogo.style.opacity = '1';
+          return;
+        }
+        if (progress >= 0.998) {
+          for (var i = 0; i < tiles.length; i++) {
+            tiles[i].el.style.opacity = '0';
+            tiles[i].el.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg) scale(1)';
+          }
+          solidLogo.style.opacity = '1';
+          return;
+        }
+        solidLogo.style.opacity = '0';
+        for (var j = 0; j < tiles.length; j++) {
+          var t = tiles[j];
+          var u = clamp01((progress - t.startAt) / (t.endAt - t.startAt));
+          if (u <= 0) {
+            t.el.style.opacity = '0';
+            t.el.style.transform = 'translate3d(' + t.dx + 'px, ' + t.dy + 'px, 0px) rotate(' + t.rot + 'deg) scale(0.35)';
+          } else {
+            var inv = 1 - u;
+            var eased = 1 - inv * inv * inv;
+            var rem = 1 - eased;
+            var op = u < 0.4 ? (u / 0.4) : 1;
+            var sc = 0.35 + 0.65 * eased;
+            t.el.style.opacity = op.toFixed(3);
+            t.el.style.transform =
+              'translate3d(' + (t.dx * rem).toFixed(2) + 'px, ' + (t.dy * rem).toFixed(2) + 'px, 0px) ' +
+              'rotate(' + (t.rot * rem).toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+          }
+        }
+      }
+
+      function dismissSplash() {
+        if (finished) return;
+        finished = true;
+        displayedProgress = 1;
+        renderTiles(1);
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        document.documentElement.classList.remove('uli-site-splash-active');
+        splash.classList.add('is-exiting');
+        var hideAfter = reducedMotion ? 160 : 400;
+        setTimeout(function () {
+          splash.hidden = true;
+        }, hideAfter);
+      }
+
+      function tick(now) {
+        var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        if (targetProgress >= 1) {
+          var rate = 1 - Math.exp(-dt * 8.5);
+          var minStep = dt * 0.9;
+          displayedProgress = Math.min(1, displayedProgress + Math.max(minStep, (1 - displayedProgress) * rate));
+        } else {
+          var follow = 1 - Math.exp(-dt * 9.5);
+          displayedProgress = Math.min(targetProgress, displayedProgress + (targetProgress - displayedProgress) * follow);
+        }
+
+        renderTiles(displayedProgress);
+
+        if (allImagesReady && targetProgress >= 1 && displayedProgress >= 0.998) {
+          dismissSplash();
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function startImageTracking() {
+        var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+        var total = imgs.length;
+        if (total === 0) {
+          allImagesReady = true;
+          targetProgress = 1;
+          if (reducedMotion) dismissSplash();
+          return;
+        }
+
+        var doneCount = 0;
+        var seen = [];
+
+        function updateProgress() {
+          var ratio = doneCount / total;
+          var nextTarget = allImagesReady ? 1 : (0.14 + ratio * 0.84);
+          if (nextTarget > targetProgress) {
+            targetProgress = clamp01(nextTarget);
+          }
+          if (doneCount >= total && !allImagesReady) {
+            allImagesReady = true;
+            targetProgress = 1;
+            if (reducedMotion) {
+              dismissSplash();
+            }
+          }
+        }
+
+        function markOne(idx) {
+          if (seen[idx]) return;
+          seen[idx] = true;
+          doneCount++;
+          updateProgress();
+        }
+
+        for (var i = 0; i < imgs.length; i++) {
+          (function (img, idx) {
+            if (img.loading === 'lazy') {
+              img.loading = 'eager';
+            }
+            if (img.complete) {
+              if (typeof img.decode === 'function') {
+                img.decode().catch(function () {}).then(function () {
+                  markOne(idx);
+                });
+              } else {
+                markOne(idx);
+              }
+              return;
+            }
+            var onDone = function () {
+              img.removeEventListener('load', onLoad);
+              img.removeEventListener('error', onDone);
+              markOne(idx);
+            };
+            var onLoad = function () {
+              img.removeEventListener('load', onLoad);
+              img.removeEventListener('error', onDone);
+              if (typeof img.decode === 'function') {
+                img.decode().catch(function () {}).then(function () {
+                  markOne(idx);
+                });
+              } else {
+                markOne(idx);
+              }
+            };
+            img.addEventListener('load', onLoad);
+            img.addEventListener('error', onDone);
+          })(imgs[i], i);
+        }
+
+        updateProgress();
+
+        // Safety timeout so a hung network image never blocks the page forever
+        setTimeout(function () {
+          if (!allImagesReady) {
+            allImagesReady = true;
+            targetProgress = 1;
+            if (reducedMotion) dismissSplash();
+          }
+        }, 12000);
+      }
+
+      renderTiles(displayedProgress);
+      if (!reducedMotion) {
+        rafId = requestAnimationFrame(tick);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startImageTracking);
+      } else {
+        startImageTracking();
+      }
+    })();
+  </script>
   <a class="skip-link" href="#main-content" data-i18n="skip">Перейти к содержанию</a>
 
   <header class="site-header">
@@ -1030,14 +1367,14 @@
 
       <div class="hero">
         <div>
-          <div class="hero-badge" data-i18n="heroBadge">v1.13.0 · Windows и Linux · GNU GPL-3.0</div>
+          <div class="hero-badge" data-i18n="heroBadge">v1.14.0 · Windows и Linux · GNU GPL-3.0</div>
           <h1 data-i18n="heroTitle">Быстрый офлайн-редактор Scratch без лишнего балласта</h1>
           <p class="hero-sub" data-i18n="heroSub">
             Открытый форк TurboWarp Desktop: 12 галерей расширений с офлайн-кэшем, редактор костюмов PenguinMod-Paint, шифрование проектов UliLock (.ulilk), Uli ABB (Bluetooth Bridge) для Windows и Linux и живые Lottie-обои.
           </p>
 
           <div class="hero-actions">
-            <a class="btn btn-hero-primary" href="#download" data-i18n="ctaDownload">⬇ Скачать v1.13.0</a>
+            <a class="btn btn-hero-primary" href="#download" data-i18n="ctaDownload">⬇ Скачать v1.14.0</a>
             <a class="btn btn-hero-outline" href="docs.html" data-i18n="navDocs">Документация</a>
             <a class="btn btn-hero-outline" href="https://github.com/123asxcqasdc/uliblock/releases" target="_blank" rel="noreferrer" data-i18n="ctaReleases">Релизы</a>
             <a class="btn btn-hero-outline" href="https://github.com/123asxcqasdc/uliblock" target="_blank" rel="noreferrer">GitHub</a>
@@ -1224,7 +1561,6 @@
               alt="Пять разных тем оформления и живых фонов UliBlock в одном срезе"
               width="1920"
               height="1080"
-              loading="lazy"
             >
           </div>
           <div class="showcase-info">
@@ -1247,7 +1583,6 @@
               alt="Окно Ресурс-оптимизатора проекта UliBlock с разбором веса .sb3 по 5 категориям и оценкой оптимизации"
               width="1000"
               height="636"
-              loading="lazy"
             >
           </div>
           <div class="showcase-info">
@@ -1270,7 +1605,6 @@
               alt="Основное рабочее окно UliBlock с панелью блоков, сценой, координатами мыши и спрайтами"
               width="1920"
               height="1080"
-              loading="lazy"
             >
           </div>
           <div class="showcase-info">
@@ -1294,7 +1628,6 @@
                   alt="Скрипты проекта до очистки: разбросанные блоки и лишний висящий блок"
                   width="950"
                   height="924"
-                  loading="lazy"
                 >
                 <span class="before-after-badge" data-i18n="demoBeforeLabel">До очистки</span>
               </div>
@@ -1304,7 +1637,6 @@
                   alt="Скрипты проекта после очистки Улиткой-уборщиком: ровные колонки по ширине и удалённый мусор"
                   width="952"
                   height="927"
-                  loading="lazy"
                 >
                 <span class="before-after-badge after" data-i18n="demoAfterLabel">После (Улитка-уборщик)</span>
               </div>
@@ -1330,7 +1662,6 @@
               alt="Окно SB3 Explorer — проводника проекта UliBlock с деревом файлов, предпросмотром project.json и кнопками выборочного экспорта"
               width="988"
               height="723"
-              loading="lazy"
             >
           </div>
           <div class="showcase-info">
@@ -1474,10 +1805,10 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <h2 data-i18n="dlTitle">Скачать UliBlock v1.13.0</h2>
+            <h2 data-i18n="dlTitle">Скачать UliBlock v1.14.0</h2>
             <p class="section-sub" data-i18n="dlSub">Выберите вашу операционную систему — подберём готовый установщик или портативную сборку.</p>
           </div>
-          <a class="btn btn-secondary-inline" href="https://github.com/123asxcqasdc/uliblock/releases/tag/v1.13.0" target="_blank" rel="noreferrer" data-i18n="dlAllAssets">Все файлы релиза v1.13.0 ↗</a>
+          <a class="btn btn-secondary-inline" href="https://github.com/123asxcqasdc/uliblock/releases/tag/v1.14.0" target="_blank" rel="noreferrer" data-i18n="dlAllAssets">Все файлы релиза v1.14.0 ↗</a>
         </div>
 
         <div class="download-card">
@@ -1496,14 +1827,14 @@
               <div class="download-result-header">
                 <div class="download-meta">
                   <h3 data-i18n="winTitle">MSI-установщик UliBlock для Windows (x64)</h3>
-                  <p>Windows 10 / 11 (64-bit) · <code>UliBlock-Setup-1.13.0-x64.msi</code></p>
+                  <p>Windows 10 / 11 (64-bit) · <code>UliBlock-Setup-1.14.0-x64.msi</code></p>
                 </div>
-                <a class="btn btn-download" id="dl-windows" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.13.0/UliBlock-Setup-1.13.0-x64.msi" data-i18n="winBtn">
+                <a class="btn btn-download" id="dl-windows" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.14.0/UliBlock-Setup-1.14.0-x64.msi" data-i18n="winBtn">
                   ⬇ Скачать .msi
                 </a>
               </div>
               <ol class="install-steps">
-                <li data-i18n="winStep1">Запустите <code>UliBlock-Setup-1.13.0-x64.msi</code> — установка пройдёт со стандартным прогресс-баром Windows Installer.</li>
+                <li data-i18n="winStep1">Запустите <code>UliBlock-Setup-1.14.0-x64.msi</code> — установка пройдёт со стандартным прогресс-баром Windows Installer.</li>
                 <li data-i18n="winStep2">Ярлыки и ассоциации файлов <code>.sb3</code>, <code>.sb2</code>, <code>.sb</code> и <code>.ulilk</code> настроятся автоматически.</li>
               </ol>
             </div>
@@ -1549,15 +1880,15 @@
                   <h3 id="deb-inst-title">Установщик UliBlock для Debian / Ubuntu (x64)</h3>
                   <p>
                     <span data-i18n="linInstDesc">Графический установщик (~1 МБ): сам определит систему, скачает и поставит пакет ·</span>
-                    <code id="deb-inst-file">UliBlock-Installer-linux-x64-1.13.0.AppImage</code>
+                    <code id="deb-inst-file">UliBlock-Installer-linux-x64-1.14.0.AppImage</code>
                   </p>
                 </div>
-                <a class="btn btn-download" id="dl-linux-installer" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.13.0/UliBlock-Installer-linux-x64-1.13.0.AppImage" data-i18n="linInstBtn">
+                <a class="btn btn-download" id="dl-linux-installer" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.14.0/UliBlock-Installer-linux-x64-1.14.0.AppImage" data-i18n="linInstBtn">
                   ⬇ Скачать установщик
                 </a>
               </div>
               <ol class="install-steps">
-                <li><span data-i18n="linInstStep1">Скачайте</span> <code id="deb-inst-step-file">UliBlock-Installer-linux-x64-1.13.0.AppImage</code> <span data-i18n="linInstStep1b">и разрешите запуск:</span> <code>chmod +x UliBlock-Installer-*.AppImage</code>.</li>
+                <li><span data-i18n="linInstStep1">Скачайте</span> <code id="deb-inst-step-file">UliBlock-Installer-linux-x64-1.14.0.AppImage</code> <span data-i18n="linInstStep1b">и разрешите запуск:</span> <code>chmod +x UliBlock-Installer-*.AppImage</code>.</li>
                 <li data-i18n="linInstStep2">Откройте файл двойным кликом и нажмите «Установить UliBlock» — программа появится в меню приложений с поддержкой <code>.sb3</code>.</li>
               </ol>
             </div>
@@ -1568,10 +1899,10 @@
                   <h3 id="other-appimage-title">Портативный UliBlock AppImage (x64)</h3>
                   <p>
                     <span data-i18n="linAppDesc">Полная офлайн-сборка без установки в систему ·</span>
-                    <code id="other-appimage-file">UliBlock-linux-x86_64-1.13.0.AppImage</code>
+                    <code id="other-appimage-file">UliBlock-linux-x86_64-1.14.0.AppImage</code>
                   </p>
                 </div>
-                <a class="btn btn-download" id="dl-linux-appimage" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.13.0/UliBlock-linux-x86_64-1.13.0.AppImage" data-i18n="linAppBtn">
+                <a class="btn btn-download" id="dl-linux-appimage" href="https://github.com/123asxcqasdc/uliblock/releases/download/v1.14.0/UliBlock-linux-x86_64-1.14.0.AppImage" data-i18n="linAppBtn">
                   ⬇ Скачать AppImage
                 </a>
               </div>
@@ -1598,6 +1929,18 @@
             <p class="section-sub" data-i18n="changelogSub">Свежие версии и ссылка на полный журнал изменений в репозитории.</p>
           </div>
           <a class="btn btn-secondary-inline" href="https://github.com/123asxcqasdc/uliblock/blob/main/CHANGES.md" target="_blank" rel="noreferrer">CHANGES.md ↗</a>
+        </div>
+
+        <div class="changelog-item">
+          <h3><span class="ver-pill">v1.14.0</span> Плавные анимации интерфейса, хранение тем на диске и синхронизация темы установщика</h3>
+          <ul>
+            <li><strong>Пазловая анимация запуска сайта:</strong> при открытии сайта UliBlock логотип собирается из 16 кусочков пазла и дожидается полной загрузки всех изображений страницы.</li>
+            <li><strong>Плавный каскадный выезд блоков палитры:</strong> при запуске редактора видимые блоки в палитре слева поочерёдно выезжают слева направо с пружинным доводчиком, а блоки ниже экрана отображаются без задержки.</li>
+            <li><strong>Перелистывание вкладок и плавная правая панель:</strong> переключение между «Код», «Костюмы», «Звуки» и «Переменные» сопровождается плавным горизонтальным перелистыванием как на iPhone, а скрытие правой панели сцены выполняется без рывков на GPU.</li>
+            <li><strong>Пользовательские расширения без песочницы по умолчанию:</strong> из окна загрузки расширения (URL / Файлы / Текст) убрана лишняя галочка песочницы — все расширения сразу загружаются без ограничений.</li>
+            <li><strong>Хранение тем на диске без лимита в 4 МБ:</strong> пользовательские темы, большие обои, Lottie-анимации и шрифты теперь сохраняются в файл на диске (или IndexedDB в браузере), без ограничений <code>localStorage</code> и сжатия обоев.</li>
+            <li><strong>Тема в Linux-установщике при автообновлении:</strong> редактор передаёт базовые параметры вашей темы (тёмный/светлый режим, акцентный цвет и скругление) в окно Linux-установщика.</li>
+          </ul>
         </div>
 
         <div class="changelog-item">
@@ -1994,11 +2337,11 @@
 
         <div class="cta-strip">
           <div>
-            <strong data-i18n="bottomCtaTitle">Готовы попробовать UliBlock v1.13.0?</strong>
+            <strong data-i18n="bottomCtaTitle">Готовы попробовать UliBlock v1.14.0?</strong>
             <div style="font-size: 14px; color: var(--text-muted);" data-i18n="bottomCtaSub">Скачайте сборку для Windows или Linux или посмотрите исходный код на GitHub.</div>
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <a class="btn btn-download" href="#download" data-i18n="ctaDownload">⬇ Скачать v1.13.0</a>
+            <a class="btn btn-download" href="#download" data-i18n="ctaDownload">⬇ Скачать v1.14.0</a>
             <a class="btn btn-secondary-inline" href="https://github.com/123asxcqasdc/uliblock/issues" target="_blank" rel="noreferrer" data-i18n="ctaIssues">Issues на GitHub</a>
           </div>
         </div>
@@ -2034,7 +2377,7 @@
 
   <script>
     (function () {
-      const VERSION = '1.13.0';
+      const VERSION = '1.14.0';
       const BASE = 'https://github.com/123asxcqasdc/uliblock/releases/download/v' + VERSION + '/';
 
       let currentLang = 'ru';
@@ -2052,10 +2395,10 @@
         navThemes: 'Themes',
         navFaq: 'FAQ',
         navReleases: 'Releases',
-        heroBadge: 'v1.13.0 · Windows & Linux · GNU GPL-3.0',
+        heroBadge: 'v1.14.0 · Windows & Linux · GNU GPL-3.0',
         heroTitle: 'Fast offline Scratch editor without the bloat',
         heroSub: 'Open-source TurboWarp Desktop fork: 12 cached community extension galleries, PenguinMod-Paint costume editor, UliLock (.ulilk) project encryption, Uli ABB (Advanced Bluetooth Bridge) for Windows & Linux, and Lottie live wallpapers.',
-        ctaDownload: '⬇ Download v1.13.0',
+        ctaDownload: '⬇ Download v1.14.0',
         ctaReleases: 'Releases',
         fact1: '✓ 1-click install (MSI / .deb / .rpm / AppImage)',
         fact2: '✓ Zero telemetry, cookies, or accounts',
@@ -2182,12 +2525,12 @@
         cmpR16: 'Smooth block zoom & collapsible right pane',
         cmpStageHideAddon: 'Hide stage only',
         cmpSmoothUi: '✓ Smooth zoom + collapsible pane',
-        dlTitle: 'Download UliBlock v1.13.0',
+        dlTitle: 'Download UliBlock v1.14.0',
         dlSub: 'Pick your OS to get the right installer or portable build.',
-        dlAllAssets: 'All v1.13.0 release assets ↗',
+        dlAllAssets: 'All v1.14.0 release assets ↗',
         winTitle: 'UliBlock Windows Installer (.msi, x64)',
         winBtn: '⬇ Download .msi',
-        winStep1: 'Run UliBlock-Setup-1.13.0-x64.msi for a standard Windows Installer setup.',
+        winStep1: 'Run UliBlock-Setup-1.14.0-x64.msi for a standard Windows Installer setup.',
         winStep2: 'Shortcuts and .sb3 / .sb2 / .sb / .ulilk file associations are configured automatically.',
         linArchLabel: '1. CPU architecture',
         linArchX64: 'Standard PCs and laptops',
@@ -2218,7 +2561,7 @@
         faq4A: 'Clicking “Update after work” downloads the installer immediately in the background and launches it only after you close all UliBlock windows.',
         faq5Q: 'Does this site or app use analytics, telemetry, or cookies?',
         faq5A: 'No. Neither this website nor UliBlock includes analytics, trackers, or cookies. Network requests only occur when checking GitHub releases or fetching user-selected extensions.',
-        bottomCtaTitle: 'Ready to try UliBlock v1.13.0?',
+        bottomCtaTitle: 'Ready to try UliBlock v1.14.0?',
         bottomCtaSub: 'Download for Windows or Linux, or inspect the source on GitHub.',
         ctaIssues: 'GitHub Issues',
         footerLicense: 'free open-source software licensed under',
