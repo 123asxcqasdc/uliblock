@@ -25,9 +25,13 @@ const paletteState = {
     lastActivityAt: 0,
     activeIntroStartedAt: 0,
     activeIntroRoot: null,
-    activeIntroIsRtl: false,
-    activeFlyoutAnims: [],
     activeAllAnims: null,
+    activeBlocksIntroStartedAt: 0,
+    activeBlocksIntroRoot: null,
+    activeBlocksIntroIsRtl: false,
+    activeBlocksFlyoutBaseDelay: INTRO_FLYOUT_BASE_DELAY_MS,
+    activeFlyoutAnims: [],
+    activeBlocksAllAnims: null,
     listeners: new Set()
 };
 
@@ -169,11 +173,11 @@ const animateFlyoutBlocksCascade = (
 
 const replayFlyoutCascadeIfIntroActive = () => {
     if (isReducedMotion() || typeof Element.prototype.animate !== 'function') return;
-    const rootEl = paletteState.activeIntroRoot;
+    const rootEl = paletteState.activeBlocksIntroRoot;
     if (!rootEl || !rootEl.isConnected) return;
 
-    const elapsed = nowMs() - paletteState.activeIntroStartedAt;
-    if (paletteState.activeIntroStartedAt <= 0 || elapsed > INTRO_REPLAY_WINDOW_MS) return;
+    const elapsed = nowMs() - paletteState.activeBlocksIntroStartedAt;
+    if (paletteState.activeBlocksIntroStartedAt <= 0 || elapsed > INTRO_REPLAY_WINDOW_MS) return;
 
     for (const anim of paletteState.activeFlyoutAnims) {
         try {
@@ -184,12 +188,15 @@ const replayFlyoutCascadeIfIntroActive = () => {
     }
     paletteState.activeFlyoutAnims = [];
 
-    const nextBaseDelay = Math.max(20, INTRO_FLYOUT_BASE_DELAY_MS - elapsed);
-    const targetList = Array.isArray(paletteState.activeAllAnims) ? paletteState.activeAllAnims : [];
+    const baseDelay = Number.isFinite(paletteState.activeBlocksFlyoutBaseDelay) ?
+        paletteState.activeBlocksFlyoutBaseDelay :
+        INTRO_FLYOUT_BASE_DELAY_MS;
+    const nextBaseDelay = Math.max(20, baseDelay - elapsed);
+    const targetList = Array.isArray(paletteState.activeBlocksAllAnims) ? paletteState.activeBlocksAllAnims : [];
     const newFlyoutAnims = animateFlyoutBlocksCascade(
         targetList,
         rootEl,
-        paletteState.activeIntroIsRtl,
+        paletteState.activeBlocksIntroIsRtl,
         {
             baseDelay: nextBaseDelay,
             animateBg: elapsed < 320
@@ -426,11 +433,14 @@ const collectUniqueVisibleHtmlElements = (rootEl, selectors) => {
 };
 
 /**
- * Plays the staged intro choreography when transitioning from the loader to the editor:
+ * Plays the staged intro choreography for the editor chrome and stage/sprite panels
+ * immediately on startup without waiting for blocks/extensions to finish mounting:
  * 1. Top menu bar slides down into place.
- * 2. Blocks palette (toolbox, flyout, tabs, extension button) slides in from the side.
- * 3. Stage header, stage, and sprites/target pane slide in from the opposite side.
- * 4. Individual UI items across all panels drop into their spots with accelerating gravity easing.
+ * 2. Tab list (and non-block editors like Costumes/Sounds when active) slide in.
+ * 3. Stage header, stage, sprites/target pane, and backpack slide in from the opposite side.
+ * 4. Individual UI items across these panels drop into their spots with accelerating gravity easing.
+ *
+ * The blocks palette itself is animated separately by `playBlocksIntro` once blocks are ready.
  *
  * @param {HTMLElement} rootEl Root element of GUIComponent
  * @param {object} [options] Options
@@ -444,7 +454,6 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
 
     const animations = [];
     const fromSideStart = isRtl ? '56px' : '-56px';
-    const fromSideStartFull = isRtl ? '100%' : '-100%';
     const fromSideEnd = isRtl ? '-60px' : '60px';
 
     // Stage 1 (80ms): Top Menu Bar slides in from top
@@ -459,7 +468,7 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
         {duration: 360, delay: 80, easing: PANEL_EASE}
     );
 
-    // Stage 2 (280ms - 680ms): Blocks palette & left editor chrome slide in
+    // Stage 2 (280ms): Tab list & non-block editors slide in
     const tabList = rootEl.querySelector('[class*="gui_tab-list_"]');
     animateElement(
         animations,
@@ -469,41 +478,6 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
             {opacity: 1, transform: 'translateX(0)'}
         ],
         {duration: 350, delay: 280, easing: PANEL_EASE}
-    );
-
-    const toolbox = rootEl.querySelector('div.blocklyToolboxDiv');
-    animateElement(
-        animations,
-        toolbox,
-        [
-            {opacity: 0, transform: `translateX(${fromSideStartFull})`},
-            {opacity: 1, transform: 'translateX(0)'}
-        ],
-        {duration: 380, delay: 320, easing: PANEL_EASE}
-    );
-
-    const flyoutAnims = animateFlyoutBlocksCascade(animations, rootEl, isRtl);
-
-    const extButtonContainer = rootEl.querySelector('[class*="gui_extension-button-container_"]');
-    animateElement(
-        animations,
-        extButtonContainer,
-        [
-            {opacity: 0, transform: `translateX(${fromSideStart})`},
-            {opacity: 1, transform: 'translateX(0)'}
-        ],
-        {duration: 380, delay: 380, easing: PANEL_EASE}
-    );
-
-    const blocksInjection = rootEl.querySelector('div.injectionDiv');
-    animateElement(
-        animations,
-        blocksInjection,
-        [
-            {opacity: 0},
-            {opacity: 1}
-        ],
-        {duration: 380, delay: 400, easing: PANEL_EASE}
     );
 
     // Fallback if user starts on Costumes or Sounds tab
@@ -584,16 +558,13 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
         });
     });
 
-    const paletteItems = collectUniqueVisibleHtmlElements(rootEl, [
+    const chromeAndTabItems = collectUniqueVisibleHtmlElements(rootEl, [
         '[class*="gui_tab-list_"] > *',
-        'div.blocklyToolboxDiv .scratchCategoryMenuRow',
-        '[class*="gui_extension-button_"]',
-        '[class*="gui_watermark_"]',
         '[class*="sound-editor_tool-button_"]',
         '[class*="sound-editor_effect-button_"]',
         '[class*="sound-editor_round-button_"]'
     ]);
-    paletteItems.forEach((el, idx) => {
+    chromeAndTabItems.forEach((el, idx) => {
         animateElement(animations, el, dropKeyframes, {
             duration: 300,
             delay: 890 + Math.min(idx, 16) * 20,
@@ -620,17 +591,122 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
 
     paletteState.activeIntroStartedAt = nowMs();
     paletteState.activeIntroRoot = rootEl;
-    paletteState.activeIntroIsRtl = Boolean(isRtl);
-    paletteState.activeFlyoutAnims = flyoutAnims;
     paletteState.activeAllAnims = animations;
 
     return animations;
 };
 
+/**
+ * Plays the intro choreography ONLY for the blocks palette (toolbox, flyout blocks cascade,
+ * extension button, workspace injection, category items, and watermark) once blocks are ready.
+ *
+ * @param {HTMLElement} rootEl Root element of GUIComponent
+ * @param {object} [options] Options
+ * @param {boolean} [options.isRtl=false] Whether RTL layout is active
+ * @returns {Animation[]} Running Web Animations API instances
+ */
+export const playBlocksIntro = (rootEl, {isRtl = false} = {}) => {
+    if (!rootEl || isReducedMotion() || typeof Element.prototype.animate !== 'function') {
+        return [];
+    }
+
+    const animations = [];
+    const fromSideStart = isRtl ? '56px' : '-56px';
+    const fromSideStartFull = isRtl ? '100%' : '-100%';
+
+    const introElapsed = paletteState.activeIntroStartedAt > 0 ?
+        Math.max(0, nowMs() - paletteState.activeIntroStartedAt) :
+        0;
+    const toolboxDelay = Math.max(0, 320 - introElapsed);
+    const flyoutBaseDelay = Math.max(60, INTRO_FLYOUT_BASE_DELAY_MS - introElapsed);
+    const extBtnDelay = Math.max(60, 380 - introElapsed);
+    const injectionDelay = Math.max(80, 400 - introElapsed);
+    const itemsBaseDelay = Math.max(440, 890 - introElapsed);
+
+    const toolbox = rootEl.querySelector('div.blocklyToolboxDiv');
+    animateElement(
+        animations,
+        toolbox,
+        [
+            {opacity: 0, transform: `translateX(${fromSideStartFull})`},
+            {opacity: 1, transform: 'translateX(0)'}
+        ],
+        {duration: 380, delay: toolboxDelay, easing: PANEL_EASE}
+    );
+
+    const flyoutAnims = animateFlyoutBlocksCascade(animations, rootEl, isRtl, {
+        baseDelay: flyoutBaseDelay,
+        animateBg: true
+    });
+
+    const extButtonContainer = rootEl.querySelector('[class*="gui_extension-button-container_"]');
+    animateElement(
+        animations,
+        extButtonContainer,
+        [
+            {opacity: 0, transform: `translateX(${fromSideStart})`},
+            {opacity: 1, transform: 'translateX(0)'}
+        ],
+        {duration: 380, delay: extBtnDelay, easing: PANEL_EASE}
+    );
+
+    const blocksInjection = rootEl.querySelector('div.injectionDiv');
+    animateElement(
+        animations,
+        blocksInjection,
+        [
+            {opacity: 0},
+            {opacity: 1}
+        ],
+        {duration: 380, delay: injectionDelay, easing: PANEL_EASE}
+    );
+
+    const dropKeyframes = [
+        {opacity: 0, transform: 'translateY(-34px) scale(0.96)'},
+        {opacity: 1, transform: 'translateY(0) scale(1)'}
+    ];
+    const paletteItems = collectUniqueVisibleHtmlElements(rootEl, [
+        'div.blocklyToolboxDiv .scratchCategoryMenuRow',
+        '[class*="gui_extension-button_"]',
+        '[class*="gui_watermark_"]'
+    ]);
+    paletteItems.forEach((el, idx) => {
+        animateElement(animations, el, dropKeyframes, {
+            duration: 300,
+            delay: itemsBaseDelay + Math.min(idx, 16) * 20,
+            easing: GRAVITY_DROP_EASE
+        });
+    });
+
+    paletteState.activeBlocksIntroStartedAt = nowMs();
+    paletteState.activeBlocksIntroRoot = rootEl;
+    paletteState.activeBlocksIntroIsRtl = Boolean(isRtl);
+    paletteState.activeBlocksFlyoutBaseDelay = flyoutBaseDelay;
+    paletteState.activeFlyoutAnims = flyoutAnims;
+    paletteState.activeBlocksAllAnims = animations;
+
+    return animations;
+};
+
+export const cancelBlocksIntro = animations => {
+    paletteState.activeBlocksIntroStartedAt = 0;
+    paletteState.activeBlocksIntroRoot = null;
+    paletteState.activeFlyoutAnims = [];
+    paletteState.activeBlocksAllAnims = null;
+
+    if (!Array.isArray(animations)) return;
+    for (const anim of animations) {
+        try {
+            anim.cancel();
+        } catch {
+            // Ignore
+        }
+    }
+};
+
 export const cancelEditorIntro = animations => {
     paletteState.activeIntroStartedAt = 0;
     paletteState.activeIntroRoot = null;
-    paletteState.activeFlyoutAnims = [];
     paletteState.activeAllAnims = null;
 
     if (!Array.isArray(animations)) return;

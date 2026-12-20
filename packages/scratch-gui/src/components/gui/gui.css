@@ -492,7 +492,6 @@ $fade-out-distance: 15px;
 
 .palette-intro-hidden .blocks-wrapper,
 .palette-intro-hidden .extension-button-container,
-.palette-intro-hidden .tab-list,
 .palette-intro-hidden .watermark {
     opacity: 0 !important;
     pointer-events: none;
@@ -501,7 +500,6 @@ $fade-out-distance: 15px;
 @media (prefers-reduced-motion: reduce) {
     .palette-intro-hidden .blocks-wrapper,
     .palette-intro-hidden .extension-button-container,
-    .palette-intro-hidden .tab-list,
     .palette-intro-hidden .watermark {
         opacity: 1 !important;
         pointer-events: auto;
@@ -510,7 +508,6 @@ $fade-out-distance: 15px;
 
 :global(.uli-no-animations) .palette-intro-hidden .blocks-wrapper,
 :global(.uli-no-animations) .palette-intro-hidden .extension-button-container,
-:global(.uli-no-animations) .palette-intro-hidden .tab-list,
 :global(.uli-no-animations) .palette-intro-hidden .watermark {
     opacity: 1 !important;
     pointer-events: auto;
