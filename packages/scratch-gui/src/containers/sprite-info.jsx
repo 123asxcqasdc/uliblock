@@ -9,7 +9,9 @@ class SpriteInfo extends React.Component {
         super(props);
         bindAll(this, [
             'handleClickVisible',
-            'handleClickNotVisible'
+            'handleClickNotVisible',
+            'handleClickDraggable',
+            'handleClickNotDraggable'
         ]);
     }
     handleClickVisible (e) {
@@ -20,10 +22,20 @@ class SpriteInfo extends React.Component {
         e.preventDefault();
         this.props.onChangeVisibility(false);
     }
+    handleClickDraggable (e) {
+        e.preventDefault();
+        this.props.onChangeDraggable(true);
+    }
+    handleClickNotDraggable (e) {
+        e.preventDefault();
+        this.props.onChangeDraggable(false);
+    }
     render () {
         return (
             <SpriteInfoComponent
                 {...this.props}
+                onClickDraggable={this.handleClickDraggable}
+                onClickNotDraggable={this.handleClickNotDraggable}
                 onClickNotVisible={this.handleClickNotVisible}
                 onClickVisible={this.handleClickVisible}
             />
@@ -34,6 +46,7 @@ class SpriteInfo extends React.Component {
 SpriteInfo.propTypes = {
     ...SpriteInfoComponent.propTypes,
     onChangeDirection: PropTypes.func,
+    onChangeDraggable: PropTypes.func,
     onChangeName: PropTypes.func,
     onChangeSize: PropTypes.func,
     onChangeVisibility: PropTypes.func,

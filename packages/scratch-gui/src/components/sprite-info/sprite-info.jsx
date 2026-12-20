@@ -20,6 +20,8 @@ import xIcon from './icon--x.svg';
 import yIcon from './icon--y.svg';
 import showIcon from '!!../../lib/tw-recolor/build!./icon--show.svg';
 import hideIcon from '!!../../lib/tw-recolor/build!./icon--hide.svg';
+import draggableOnIcon from '!!../../lib/tw-recolor/build!./icon--draggable-on.svg';
+import draggableOffIcon from '!!../../lib/tw-recolor/build!./icon--draggable-off.svg';
 import TWRenderRecoloredImage from '../../lib/tw-recolor/render.jsx';
 
 const BufferedInput = BufferedInputHOC(Input);
@@ -39,6 +41,16 @@ const messages = defineMessages({
         id: 'gui.SpriteInfo.hideSpriteAction',
         defaultMessage: 'Hide sprite',
         description: 'Tooltip for hide sprite button'
+    },
+    draggableSpriteAction: {
+        id: 'gui.SpriteInfo.draggableSpriteAction',
+        defaultMessage: 'Make sprite draggable',
+        description: 'Tooltip for make sprite draggable button'
+    },
+    notDraggableSpriteAction: {
+        id: 'gui.SpriteInfo.notDraggableSpriteAction',
+        defaultMessage: 'Make sprite not draggable',
+        description: 'Tooltip for make sprite not draggable button'
     }
 });
 
@@ -47,27 +59,39 @@ class SpriteInfo extends React.Component {
         super(props);
         this.state = {
             visibilityPulse: null,
-            visibilityPulseKey: 0
+            visibilityPulseKey: 0,
+            draggablePulse: null,
+            draggablePulseKey: 0
         };
         this.pulseTimer = null;
+        this.draggablePulseTimer = null;
         this.handleClickShow = this.handleClickShow.bind(this);
         this.handleClickHide = this.handleClickHide.bind(this);
+        this.handleClickDraggableOn = this.handleClickDraggableOn.bind(this);
+        this.handleClickDraggableOff = this.handleClickDraggableOff.bind(this);
     }
     componentWillUnmount () {
         if (this.pulseTimer) {
             clearTimeout(this.pulseTimer);
             this.pulseTimer = null;
         }
+        if (this.draggablePulseTimer) {
+            clearTimeout(this.draggablePulseTimer);
+            this.draggablePulseTimer = null;
+        }
     }
     shouldComponentUpdate (nextProps, nextState) {
         return (
             this.props.rotationStyle !== nextProps.rotationStyle ||
             this.props.disabled !== nextProps.disabled ||
+            this.props.draggable !== nextProps.draggable ||
             this.props.name !== nextProps.name ||
             this.props.stageSize !== nextProps.stageSize ||
             this.props.visible !== nextProps.visible ||
             this.state.visibilityPulse !== nextState.visibilityPulse ||
             this.state.visibilityPulseKey !== nextState.visibilityPulseKey ||
+            this.state.draggablePulse !== nextState.draggablePulse ||
+            this.state.draggablePulseKey !== nextState.draggablePulseKey ||
             // Only update these if rounded value has changed
             Math.round(this.props.direction) !== Math.round(nextProps.direction) ||
             Math.round(this.props.size) !== Math.round(nextProps.size) ||
@@ -93,6 +117,24 @@ class SpriteInfo extends React.Component {
             this.setState({visibilityPulse: null});
         }, 300);
     }
+    triggerDraggablePulse (kind) {
+        if (this.draggablePulseTimer) {
+            clearTimeout(this.draggablePulseTimer);
+            this.draggablePulseTimer = null;
+        }
+        if (isUliReducedMotion()) {
+            this.setState({draggablePulse: null});
+            return;
+        }
+        this.setState(prev => ({
+            draggablePulse: kind,
+            draggablePulseKey: prev.draggablePulseKey + 1
+        }));
+        this.draggablePulseTimer = setTimeout(() => {
+            this.draggablePulseTimer = null;
+            this.setState({draggablePulse: null});
+        }, 300);
+    }
     handleClickShow (e) {
         this.triggerVisibilityPulse('show');
         if (this.props.onClickVisible) {
@@ -103,6 +145,18 @@ class SpriteInfo extends React.Component {
         this.triggerVisibilityPulse('hide');
         if (this.props.onClickNotVisible) {
             this.props.onClickNotVisible(e);
+        }
+    }
+    handleClickDraggableOn (e) {
+        this.triggerDraggablePulse('on');
+        if (this.props.onClickDraggable) {
+            this.props.onClickDraggable(e);
+        }
+    }
+    handleClickDraggableOff (e) {
+        this.triggerDraggablePulse('off');
+        if (this.props.onClickNotDraggable) {
+            this.props.onClickNotDraggable(e);
         }
     }
     render () {
@@ -124,6 +178,13 @@ class SpriteInfo extends React.Component {
                 id="gui.SpriteInfo.show"
             />
         );
+        const draggableLabel = (
+            <FormattedMessage
+                defaultMessage="Draggable"
+                description="Sprite info draggable label"
+                id="gui.SpriteInfo.draggable"
+            />
+        );
         const sizeLabel = (
             <FormattedMessage
                 defaultMessage="Size"
@@ -133,6 +194,7 @@ class SpriteInfo extends React.Component {
         );
 
         const labelAbove = isWideLocale(this.props.intl.locale);
+        const rowSecondaryLabelAbove = true;
 
         const spriteNameInput = (
             <BufferedInput
@@ -238,7 +300,7 @@ class SpriteInfo extends React.Component {
                     {yPosition}
                 </div>
                 <div className={classNames(styles.row, styles.rowSecondary)}>
-                    <div className={labelAbove ? styles.column : styles.group}>
+                    <div className={rowSecondaryLabelAbove ? styles.column : styles.group}>
                         {
                             stageSize === STAGE_DISPLAY_SIZES.full || stageSize === STAGE_DISPLAY_SIZES.large ?
                                 <Label
@@ -316,10 +378,88 @@ class SpriteInfo extends React.Component {
                             </button>
                         </div>
                     </div>
+                    <div className={rowSecondaryLabelAbove ? styles.column : styles.group}>
+                        {
+                            stageSize === STAGE_DISPLAY_SIZES.full || stageSize === STAGE_DISPLAY_SIZES.large ?
+                                <Label
+                                    secondary
+                                    text={draggableLabel}
+                                /> :
+                                null
+                        }
+                        <div
+                            className={classNames(
+                                styles.visibilityToggle,
+                                {
+                                    [styles.visibilityDisabled]: this.props.disabled,
+                                    [styles.visibilityHiddenSelected]: !this.props.draggable && !this.props.disabled
+                                }
+                            )}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={styles.visibilitySlider}
+                            />
+                            <button
+                                aria-label={this.props.intl.formatMessage(messages.draggableSpriteAction)}
+                                aria-pressed={Boolean(this.props.draggable) && !this.props.disabled}
+                                className={styles.visibilityButton}
+                                disabled={this.props.disabled}
+                                title={this.props.intl.formatMessage(messages.draggableSpriteAction)}
+                                type="button"
+                                onClick={this.handleClickDraggableOn}
+                            >
+                                <span
+                                    key={this.state.draggablePulse === 'on' ?
+                                        `drag-on-${this.state.draggablePulseKey}` :
+                                        'drag-on-idle'}
+                                    className={classNames(
+                                        styles.visibilityIconWrap,
+                                        {
+                                            [styles.draggableIconOnPulse]: this.state.draggablePulse === 'on'
+                                        }
+                                    )}
+                                >
+                                    <TWRenderRecoloredImage
+                                        aria-hidden="true"
+                                        draggable={false}
+                                        src={draggableOnIcon}
+                                    />
+                                </span>
+                            </button>
+                            <button
+                                aria-label={this.props.intl.formatMessage(messages.notDraggableSpriteAction)}
+                                aria-pressed={!this.props.draggable && !this.props.disabled}
+                                className={styles.visibilityButton}
+                                disabled={this.props.disabled}
+                                title={this.props.intl.formatMessage(messages.notDraggableSpriteAction)}
+                                type="button"
+                                onClick={this.handleClickDraggableOff}
+                            >
+                                <span
+                                    key={this.state.draggablePulse === 'off' ?
+                                        `drag-off-${this.state.draggablePulseKey}` :
+                                        'drag-off-idle'}
+                                    className={classNames(
+                                        styles.visibilityIconWrap,
+                                        {
+                                            [styles.draggableIconOffPulse]: this.state.draggablePulse === 'off'
+                                        }
+                                    )}
+                                >
+                                    <TWRenderRecoloredImage
+                                        aria-hidden="true"
+                                        draggable={false}
+                                        src={draggableOffIcon}
+                                    />
+                                </span>
+                            </button>
+                        </div>
+                    </div>
                     <div className={classNames(styles.group, styles.largerInput)}>
                         <Label
                             secondary
-                            above={labelAbove}
+                            above={rowSecondaryLabelAbove}
                             text={sizeLabel}
                         >
                             <BufferedInput
@@ -337,7 +477,7 @@ class SpriteInfo extends React.Component {
                         <DirectionPicker
                             direction={Math.round(this.props.direction)}
                             disabled={this.props.disabled}
-                            labelAbove={labelAbove}
+                            labelAbove={rowSecondaryLabelAbove}
                             rotationStyle={this.props.rotationStyle}
                             onChangeDirection={this.props.onChangeDirection}
                             onChangeRotationStyle={this.props.onChangeRotationStyle}
@@ -355,6 +495,7 @@ SpriteInfo.propTypes = {
         PropTypes.number
     ]),
     disabled: PropTypes.bool,
+    draggable: PropTypes.bool,
     intl: intlShape,
     name: PropTypes.string,
     onChangeDirection: PropTypes.func,
@@ -363,6 +504,8 @@ SpriteInfo.propTypes = {
     onChangeSize: PropTypes.func,
     onChangeX: PropTypes.func,
     onChangeY: PropTypes.func,
+    onClickDraggable: PropTypes.func,
+    onClickNotDraggable: PropTypes.func,
     onClickNotVisible: PropTypes.func,
     onClickVisible: PropTypes.func,
     rotationStyle: PropTypes.string,

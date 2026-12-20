@@ -3451,6 +3451,9 @@
         "tw.viewFeaturedProjects": "Vezi proiectele recomandate (dați click)."
     },
     "ru": {
+        "gui.SpriteInfo.draggable": "Перетаскивать",
+        "gui.SpriteInfo.draggableSpriteAction": "Разрешить перетаскивание спрайта",
+        "gui.SpriteInfo.notDraggableSpriteAction": "Запретить перетаскивание спрайта",
         "tw.accent.blue": "Синий",
         "tw.accent.purple": "Фиолетовый",
         "tw.accent.rainbow": "Радуга",

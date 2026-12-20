@@ -20,22 +20,13 @@
 
 .sa-show-sprite-properties [class^="sprite-info_sprite-info_"] {
   /* The height needs to be known for the animation to work.
-     6.5rem + 5px is the exact height of sprite info when
-     this addon is enabled:
-       0.75rem (top padding)
-     + 2rem + 2px (.icon-wrappers in the first row)
-     + 0.5rem (margin between rows)
-     + 2rem + 2px (.icon-wrappers in the second row)
-     + 1.25rem (close button)
-     + 1px (bottom border) */
-  height: calc(6.5rem + 5px);
+     7.5rem + 5px accounts for the second-row labels placed above controls. */
+  height: calc(7.5rem + 5px);
   padding: 0.75rem;
   padding-bottom: 0;
 }
 .sa-sprite-properties-wide-locale.sa-show-sprite-properties [class^="sprite-info_sprite-info_"] {
-  /* In wide languages, add in addition to the previous:
-     + 2 * 0.625rem * 1.2 (each row's text label now uses vertical space)
-     + 2 * 0.25rem (each row has extra padding) */
+  /* In wide languages, add 1rem for the first-row label above the sprite input. */
   height: calc(6.5rem + 5px + 2rem);
 }
 [class^="label_input-group-column_"] {
@@ -45,7 +36,7 @@
 
 /* see heights in above selectors */
 .sa-show-sprite-properties [class^="sprite-selector_scroll-wrapper_"] {
-  height: calc(100% - 6.5rem - 5px);
+  height: calc(100% - 7.5rem - 5px);
 }
 .sa-sprite-properties-wide-locale.sa-show-sprite-properties [class^="sprite-selector_scroll-wrapper_"] {
   height: calc(100% - 6.5rem - 5px - 2rem);
