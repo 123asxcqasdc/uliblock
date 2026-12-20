@@ -8,7 +8,7 @@ const INTRO_FLYOUT_BASE_DELAY_MS = 380;
 const INTRO_REPLAY_WINDOW_MS = 1800;
 const DEFAULT_QUIET_MS = 200;
 const STAGE_FALLBACK_QUIET_MS = 550;
-const DEFAULT_MAX_WAIT_MS = 3500;
+const DEFAULT_MAX_WAIT_MS = 10000;
 
 const isReducedMotion = isUliReducedMotion;
 
@@ -297,6 +297,18 @@ export const whenEditorPaletteReady = (
     let quietTimer = null;
     let maxWaitTimer = null;
     let readyRaf = null;
+    let readyRaf2 = null;
+
+    const cancelReadyFrames = () => {
+        if (readyRaf !== null) {
+            cancelAnimationFrame(readyRaf);
+            readyRaf = null;
+        }
+        if (readyRaf2 !== null) {
+            cancelAnimationFrame(readyRaf2);
+            readyRaf2 = null;
+        }
+    };
 
     const cleanup = () => {
         paletteState.listeners.delete(scheduleCheck);
@@ -308,10 +320,7 @@ export const whenEditorPaletteReady = (
             clearTimeout(maxWaitTimer);
             maxWaitTimer = null;
         }
-        if (readyRaf !== null) {
-            cancelAnimationFrame(readyRaf);
-            readyRaf = null;
-        }
+        cancelReadyFrames();
     };
 
     const finish = () => {
@@ -331,6 +340,29 @@ export const whenEditorPaletteReady = (
         };
     }
 
+    const scheduleReadyFrames = () => {
+        if (readyRaf !== null || readyRaf2 !== null) return;
+        readyRaf = requestAnimationFrame(() => {
+            readyRaf = null;
+            if (cancelled) return;
+            const status = isPaletteDomAndVmReady(rootEl, vm);
+            if (!status.ready || (nowMs() - paletteState.lastActivityAt) < Math.max(quietMs, status.quietMs)) {
+                evaluate();
+                return;
+            }
+            readyRaf2 = requestAnimationFrame(() => {
+                readyRaf2 = null;
+                if (cancelled) return;
+                const status2 = isPaletteDomAndVmReady(rootEl, vm);
+                if (!status2.ready || (nowMs() - paletteState.lastActivityAt) < Math.max(quietMs, status2.quietMs)) {
+                    evaluate();
+                    return;
+                }
+                finish();
+            });
+        });
+    };
+
     const evaluate = () => {
         if (cancelled) return;
         if (quietTimer !== null) {
@@ -340,14 +372,16 @@ export const whenEditorPaletteReady = (
 
         const status = isPaletteDomAndVmReady(rootEl, vm);
         if (!status.ready) {
+            cancelReadyFrames();
             return;
         }
 
         const neededQuiet = Math.max(quietMs, status.quietMs);
         const elapsed = nowMs() - paletteState.lastActivityAt;
         if (elapsed >= neededQuiet) {
-            readyRaf = requestAnimationFrame(finish);
+            scheduleReadyFrames();
         } else {
+            cancelReadyFrames();
             quietTimer = setTimeout(evaluate, Math.max(16, Math.ceil(neededQuiet - elapsed + 16)));
         }
     };
