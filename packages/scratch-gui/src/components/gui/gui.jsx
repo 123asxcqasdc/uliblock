@@ -191,10 +191,11 @@ class GUIComponent extends React.Component {
             props.activeTabIndex === 0
         );
         this.state = {
+            prevBusy: isBusy,
             bootPending,
             bootTransition: bootPending,
             stage2Hold: false,
-            paletteHold: false,
+            paletteHold: shouldHidePaletteInitially,
             paletteIntroHidden: shouldHidePaletteInitially,
             loaderExiting: false,
             activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
@@ -279,8 +280,35 @@ class GUIComponent extends React.Component {
             });
         } else if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
             this.hasPlayedInitialIntro = true;
-            this.revealEditorWhenReady(this.state.activeLoaderMessageId, {withLoader: false});
+            this.revealEditorWhenReady(this.state.activeLoaderMessageId);
         }
+    }
+
+    static getDerivedStateFromProps (nextProps, prevState) {
+        const isBusy = Boolean(nextProps.loading || nextProps.isCreating);
+        if (isBusy && !prevState.prevBusy) {
+            const shouldHidePalette = Boolean(
+                !isReducedMotion() &&
+                !nextProps.isPlayerOnly &&
+                !nextProps.children &&
+                nextProps.activeTabIndex === 0
+            );
+            return {
+                prevBusy: true,
+                loaderExiting: false,
+                stage2Hold: false,
+                paletteHold: shouldHidePalette,
+                paletteIntroHidden: shouldHidePalette,
+                bootTransition: prevState.bootPending ? prevState.bootTransition : false,
+                activeLoaderMessageId: nextProps.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
+            };
+        }
+        if (isBusy !== prevState.prevBusy) {
+            return {
+                prevBusy: isBusy
+            };
+        }
+        return null;
     }
 
     cancelPendingPaletteWait () {
@@ -449,21 +477,6 @@ class GUIComponent extends React.Component {
             }
             cancelEditorIntro(this.introAnimations);
             this.introAnimations = [];
-            const hidePalette = Boolean(
-                !isReducedMotion() &&
-                !this.props.isPlayerOnly &&
-                !this.props.children &&
-                this.props.activeTabIndex === 0
-            );
-            // eslint-disable-next-line react/no-did-update-set-state
-            this.setState(prevState => ({
-                loaderExiting: false,
-                stage2Hold: false,
-                paletteHold: false,
-                paletteIntroHidden: hidePalette,
-                bootTransition: prevState.bootPending ? prevState.bootTransition : false,
-                activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
-            }));
         } else if (isBusy && prevProps.isCreating !== this.props.isCreating) {
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState({
