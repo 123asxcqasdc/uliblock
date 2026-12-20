@@ -9,6 +9,97 @@ const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 const activeBlockAnimations = new WeakMap();
 const draggerStates = new WeakMap();
 
+let pointerTrackingInstalled = false;
+let lastPointerDown = null;
+let lastPointerMove = null;
+
+const getEventClientXY = e => {
+    if (!e) return null;
+    if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        return {x: e.clientX, y: e.clientY};
+    }
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (touch && Number.isFinite(touch.clientX) && Number.isFinite(touch.clientY)) {
+        return {x: touch.clientX, y: touch.clientY};
+    }
+    return null;
+};
+
+const ensurePointerTracking = () => {
+    if (pointerTrackingInstalled || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+        return;
+    }
+    pointerTrackingInstalled = true;
+
+    const recordDown = e => {
+        const pt = getEventClientXY(e);
+        if (!pt) return;
+        const entry = {x: pt.x, y: pt.y, time: performance.now()};
+        lastPointerDown = entry;
+        lastPointerMove = entry;
+    };
+
+    const recordMove = e => {
+        const pt = getEventClientXY(e);
+        if (!pt) return;
+        lastPointerMove = {x: pt.x, y: pt.y, time: performance.now()};
+    };
+
+    const opts = {capture: true, passive: true};
+    window.addEventListener('pointerdown', recordDown, opts);
+    window.addEventListener('mousedown', recordDown, opts);
+    window.addEventListener('touchstart', recordDown, opts);
+    window.addEventListener('pointermove', recordMove, opts);
+    window.addEventListener('mousemove', recordMove, opts);
+    window.addEventListener('touchmove', recordMove, opts);
+};
+
+const getCursorBlockPivot = (svgRoot, clientX, clientY) => {
+    if (!svgRoot || !Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+        return null;
+    }
+    const prevTransform = svgRoot.style ? svgRoot.style.transform : '';
+    try {
+        if (prevTransform && svgRoot.style) {
+            svgRoot.style.transform = '';
+        }
+        const ownerSvg = svgRoot.ownerSVGElement || (typeof svgRoot.closest === 'function' ? svgRoot.closest('svg') : null);
+        const ctm = typeof svgRoot.getScreenCTM === 'function' ? svgRoot.getScreenCTM() : null;
+        if (!ownerSvg || typeof ownerSvg.createSVGPoint !== 'function' || !ctm) {
+            return null;
+        }
+        const inv = ctm.inverse();
+        const pt = ownerSvg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const local = pt.matrixTransform(inv);
+        if (!Number.isFinite(local.x) || !Number.isFinite(local.y)) {
+            return null;
+        }
+        if (typeof svgRoot.getBBox === 'function') {
+            const bbox = svgRoot.getBBox();
+            if (bbox && bbox.width > 0 && bbox.height > 0) {
+                const margin = 48;
+                if (
+                    local.x < bbox.x - margin ||
+                    local.x > bbox.x + bbox.width + margin ||
+                    local.y < bbox.y - margin ||
+                    local.y > bbox.y + bbox.height + margin
+                ) {
+                    return null;
+                }
+            }
+        }
+        return {cx: local.x, cy: local.y};
+    } catch {
+        return null;
+    } finally {
+        if (prevTransform && svgRoot.style) {
+            svgRoot.style.transform = prevTransform;
+        }
+    }
+};
+
 const computeWobbleAngles = (lagX, lagY) => ({
     skewX: clamp(-lagX * 0.24, -15, 15),
     skewY: clamp(lagY * 0.12, -8, 8),
@@ -94,6 +185,7 @@ export const stopBlockWobble = block => {
 export const startBlockWobble = (block, {
     startXY = null,
     targetXY = null,
+    pivot: customPivot = null,
     initialLagX = 0,
     initialLagY = 0,
     initialLagVelX = 0,
@@ -115,7 +207,11 @@ export const startBlockWobble = (block, {
     );
     const initialEndXY = targetXY || getLiveEndXY();
     const beginXY = startXY || initialEndXY;
-    const pivot = getBlockPivot(block);
+    const pivot = (
+        customPivot &&
+        Number.isFinite(customPivot.cx) &&
+        Number.isFinite(customPivot.cy)
+    ) ? customPivot : getBlockPivot(block);
 
     let posX = beginXY.x;
     let posY = beginXY.y;
@@ -221,11 +317,21 @@ const clearDragSurfaceWobble = dragger => {
 };
 
 const startDragSurfaceLoop = (dragger, workspace, svgRoot, block) => {
-    const pivot = getBlockPivot(block);
+    const now = performance.now();
+    const downSample = lastPointerDown && (now - lastPointerDown.time) < 2000 ? lastPointerDown : null;
+    const moveSample = lastPointerMove && (now - lastPointerMove.time) < 400 ? lastPointerMove : null;
+    const initialPointer = downSample || moveSample;
+    const cursorPivot = initialPointer ?
+        getCursorBlockPivot(svgRoot, initialPointer.x, initialPointer.y) :
+        null;
+    const pivot = cursorPivot || getBlockPivot(block);
+
     const state = {
         workspace,
         svgRoot,
         pivot,
+        hasCursorPivot: Boolean(cursorPivot),
+        refinedWithDragEvent: false,
         targetVx: 0,
         targetVy: 0,
         lagX: 0,
@@ -233,8 +339,8 @@ const startDragSurfaceLoop = (dragger, workspace, svgRoot, block) => {
         lagVx: 0,
         lagVy: 0,
         lastMouseXY: null,
-        lastEventTime: performance.now(),
-        lastFrameTime: performance.now(),
+        lastEventTime: now,
+        lastFrameTime: now,
         rafId: 0
     };
     draggerStates.set(dragger, state);
@@ -322,6 +428,7 @@ export const animateCleanUpWobble = (workspace, beforePositions) => {
 
 export const installUliWobblyBlocks = ScratchBlocks => {
     if (!ScratchBlocks) return;
+    ensurePointerTracking();
     installUliDustBlocks(ScratchBlocks);
     installUliSmoothZoom(ScratchBlocks);
     if (ScratchBlocks.__uliWobblyInstalled) return;
@@ -364,6 +471,7 @@ export const installUliWobblyBlocks = ScratchBlocks => {
 
         if (typeof origDrag === 'function') {
             proto.dragBlock = function (...args) {
+                const dragEvent = args[0];
                 const currentDragDeltaXY = args[1];
                 const state = draggerStates.get(this);
                 if (state && currentDragDeltaXY) {
@@ -378,7 +486,19 @@ export const installUliWobblyBlocks = ScratchBlocks => {
                     state.lastMouseXY = {x: currentDragDeltaXY.x, y: currentDragDeltaXY.y};
                     state.lastEventTime = now;
                 }
-                return origDrag.apply(this, args);
+                const result = origDrag.apply(this, args);
+                if (state && !state.refinedWithDragEvent) {
+                    state.refinedWithDragEvent = true;
+                    const eventPt = getEventClientXY(dragEvent);
+                    if (eventPt) {
+                        const refined = getCursorBlockPivot(state.svgRoot, eventPt.x, eventPt.y);
+                        if (refined) {
+                            state.pivot = refined;
+                            state.hasCursorPivot = true;
+                        }
+                    }
+                }
+                return result;
             };
         }
 
@@ -401,7 +521,25 @@ export const installUliWobblyBlocks = ScratchBlocks => {
                         draggingBlock.getRootBlock() :
                         draggingBlock;
                     const attachedToParent = rootBlock !== draggingBlock;
+                    let landingPivot = null;
+                    if (state.hasCursorPivot && state.pivot) {
+                        if (
+                            attachedToParent &&
+                            typeof draggingBlock.getRelativeToSurfaceXY === 'function' &&
+                            typeof rootBlock.getRelativeToSurfaceXY === 'function'
+                        ) {
+                            const dragRel = draggingBlock.getRelativeToSurfaceXY();
+                            const rootRel = rootBlock.getRelativeToSurfaceXY();
+                            landingPivot = {
+                                cx: state.pivot.cx + (dragRel.x - rootRel.x),
+                                cy: state.pivot.cy + (dragRel.y - rootRel.y)
+                            };
+                        } else {
+                            landingPivot = state.pivot;
+                        }
+                    }
                     startBlockWobble(rootBlock, {
+                        pivot: landingPivot,
                         initialLagX: state.lagX,
                         initialLagY: state.lagY,
                         initialLagVelX: state.lagVx,
