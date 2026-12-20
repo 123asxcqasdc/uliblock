@@ -1103,7 +1103,7 @@ class MenuBar extends React.Component {
                     <div className={styles.menuBarItem}>
                         <a
                             className={styles.feedbackLink}
-                            href="https://scratch.mit.edu/users/GarboMuffin/#comments"
+                            href="https://t.me/ii_431"
                             rel="noopener noreferrer"
                             target="_blank"
                         >
