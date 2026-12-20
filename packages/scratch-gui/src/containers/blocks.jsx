@@ -49,6 +49,12 @@ import {gentlyRequestPersistentStorage} from '../lib/tw-persistent-storage.js';
 import {setPendingSendScript} from '../lib/uli-send-script.js';
 import {installUliWobblyBlocks} from '../lib/uli-wobbly-blocks.js';
 import {installUliCollapsibleExtensionCategories} from '../lib/uli-collapsible-extension-categories.js';
+import {
+    markPaletteMounted,
+    markPaletteLocalePending,
+    markPaletteToolboxPending,
+    markPaletteActivity
+} from '../lib/uli-editor-intro.js';
 
 // TW: Strings we add to scratch-blocks are localized here
 const messages = defineMessages({
@@ -225,6 +231,7 @@ class Blocks extends React.Component {
         });
 
         this.attachVM();
+        markPaletteMounted(true);
         // Only update blocks/vm locale when visible to avoid sizing issues
         // If locale changes while not visible it will get handled in didUpdate
         if (this.props.isVisible) {
@@ -382,29 +389,49 @@ class Blocks extends React.Component {
         this.unmounted = true;
         this.workspace.dispose();
         clearTimeout(this.toolboxUpdateTimeout);
+        markPaletteMounted(false);
 
         // Clear the flyout blocks so that they can be recreated on mount.
         this.props.vm.clearFlyoutBlocks();
 
         AddonHooks.blocklyWorkspace = null;
     }
+    dispatchToolboxUpdate (toolboxXML) {
+        if (!toolboxXML) return;
+        if (toolboxXML !== this._renderedToolboxXML) {
+            markPaletteToolboxPending(true);
+        } else {
+            markPaletteActivity();
+        }
+        this.props.updateToolboxState(toolboxXML);
+    }
     requestToolboxUpdate () {
         clearTimeout(this.toolboxUpdateTimeout);
+        markPaletteToolboxPending(true);
         this.toolboxUpdateTimeout = setTimeout(() => {
             this.updateToolbox();
         }, 0);
     }
     setLocale () {
+        markPaletteLocalePending(true);
         this.ScratchBlocks.ScratchMsgs.setLocale(this.props.locale);
         this.props.vm.setLocale(this.props.locale, this.props.messages)
             .then(() => {
-                if (this.unmounted) return;
+                if (this.unmounted) {
+                    markPaletteLocalePending(false);
+                    return;
+                }
                 this.workspace.getFlyout().setRecyclingEnabled(false);
                 this.props.vm.refreshWorkspace();
                 this.requestToolboxUpdate();
                 this.withToolboxUpdates(() => {
                     this.workspace.getFlyout().setRecyclingEnabled(true);
                 });
+                markPaletteLocalePending(false);
+            })
+            .catch(e => {
+                markPaletteLocalePending(false);
+                log.error(e);
             });
     }
 
@@ -432,6 +459,9 @@ class Blocks extends React.Component {
         const queue = this.toolboxUpdateQueue;
         this.toolboxUpdateQueue = [];
         queue.forEach(fn => fn());
+
+        markPaletteToolboxPending(false);
+        markPaletteActivity({toolboxUpdated: true});
     }
 
     withToolboxUpdates (fn) {
@@ -556,10 +586,11 @@ class Blocks extends React.Component {
         }
     }
     onWorkspaceUpdate (data) {
+        markPaletteActivity();
         // When we change sprites, update the toolbox to have the new sprite's blocks
         const toolboxXML = this.getToolboxXML();
         if (toolboxXML) {
-            this.props.updateToolboxState(toolboxXML);
+            this.dispatchToolboxUpdate(toolboxXML);
         }
 
         if (this.props.vm.editingTarget && !this.props.workspaceMetrics.targets[this.props.vm.editingTarget.id]) {
@@ -620,6 +651,7 @@ class Blocks extends React.Component {
         }
     }
     handleExtensionAdded (categoryInfo) {
+        markPaletteActivity();
         const defineBlocks = blockInfoArray => {
             if (blockInfoArray && blockInfoArray.length > 0) {
                 const staticBlocksJson = [];
@@ -662,7 +694,7 @@ class Blocks extends React.Component {
         // Update the toolbox with new blocks if possible
         const toolboxXML = this.getToolboxXML();
         if (toolboxXML) {
-            this.props.updateToolboxState(toolboxXML);
+            this.dispatchToolboxUpdate(toolboxXML);
         }
     }
     handleBlocksInfoUpdate (categoryInfo) {
