@@ -4,7 +4,42 @@ const PANEL_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const FLYOUT_BACK_OUT_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 const GRAVITY_DROP_EASE = 'cubic-bezier(0.62, 0.04, 0.96, 0.34)';
 
+const INTRO_FLYOUT_BASE_DELAY_MS = 380;
+const INTRO_REPLAY_WINDOW_MS = 1800;
+const DEFAULT_QUIET_MS = 200;
+const STAGE_FALLBACK_QUIET_MS = 550;
+const DEFAULT_MAX_WAIT_MS = 3500;
+
 const isReducedMotion = isUliReducedMotion;
+
+const nowMs = () => (
+    typeof performance !== 'undefined' && typeof performance.now === 'function' ?
+        performance.now() :
+        Date.now()
+);
+
+const paletteState = {
+    blocksMounted: false,
+    localePending: false,
+    toolboxPending: false,
+    lastActivityAt: 0,
+    activeIntroStartedAt: 0,
+    activeIntroRoot: null,
+    activeIntroIsRtl: false,
+    activeFlyoutAnims: [],
+    activeAllAnims: null,
+    listeners: new Set()
+};
+
+const notifyPaletteListeners = () => {
+    for (const listener of Array.from(paletteState.listeners)) {
+        try {
+            listener();
+        } catch {
+            // Ignore listener errors
+        }
+    }
+};
 
 const animateElement = (animations, el, keyframes, options) => {
     if (!el || typeof el.animate !== 'function') return null;
@@ -22,22 +57,36 @@ const animateElement = (animations, el, keyframes, options) => {
     }
 };
 
-const animateFlyoutBlocksCascade = (animations, rootEl, isRtl) => {
+const animateFlyoutBlocksCascade = (
+    animations,
+    rootEl,
+    isRtl,
+    {
+        baseDelay = INTRO_FLYOUT_BASE_DELAY_MS,
+        animateBg = true
+    } = {}
+) => {
+    const flyoutAnims = [];
     const flyout = rootEl.querySelector('svg.blocklyFlyout');
-    if (!flyout) return;
+    if (!flyout) return flyoutAnims;
 
-    const flyoutBg = flyout.querySelector('.blocklyFlyoutBackground');
-    if (flyoutBg) {
-        animateElement(
-            animations,
-            flyoutBg,
-            [{opacity: 0}, {opacity: 1}],
-            {duration: 280, delay: 320, easing: PANEL_EASE}
-        );
+    if (animateBg) {
+        const flyoutBg = flyout.querySelector('.blocklyFlyoutBackground');
+        if (flyoutBg) {
+            const bgAnim = animateElement(
+                animations,
+                flyoutBg,
+                [{opacity: 0}, {opacity: 1}],
+                {duration: 280, delay: Math.max(0, baseDelay - 60), easing: PANEL_EASE}
+            );
+            if (bgAnim) {
+                flyoutAnims.push(bgAnim);
+            }
+        }
     }
 
     const flyoutRect = flyout.getBoundingClientRect();
-    if (!flyoutRect || flyoutRect.height <= 0 || flyoutRect.width <= 0) return;
+    if (!flyoutRect || flyoutRect.height <= 0 || flyoutRect.width <= 0) return flyoutAnims;
 
     const candidates = flyout.querySelectorAll(
         'g.blocklyBlockCanvas > g.blocklyDraggable, ' +
@@ -61,17 +110,16 @@ const animateFlyoutBlocksCascade = (animations, rootEl, isRtl) => {
         visibleItems.push({node, top: rect.top});
     }
 
-    if (!visibleItems.length) return;
+    if (!visibleItems.length) return flyoutAnims;
 
     visibleItems.sort((a, b) => a.top - b.top);
 
     const fromX = isRtl ? 240 : -240;
     const midX = isRtl ? 204 : -204;
-    const baseDelay = 380;
     const stepDelay = 100; // 0.1s per visible block row (from блоки.sb3)
     const duration = 500; // 0.5s back out (from блоки.sb3)
 
-    const flyoutAnims = [];
+    const blockAnims = [];
     let rowIndex = -1;
     let lastRowTop = -Infinity;
 
@@ -95,13 +143,14 @@ const animateFlyoutBlocksCascade = (animations, rootEl, isRtl) => {
             }
         );
         if (anim) {
+            blockAnims.push(anim);
             flyoutAnims.push(anim);
         }
     }
 
-    if (flyoutAnims.length) {
+    if (blockAnims.length) {
         const stopCascadeEarly = () => {
-            for (const anim of flyoutAnims) {
+            for (const anim of blockAnims) {
                 try {
                     anim.cancel();
                 } catch {
@@ -114,6 +163,208 @@ const animateFlyoutBlocksCascade = (animations, rootEl, isRtl) => {
         flyout.addEventListener('pointerdown', stopCascadeEarly, {capture: true, once: true});
         flyout.addEventListener('wheel', stopCascadeEarly, {capture: true, once: true, passive: true});
     }
+
+    return flyoutAnims;
+};
+
+const replayFlyoutCascadeIfIntroActive = () => {
+    if (isReducedMotion() || typeof Element.prototype.animate !== 'function') return;
+    const rootEl = paletteState.activeIntroRoot;
+    if (!rootEl || !rootEl.isConnected) return;
+
+    const elapsed = nowMs() - paletteState.activeIntroStartedAt;
+    if (paletteState.activeIntroStartedAt <= 0 || elapsed > INTRO_REPLAY_WINDOW_MS) return;
+
+    for (const anim of paletteState.activeFlyoutAnims) {
+        try {
+            anim.cancel();
+        } catch {
+            // Ignore
+        }
+    }
+    paletteState.activeFlyoutAnims = [];
+
+    const nextBaseDelay = Math.max(20, INTRO_FLYOUT_BASE_DELAY_MS - elapsed);
+    const targetList = Array.isArray(paletteState.activeAllAnims) ? paletteState.activeAllAnims : [];
+    const newFlyoutAnims = animateFlyoutBlocksCascade(
+        targetList,
+        rootEl,
+        paletteState.activeIntroIsRtl,
+        {
+            baseDelay: nextBaseDelay,
+            animateBg: elapsed < 320
+        }
+    );
+    paletteState.activeFlyoutAnims = newFlyoutAnims;
+};
+
+export const markPaletteMounted = mounted => {
+    paletteState.blocksMounted = Boolean(mounted);
+    if (!mounted) {
+        paletteState.localePending = false;
+        paletteState.toolboxPending = false;
+    }
+    paletteState.lastActivityAt = nowMs();
+    notifyPaletteListeners();
+};
+
+export const markPaletteLocalePending = pending => {
+    paletteState.localePending = Boolean(pending);
+    paletteState.lastActivityAt = nowMs();
+    notifyPaletteListeners();
+};
+
+export const markPaletteToolboxPending = pending => {
+    paletteState.toolboxPending = Boolean(pending);
+    paletteState.lastActivityAt = nowMs();
+    notifyPaletteListeners();
+};
+
+export const markPaletteActivity = ({toolboxUpdated = false} = {}) => {
+    paletteState.lastActivityAt = nowMs();
+    if (toolboxUpdated) {
+        replayFlyoutCascadeIfIntroActive();
+    }
+    notifyPaletteListeners();
+};
+
+const isPaletteDomAndVmReady = (rootEl, vm) => {
+    if (!rootEl || !rootEl.isConnected) return {ready: false, quietMs: DEFAULT_QUIET_MS};
+    if (!paletteState.blocksMounted) return {ready: false, quietMs: DEFAULT_QUIET_MS};
+    if (paletteState.localePending || paletteState.toolboxPending) {
+        return {ready: false, quietMs: DEFAULT_QUIET_MS};
+    }
+
+    const toolbox = rootEl.querySelector('div.blocklyToolboxDiv');
+    const flyout = rootEl.querySelector('svg.blocklyFlyout');
+    if (!toolbox || !flyout) return {ready: false, quietMs: DEFAULT_QUIET_MS};
+
+    const flyoutRect = flyout.getBoundingClientRect();
+    if (!flyoutRect || flyoutRect.width <= 0 || flyoutRect.height <= 0) {
+        return {ready: false, quietMs: DEFAULT_QUIET_MS};
+    }
+
+    const hasFlyoutItems = Boolean(flyout.querySelector(
+        'g.blocklyBlockCanvas > g.blocklyDraggable, ' +
+        'g.blocklyBlockCanvas > g.blocklyFlyoutCheckbox, ' +
+        'g.blocklyWorkspace > g.blocklyFlyoutLabel, ' +
+        'g.blocklyWorkspace > g.blocklyFlyoutButton'
+    ));
+    if (!hasFlyoutItems) {
+        return {ready: false, quietMs: DEFAULT_QUIET_MS};
+    }
+
+    let requiredQuietMs = DEFAULT_QUIET_MS;
+    if (vm && vm.runtime) {
+        const hasSprites = Array.isArray(vm.runtime.targets) &&
+            vm.runtime.targets.some(t => t && !t.isStage);
+        const editingTarget = vm.editingTarget;
+        if (editingTarget && !editingTarget.isStage) {
+            if (!toolbox.querySelector('.scratchCategoryId-motion')) {
+                return {ready: false, quietMs: DEFAULT_QUIET_MS};
+            }
+        } else if (editingTarget && editingTarget.isStage && hasSprites) {
+            // Give slow devices extra quiet time if editingTarget hasn't finished switching to a sprite yet
+            requiredQuietMs = STAGE_FALLBACK_QUIET_MS;
+        }
+    }
+
+    return {ready: true, quietMs: requiredQuietMs};
+};
+
+/**
+ * Waits until the blocks palette (ScratchBlocks chunk, locale, toolbox XML, custom extensions,
+ * and flyout DOM) is mounted and settled before starting the reveal / intro cascade.
+ *
+ * @param {HTMLElement} rootEl Root element of GUIComponent
+ * @param {object} [options] Options
+ * @param {object} [options.vm] Scratch VM instance
+ * @param {number} [options.quietMs=200] Quiet window after last palette mutation
+ * @param {number} [options.maxWaitMs=3500] Hard upper bound so the UI can never stay hidden
+ * @param {Function} onReady Callback invoked once ready (always asynchronously)
+ * @returns {Function} Cancel function
+ */
+export const whenEditorPaletteReady = (
+    rootEl,
+    {
+        vm = null,
+        quietMs = DEFAULT_QUIET_MS,
+        maxWaitMs = DEFAULT_MAX_WAIT_MS
+    } = {},
+    onReady
+) => {
+    let cancelled = false;
+    let quietTimer = null;
+    let maxWaitTimer = null;
+    let readyRaf = null;
+
+    const cleanup = () => {
+        paletteState.listeners.delete(scheduleCheck);
+        if (quietTimer !== null) {
+            clearTimeout(quietTimer);
+            quietTimer = null;
+        }
+        if (maxWaitTimer !== null) {
+            clearTimeout(maxWaitTimer);
+            maxWaitTimer = null;
+        }
+        if (readyRaf !== null) {
+            cancelAnimationFrame(readyRaf);
+            readyRaf = null;
+        }
+    };
+
+    const finish = () => {
+        if (cancelled) return;
+        cancelled = true;
+        cleanup();
+        if (typeof onReady === 'function') {
+            onReady();
+        }
+    };
+
+    if (!rootEl || isReducedMotion()) {
+        readyRaf = requestAnimationFrame(finish);
+        return () => {
+            cancelled = true;
+            cleanup();
+        };
+    }
+
+    const evaluate = () => {
+        if (cancelled) return;
+        if (quietTimer !== null) {
+            clearTimeout(quietTimer);
+            quietTimer = null;
+        }
+
+        const status = isPaletteDomAndVmReady(rootEl, vm);
+        if (!status.ready) {
+            return;
+        }
+
+        const neededQuiet = Math.max(quietMs, status.quietMs);
+        const elapsed = nowMs() - paletteState.lastActivityAt;
+        if (elapsed >= neededQuiet) {
+            readyRaf = requestAnimationFrame(finish);
+        } else {
+            quietTimer = setTimeout(evaluate, Math.max(16, Math.ceil(neededQuiet - elapsed + 16)));
+        }
+    };
+
+    function scheduleCheck () {
+        if (cancelled) return;
+        evaluate();
+    }
+
+    paletteState.listeners.add(scheduleCheck);
+    maxWaitTimer = setTimeout(finish, maxWaitMs);
+    evaluate();
+
+    return () => {
+        cancelled = true;
+        cleanup();
+    };
 };
 
 const collectUniqueVisibleHtmlElements = (rootEl, selectors) => {
@@ -197,7 +448,7 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
         {duration: 380, delay: 320, easing: PANEL_EASE}
     );
 
-    animateFlyoutBlocksCascade(animations, rootEl, isRtl);
+    const flyoutAnims = animateFlyoutBlocksCascade(animations, rootEl, isRtl);
 
     const extButtonContainer = rootEl.querySelector('[class*="gui_extension-button-container_"]');
     animateElement(
@@ -333,10 +584,21 @@ export const playEditorIntro = (rootEl, {isRtl = false} = {}) => {
         });
     });
 
+    paletteState.activeIntroStartedAt = nowMs();
+    paletteState.activeIntroRoot = rootEl;
+    paletteState.activeIntroIsRtl = Boolean(isRtl);
+    paletteState.activeFlyoutAnims = flyoutAnims;
+    paletteState.activeAllAnims = animations;
+
     return animations;
 };
 
 export const cancelEditorIntro = animations => {
+    paletteState.activeIntroStartedAt = 0;
+    paletteState.activeIntroRoot = null;
+    paletteState.activeFlyoutAnims = [];
+    paletteState.activeAllAnims = null;
+
     if (!Array.isArray(animations)) return;
     for (const anim of animations) {
         try {

@@ -47,7 +47,11 @@ import UliResourceOptimizerModal from '../../containers/uli-resource-optimizer-m
 import {STAGE_SIZE_MODES, FIXED_WIDTH, UNCONSTRAINED_NON_STAGE_WIDTH} from '../../lib/layout-constants';
 import {resolveStageSize} from '../../lib/screen-utils';
 import {Theme} from '../../lib/themes';
-import {playEditorIntro, cancelEditorIntro} from '../../lib/uli-editor-intro';
+import {
+    playEditorIntro,
+    cancelEditorIntro,
+    whenEditorPaletteReady
+} from '../../lib/uli-editor-intro';
 import {isUliReducedMotion} from '../../lib/uli-animations';
 import {setRightPaneCollapsed} from '../../reducers/stage-size';
 
@@ -180,10 +184,18 @@ class GUIComponent extends React.Component {
             typeof bootLoader.isComplete === 'function' &&
             !bootLoader.isComplete()
         );
+        const shouldHidePaletteInitially = Boolean(
+            !isReducedMotion() &&
+            !props.isPlayerOnly &&
+            !props.children &&
+            props.activeTabIndex === 0
+        );
         this.state = {
             bootPending,
             bootTransition: bootPending,
             stage2Hold: false,
+            paletteHold: false,
+            paletteIntroHidden: shouldHidePaletteInitially,
             loaderExiting: false,
             activeLoaderMessageId: props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline',
             rightPanePhase: initiallyCollapsed ? 'collapsed' : 'expanded',
@@ -198,6 +210,7 @@ class GUIComponent extends React.Component {
         this.loaderExitTimer = null;
         this.stage2HoldTimer = null;
         this.unsubscribeBoot = null;
+        this.cancelPaletteWait = null;
         this.introRaf = null;
         this.introAnimations = [];
         this.hasPlayedInitialIntro = isBusy || bootPending;
@@ -215,6 +228,8 @@ class GUIComponent extends React.Component {
         this.setRightPaneRef = this.setRightPaneRef.bind(this);
         this.setRightPaneInnerRef = this.setRightPaneInnerRef.bind(this);
         this.startLoaderExit = this.startLoaderExit.bind(this);
+        this.revealEditorWhenReady = this.revealEditorWhenReady.bind(this);
+        this.cancelPendingPaletteWait = this.cancelPendingPaletteWait.bind(this);
     }
 
     componentDidMount () {
@@ -236,6 +251,8 @@ class GUIComponent extends React.Component {
                         bootPending: false,
                         bootTransition: false,
                         stage2Hold: false,
+                        paletteHold: false,
+                        paletteIntroHidden: false,
                         loaderExiting: false
                     });
                     if (!this.hasPlayedInitialIntro && !this.props.isPlayerOnly && !this.props.children) {
@@ -255,15 +272,80 @@ class GUIComponent extends React.Component {
                     this.stage2HoldTimer = null;
                     this.setState({stage2Hold: false}, () => {
                         if (!this.props.loading && !this.props.isCreating) {
-                            this.startLoaderExit(this.state.activeLoaderMessageId);
+                            this.revealEditorWhenReady(this.state.activeLoaderMessageId);
                         }
                     });
                 }, 900);
             });
         } else if (!isBusy && !this.props.isPlayerOnly && !this.props.children && !this.hasPlayedInitialIntro) {
             this.hasPlayedInitialIntro = true;
-            this.scheduleEditorIntro();
+            this.revealEditorWhenReady(this.state.activeLoaderMessageId, {withLoader: false});
         }
+    }
+
+    cancelPendingPaletteWait () {
+        if (this.cancelPaletteWait) {
+            this.cancelPaletteWait();
+            this.cancelPaletteWait = null;
+        }
+    }
+
+    revealEditorWhenReady (msgId, {withLoader = true} = {}) {
+        this.cancelPendingPaletteWait();
+
+        const shouldWaitForPalette = Boolean(
+            !isReducedMotion() &&
+            !this.props.isPlayerOnly &&
+            !this.props.children &&
+            this.props.activeTabIndex === 0 &&
+            this.pageWrapperEl
+        );
+
+        if (!shouldWaitForPalette) {
+            if (this.state.paletteHold || this.state.paletteIntroHidden) {
+                this.setState({
+                    paletteHold: false,
+                    paletteIntroHidden: false
+                });
+            }
+            if (withLoader) {
+                this.startLoaderExit(msgId);
+            } else if (!this.props.isPlayerOnly && !this.props.children) {
+                this.hasPlayedInitialIntro = true;
+                this.scheduleEditorIntro();
+            }
+            return;
+        }
+
+        this.setState({
+            paletteHold: Boolean(withLoader),
+            paletteIntroHidden: true,
+            activeLoaderMessageId: msgId
+        });
+
+        this.cancelPaletteWait = whenEditorPaletteReady(
+            this.pageWrapperEl,
+            {vm: this.props.vm},
+            () => {
+                this.cancelPaletteWait = null;
+                if (
+                    this.props.loading ||
+                    this.props.isCreating ||
+                    this.state.bootPending ||
+                    this.state.stage2Hold
+                ) {
+                    return;
+                }
+                if (withLoader) {
+                    this.setState({paletteHold: false}, () => {
+                        this.startLoaderExit(msgId);
+                    });
+                } else {
+                    this.hasPlayedInitialIntro = true;
+                    this.scheduleEditorIntro();
+                }
+            }
+        );
     }
 
     startLoaderExit (msgId) {
@@ -271,13 +353,16 @@ class GUIComponent extends React.Component {
             this.setState({
                 loaderExiting: false,
                 bootTransition: false,
-                stage2Hold: false
+                stage2Hold: false,
+                paletteHold: false,
+                paletteIntroHidden: false
             });
             this.hasPlayedInitialIntro = true;
             return;
         }
         this.setState({
             loaderExiting: true,
+            paletteHold: false,
             activeLoaderMessageId: msgId
         });
         if (this.loaderExitTimer) {
@@ -349,6 +434,7 @@ class GUIComponent extends React.Component {
         const isBusy = Boolean(this.props.loading || this.props.isCreating);
 
         if (isBusy && !wasBusy) {
+            this.cancelPendingPaletteWait();
             if (this.loaderExitTimer) {
                 clearTimeout(this.loaderExitTimer);
                 this.loaderExitTimer = null;
@@ -363,10 +449,18 @@ class GUIComponent extends React.Component {
             }
             cancelEditorIntro(this.introAnimations);
             this.introAnimations = [];
+            const hidePalette = Boolean(
+                !isReducedMotion() &&
+                !this.props.isPlayerOnly &&
+                !this.props.children &&
+                this.props.activeTabIndex === 0
+            );
             // eslint-disable-next-line react/no-did-update-set-state
             this.setState(prevState => ({
                 loaderExiting: false,
                 stage2Hold: false,
+                paletteHold: false,
+                paletteIntroHidden: hidePalette,
                 bootTransition: prevState.bootPending ? prevState.bootTransition : false,
                 activeLoaderMessageId: this.props.isCreating ? 'gui.loader.creating' : 'gui.loader.headline'
             }));
@@ -381,7 +475,23 @@ class GUIComponent extends React.Component {
                 // eslint-disable-next-line react/no-did-update-set-state
                 this.setState({activeLoaderMessageId: msgId});
             } else {
-                this.startLoaderExit(msgId);
+                this.revealEditorWhenReady(msgId);
+            }
+        }
+
+        if (prevProps.activeTabIndex !== this.props.activeTabIndex && this.props.activeTabIndex !== 0) {
+            const wasHoldingForPalette = Boolean(this.state.paletteHold);
+            this.cancelPendingPaletteWait();
+            if (this.state.paletteHold || this.state.paletteIntroHidden) {
+                // eslint-disable-next-line react/no-did-update-set-state
+                this.setState({
+                    paletteHold: false,
+                    paletteIntroHidden: false
+                }, () => {
+                    if (wasHoldingForPalette && !isBusy && !this.state.bootPending && !this.state.stage2Hold) {
+                        this.startLoaderExit(this.state.activeLoaderMessageId);
+                    }
+                });
             }
         }
 
@@ -399,6 +509,7 @@ class GUIComponent extends React.Component {
     }
 
     componentWillUnmount () {
+        this.cancelPendingPaletteWait();
         if (this.unsubscribeBoot) {
             this.unsubscribeBoot();
             this.unsubscribeBoot = null;
@@ -717,6 +828,9 @@ class GUIComponent extends React.Component {
             this.introAnimations = playEditorIntro(this.pageWrapperEl, {
                 isRtl: this.props.isRtl
             });
+            if (this.state.paletteIntroHidden) {
+                this.setState({paletteIntroHidden: false});
+            }
         });
     }
 
@@ -828,6 +942,7 @@ class GUIComponent extends React.Component {
             isCreating ||
             this.state.bootPending ||
             this.state.stage2Hold ||
+            this.state.paletteHold ||
             this.state.loaderExiting
         );
         const isLoaderExiting = Boolean(
@@ -835,6 +950,7 @@ class GUIComponent extends React.Component {
             !isCreating &&
             !this.state.bootPending &&
             !this.state.stage2Hold &&
+            !this.state.paletteHold &&
             this.state.loaderExiting
         );
         const loaderMessageId = isCreating ?
@@ -907,7 +1023,9 @@ class GUIComponent extends React.Component {
                 </React.Fragment>
             ) : (
                 <Box
-                    className={styles.pageWrapper}
+                    className={classNames(styles.pageWrapper, {
+                        [styles.paletteIntroHidden]: this.state.paletteIntroHidden
+                    })}
                     componentRef={this.setPageWrapperRef}
                     dir={isRtl ? 'rtl' : 'ltr'}
                     style={{
