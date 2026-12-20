@@ -21,6 +21,10 @@
     margin-bottom: 0.5rem;
 }
 
+.row-secondary {
+    align-items: flex-end;
+}
+
 .label { opacity: 0.8; }
 
 .group {
@@ -225,6 +229,14 @@
     animation: uli-eye-close 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.draggable-icon-on-pulse {
+    animation: uli-drag-on 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.draggable-icon-off-pulse {
+    animation: uli-drag-off 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes uli-eye-open {
     0% {
         transform: scale(0.88, 0.38);
@@ -249,6 +261,30 @@
     }
 }
 
+@keyframes uli-drag-on {
+    0% {
+        transform: scale(0.86) rotate(-6deg);
+    }
+    55% {
+        transform: scale(1.09) rotate(4deg);
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+    }
+}
+
+@keyframes uli-drag-off {
+    0% {
+        transform: scale(1.06);
+    }
+    45% {
+        transform: scale(0.92) rotate(-4deg);
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .visibility-slider,
     .visibility-button,
@@ -257,7 +293,9 @@
         transition: none;
     }
     .visibility-icon-show-pulse,
-    .visibility-icon-hide-pulse {
+    .visibility-icon-hide-pulse,
+    .draggable-icon-on-pulse,
+    .draggable-icon-off-pulse {
         animation: none;
     }
 }
@@ -274,6 +312,8 @@
 }
 
 :global(.uli-no-animations) .visibility-icon-show-pulse,
-:global(.uli-no-animations) .visibility-icon-hide-pulse {
+:global(.uli-no-animations) .visibility-icon-hide-pulse,
+:global(.uli-no-animations) .draggable-icon-on-pulse,
+:global(.uli-no-animations) .draggable-icon-off-pulse {
     animation: none;
 }
