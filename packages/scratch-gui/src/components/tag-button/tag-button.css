@@ -7,6 +7,8 @@
     border-radius: 1.375rem;
     color: white;
     height: $library-filter-bar-height;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .tag-button-icon {

@@ -21,7 +21,6 @@ import {
 } from 'scratch-gui/src/reducers/tw';
 import {WrappedFileHandle} from './filesystem-api.js';
 import {setStrings} from '../prompt/prompt.js';
-import CommunityGalleryModal from './community-gallery-modal.jsx';
 import {isUliLockBuffer, requestUlilockUnlock} from 'scratch-gui/src/lib/uli-ulilock';
 
 let mountedOnce = false;
@@ -91,13 +90,10 @@ const DesktopHOC = function (WrappedComponent) {
     constructor (props) {
       super(props);
       this.state = {
-        title: '',
-        communityGalleryOpen: false
+        title: ''
       };
       this.handleUpdateProjectTitle = this.handleUpdateProjectTitle.bind(this);
       this.handleRuntimeDisposed = this.handleRuntimeDisposed.bind(this);
-      this.handleOpenCommunityGallery = this.handleOpenCommunityGallery.bind(this);
-      this.handleCloseCommunityGallery = this.handleCloseCommunityGallery.bind(this);
       this.handleUlilockSaved = this.handleUlilockSaved.bind(this);
 
       // Changing locale always re-mounts this component
@@ -123,7 +119,6 @@ const DesktopHOC = function (WrappedComponent) {
         })));
 
       this.props.vm.runtime.on('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
-      window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__ = this.handleOpenCommunityGallery;
       window.addEventListener('uliblock:ulilock-saved', this.handleUlilockSaved);
 
       // This component is re-mounted when the locale changes, but we only want to load
@@ -216,9 +211,6 @@ const DesktopHOC = function (WrappedComponent) {
     componentWillUnmount () {
       this.props.vm.runtime.off('RUNTIME_DISPOSED', this.handleRuntimeDisposed);
       window.removeEventListener('uliblock:ulilock-saved', this.handleUlilockSaved);
-      if (window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__ === this.handleOpenCommunityGallery) {
-        delete window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__;
-      }
     }
     handleUlilockSaved (event) {
       const detail = event && event.detail;
@@ -229,16 +221,6 @@ const DesktopHOC = function (WrappedComponent) {
           this.setState({title});
         }
       }
-    }
-    handleOpenCommunityGallery () {
-      this.setState({
-        communityGalleryOpen: true
-      });
-    }
-    handleCloseCommunityGallery () {
-      this.setState({
-        communityGalleryOpen: false
-      });
     }
     handleRuntimeDisposed () {
       EditorPreload.dropPermissions();
@@ -277,12 +259,6 @@ const DesktopHOC = function (WrappedComponent) {
             onClickPackager={handleClickPackager}
             onClickAbout={[
               {
-                title: locale && locale.toLowerCase().startsWith('ru')
-                  ? '🐌 Галерея расширений сообщества'
-                  : '🐌 Community Extension Gallery',
-                onClick: this.handleOpenCommunityGallery
-              },
-              {
                 title: this.messages['in-app-about.desktop-settings'],
                 onClick: handleClickDesktopSettings
               },
@@ -307,13 +283,6 @@ const DesktopHOC = function (WrappedComponent) {
             securityManager={securityManager}
             {...props}
           />
-          {this.state.communityGalleryOpen ? (
-            <CommunityGalleryModal
-              vm={vm}
-              locale={locale}
-              onClose={this.handleCloseCommunityGallery}
-            />
-          ) : null}
         </React.Fragment>
       );
     }

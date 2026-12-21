@@ -8,12 +8,12 @@ import log from '../lib/log';
 import extensionLibraryContent, {
     galleryError,
     galleryLoading,
-    galleryMore,
-    getUliblockCommunityGallery
+    galleryMore
 } from '../lib/libraries/extensions/index.jsx';
 import extensionTags from '../lib/libraries/tw-extension-tags';
 
 import LibraryComponent from '../components/library/library.jsx';
+import ExtensionBrowser from '../components/extension-browser/extension-browser.jsx';
 import extensionIcon from '../components/action-menu/icon--sprite.svg';
 
 const messages = defineMessages({
@@ -129,13 +129,6 @@ class ExtensionLibrary extends React.PureComponent {
 
         const extensionId = item.extensionId;
 
-        if (extensionId === 'uliblock_community_gallery') {
-            if (typeof window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__ === 'function') {
-                window.__ULIBLOCK_OPEN_COMMUNITY_GALLERY__();
-            }
-            return;
-        }
-
         if (extensionId === 'custom_extension') {
             this.props.onOpenCustomExtensionModal();
             return;
@@ -165,12 +158,11 @@ class ExtensionLibrary extends React.PureComponent {
         }
     }
     render () {
+        const locale = this.props.intl.locale;
+        const isRu = Boolean(locale && locale.toLowerCase().startsWith('ru'));
         let library = null;
         if (this.state.gallery || this.state.galleryError || this.state.galleryTimedOut) {
-            const locale = this.props.intl.locale;
-            const isRu = Boolean(locale && locale.toLowerCase().startsWith('ru'));
             library = [
-                toLibraryItem(getUliblockCommunityGallery(isRu)),
                 ...extensionLibraryContent.map(toLibraryItem)
             ];
             library.push('---');
@@ -189,13 +181,33 @@ class ExtensionLibrary extends React.PureComponent {
             }
         }
 
+        const tags = [
+            ...extensionTags,
+            {
+                tag: 'browser',
+                intlLabel: isRu ? 'Браузер Расширений' : 'Extension Browser'
+            }
+        ];
+
+        const customTabs = {
+            browser: filterQuery => (
+                <ExtensionBrowser
+                    locale={locale}
+                    searchQuery={filterQuery}
+                    vm={this.props.vm}
+                    onRequestClose={this.props.onRequestClose}
+                />
+            )
+        };
+
         return (
             <LibraryComponent
+                customTabs={customTabs}
                 data={library}
                 filterable
                 persistableKey="extensionId"
                 id="extensionLibrary"
-                tags={extensionTags}
+                tags={tags}
                 title={this.props.intl.formatMessage(messages.extensionTitle)}
                 visible={this.props.visible}
                 onItemSelected={this.handleItemSelect}
