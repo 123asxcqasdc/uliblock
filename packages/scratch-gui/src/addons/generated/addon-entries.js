@@ -82,4 +82,5 @@ export default {
   "tw-disable-compiler": () => import(/* webpackChunkName: "addon-entry-tw-disable-compiler" */ "../addons/tw-disable-compiler/_runtime_entry.js"),
   "editor-stepping": () => import(/* webpackChunkName: "addon-entry-editor-stepping" */ "../addons/editor-stepping/_runtime_entry.js"),
   "editor-animations": () => import(/* webpackChunkName: "addon-entry-editor-animations" */ "../addons/editor-animations/_runtime_entry.js"),
+  "paint-gradient-maker": () => import(/* webpackChunkName: "addon-entry-paint-gradient-maker" */ "../addons/paint-gradient-maker/_runtime_entry.js"),
 };
