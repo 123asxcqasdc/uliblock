@@ -410,5 +410,7 @@
     "editor-animations/@settings-name-animationDir": "Направление анимации",
     "editor-animations/@settings-select-animationDir-In": "Вход (In)",
     "editor-animations/@settings-select-animationDir-Out": "Выход (Out)",
-    "editor-animations/@settings-select-animationDir-InOut": "Вход и выход (Both)"
+    "editor-animations/@settings-select-animationDir-InOut": "Вход и выход (Both)",
+    "paint-gradient-maker/@name": "Редактор градиентов костюмов (PenguinMod)",
+    "paint-gradient-maker/@description": "Добавляет редактор кастомных многоцветных градиентов (линейных и радиальных, с любым количеством цветов и углом) в панель заливки редактора костюмов."
 }

@@ -193,6 +193,13 @@
   - **SB3 Explorer**: `packages/scratch-gui/src/lib/uli-sb3-explorer.js`, `packages/scratch-gui/src/containers/uli-sb3-explorer-modal.jsx`, `packages/scratch-gui/src/components/uli-sb3-explorer/sb3-explorer-modal.jsx`.
   - **Улитка-уборщик и отправка скриптов**: `packages/scratch-gui/src/lib/uli-project-cleanup.js`, `packages/scratch-gui/src/containers/uli-cleanup-modal.jsx`, `packages/scratch-gui/src/lib/uli-send-script.js`, `packages/scratch-gui/src/containers/uli-send-script-modal.jsx`.
 
+## v1.16.0 — Редактор кастомных многоцветных градиентов (`paint-gradient-maker` из PenguinMod)
+
+- **Портирован и адаптирован аддон `paint-gradient-maker` (`packages/scratch-gui/src/addons/addons/paint-gradient-maker/`)**:
+  - Зарегистрирован в `addons.js`, `generated/addon-entries.js`, `generated/addon-manifests.js` и переведён на русский в `addons-l10n-settings/ru.json` (`enabledByDefault: true`).
+  - Добавляет кнопку кастомного градиента (`+`) в панель выбора типа градиента (`color-picker_gradient-picker-row_`) векторного редактора костюмов и модальное окно **Редактор градиента** (линейный / радиальный градиент, произвольное количество цветовых точек, перетаскивание позиции, альфа-канал, настройка угла в градусах).
+  - Адаптирован под ленивую загрузку `scratch-paint` через `addon.tab.traps.getPaper()`, CSP-безопасные CSS-классы с переменными темы UliBlock (`--looks-secondary`, `--ui-modal-background`, `--input-background`, `--text-primary` и др.), локализацию RU/EN и исправление багов оригинала (индексы стопов при удалении, инициализация цвета `<input type="color">`, округление угла, сброс свотчей и защита от пустого `gradRow`).
+
 ## v1.13.0 — Плавный зум в костюмах и новая двухэтапная анимация загрузки
 
 - **Плавный зум в редакторе костюмов (`scripts/patch-penguinmod-paint.cjs` → `scratch-paint`: `helper/view.js`, `containers/paint-editor.jsx`, `containers/scrollable-canvas.jsx`, `containers/paper-canvas.jsx`)**:

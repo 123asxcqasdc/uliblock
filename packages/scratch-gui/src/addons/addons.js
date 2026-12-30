@@ -82,12 +82,14 @@ const addons = [
     'tw-disable-cloud-variables',
     'tw-disable-compiler',
     'editor-stepping',
-    'editor-animations'
+    'editor-animations',
+    'paint-gradient-maker'
 ];
 
 const newAddons = [
     'debugger',
-    'editor-animations'
+    'editor-animations',
+    'paint-gradient-maker'
 ];
 
 // eslint-disable-next-line import/no-commonjs
